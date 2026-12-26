@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Sim } from '../js/sim.js';
+import { Terrain, LENGTH } from '../js/terrain.js';
+
+// A bot that looks ahead for trees, and optionally avoids loaded slopes.
+export function bot(sim, careful) {
+  const { p, t } = sim, sp = Math.max(8, sim.speed);
+  let best = 0, bs = 1e9;
+  for (let a = -1.1; a <= 1.11; a += 0.22) {
+    let c = Math.abs(a) * 1.2 + Math.abs(a - sim.heading) * 0.8;
+    for (let d = 5; d < 45; d += 4) {
+      const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+      for (const k of [...t.tile(Math.floor(x / 48), Math.floor(z / 48))]) if (Math.hypot(k.x - x, k.z - z) < 3.4) c += 60 / d;
+      if (careful) c += t.load(x, z) * 5;
+      if (Math.abs(x) > 230) c += 3;
+    }
+    if (c < bs) { bs = c; best = a; }
+  }
+  const e = sim.heading - best;
+  return { steer: Math.max(-1, Math.min(1, e * 2.5)), brake: sp > (careful ? 17 : 24) };
+}
+export function run(seed, careful, max = 400) {
+  const s = new Sim(seed); let inp = {};
+  for (let i = 0; i < max * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, careful); s.step(inp); }
+  return s;
+}
+test('terrain is deterministic and descends', () => {
+  const a = new Terrain(7), b = new Terrain(7);
+  assert.equal(a.height(12.3, 456.7), b.height(12.3, 456.7));
+  assert.ok(a.height(0, 0) - a.height(0, LENGTH) > 800);
+});
+test('a careful skier reaches the road on most seeds', () => {
+  let ok = 0; const rows = [];
+  for (let s = 1; s <= 12; s++) { const r = run(s, true); if (r.over === 'road') ok++; rows.push([s, r.over, r.time | 0, Math.round(r.score), 'slides ' + r.slides, 'crash ' + r.crashes, 'top ' + (r.top * 3.6 | 0), 'air ' + r.airTotal.toFixed(1)].join('  ')); }
+  console.log('careful\n' + rows.join('\n'));
+  assert.ok(ok >= 10, `only ${ok}/12`);
+});
+test('ignoring wind loading triggers slides; reading it mostly does not', () => {
+  let a = 0, b = 0, rows = [];
+  for (let s = 1; s <= 12; s++) { const r = run(s, false); a += r.slides; b += run(s, true).slides; rows.push([s, r.over, r.time | 0, 'slides ' + r.slides, 'bag ' + r.airbag, 'crash ' + r.crashes, 'top ' + (r.top * 3.6 | 0)].join('  ')); }
+  console.log('reckless\n' + rows.join('\n'), '\ntotals', a, b);
+  assert.ok(a > b);
+});
+test('state never becomes NaN under random input', () => {
+  const s = new Sim(99);
+  for (let i = 0; i < 120 * 60 && !s.over; i++) s.step({ steer: Math.sin(i / 50) * 1.4, pop: i % 300 < 5, tuck: i % 700 < 300 });
+  assert.ok(Number.isFinite(s.p.x + s.p.y + s.p.z + s.score + s.heading));
+});

@@ -1,0 +1,35 @@
+"""Plays the game in headless Chrome with a bot. Fails on any page error or if a run does not finish.
+Screenshots go to $OUT (default /tmp)."""
+import asyncio, os, shutil, subprocess, sys, time
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT=os.environ.get('OUT','/tmp'); errs=[]
+from playwright.async_api import async_playwright
+BOT="""(careful)=>{const s=__game.sim,p=s.p,t=s.t;let best=0,bs=1e9;for(let a=-1.1;a<=1.11;a+=.22){let c=Math.abs(a)*1.2+Math.abs(a-s.heading)*.8;for(let d=5;d<45;d+=4){const x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d;for(const k of t.tile(Math.floor(x/48),Math.floor(z/48)))if(Math.hypot(k.x-x,k.z-z)<3.4)c+=60/d;if(careful)c+=t.load(x,z)*5;if(Math.abs(x)>230)c+=3}if(c<bs){bs=c;best=a}}
+return {steer:Math.max(-1,Math.min(1,(s.heading-best+Math.sin(s.time*2.6)*.45)*2.5)),brake:s.speed>24}}"""
+async def main():
+    srv=subprocess.Popen(['python3','-m','http.server','8765','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    async with async_playwright() as pw:
+        b=await pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+        for name,w,h,touch,seed in [('desk',1200,720,False,2),('phone',390,844,True,20261226)]:
+            c=await b.new_context(viewport={'width':w,'height':h},has_touch=touch,is_mobile=touch); pg=await c.new_page()
+            pg.on('console',lambda m:print(name,m.type,m.text[:400]) if m.type in('error','warning') and 'GPU stall' not in m.text else None); pg.on('pageerror',lambda e:errs.append(str(e)))
+            await pg.goto(f'http://localhost:8765/?seed={seed}'); await pg.wait_for_function('window.__game',timeout=60000)
+            await pg.evaluate('window.__hold=true;__game.tick(.016)')
+            async def shot(n): await pg.screenshot(path=f'{OUT}/{name}_{n}.png')
+            await shot('title'); await pg.evaluate(f'window.__bot={BOT}; __game.drop()')
+            # advance simulation without drawing, then draw a few frames
+            adv="""(secs,careful,stop)=>{const g=__game,rf=g.r.gl.render;g.r.gl.render=()=>{};let hit=null;for(let i=0;i<secs*60;i++){if(g.state!=='play')break;g.tick(1/60,__bot(careful));if(stop&&g.sim.snow.length&&++window.__n>stop){hit='snow';break}}g.r.gl.render=rf;g.tick(1/60,__bot(careful));return [g.state,g.sim.time|0,g.sim.p.z|0,g.sim.speed|0,g.sim.score|0,hit]}"""
+            await pg.evaluate('window.__n=0')
+            print(name,await pg.evaluate(f'()=>({adv})(9,false,0)')); await shot('run1')
+            print(name,await pg.evaluate(f'()=>{{__game.setLens(true);return ({adv})(8,false,0)}}')); await shot('lens')
+            print(name,await pg.evaluate(f'()=>{{__game.setLens(false);window.__n=0;const k=__game.sim;k.release();return ({adv})(3,false,150)}}')); await shot('slide')
+            print(name,await pg.evaluate(f'()=>({adv})(260,true,0)')); await pg.wait_for_timeout(1600); await shot('end')
+            st=await pg.evaluate('__game.state')
+            if st!='over': errs.append(f'{name}: run did not finish, state {st}')
+            await pg.goto('http://localhost:8765/log/'); await pg.wait_for_selector('article'); await shot('log')
+            await c.close()
+        await b.close()
+    srv.kill()
+    if errs: sys.exit('FAILED\n'+'\n'.join(errs))
+    print('playtest ok')
+asyncio.run(main())

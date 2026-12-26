@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Sidecountry: a backcountry ski game</title>
+<meta name="claude:search" content="A 3D backcountry ski game. Steer a skier down a generated mountain, link powder turns, read wind slab and slope angle with a lens, and escape avalanches to reach the road.">
+<meta name="description" content="Duck the gate, read the wind and ski untracked snow to the road. A free backcountry ski game for your browser.">
+<meta name="theme-color" content="#14202e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2314202e'/><path d='M3 26 13 8l5 8 3-4 8 14z' fill='%23f4c430'/></svg>">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/three.min.js">
+</head>
+<body data-state="loading">
+<canvas id="view" aria-label="Ski run"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div class="tally"><b id="score">0</b><i id="mult"></i></div>
+  <div class="pace"><b id="speed">0</b> mph</div>
+  <div class="windbox"><svg id="windArrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><span>wind</span></div>
+  <div class="descent"><div id="drop"><i></i></div></div>
+  <div id="stress"><span>Slab stress</span><div><i id="stressBar"></i></div></div>
+  <div id="chase"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><span></span></div>
+  <div class="legend"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><span class="slab">Wind slab</span></div>
+</div>
+<div id="toast" role="status"></div>
+
+<div id="pads">
+  <div id="tl"></div><div id="tr"></div>
+  <button id="bLens" type="button">Slope<br>lens</button><button id="bPop" type="button">Pop</button>
+</div>
+<button id="bPause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/></svg></button>
+
+<main id="title" class="panel">
+  <h1>Side&shy;country</h1>
+  <section class="card" aria-label="Forecast">
+    <div class="row"><strong id="zone">Today's zone</strong><span id="danger">Moderate</span></div>
+    <p id="wind" class="wind"></p>
+    <p id="advice"></p>
+    <p id="best" class="dim"></p>
+  </section>
+  <div class="acts"><button id="go" class="main" type="button">Duck the gate</button><button id="new" type="button">Try another zone</button></div>
+  <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens</p>
+  <p class="keys fingers">Hold left or right to turn, both to brake. Hold Slope lens to see angles and wind slab.</p>
+  <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><a href="log/index.html">What's new</a><span>A game, not avalanche training.</span></p>
+</main>
+
+<div id="paused" class="panel"><h2>Paused</h2><div class="acts"><button id="resume" class="main" type="button">Keep skiing</button><button id="quit" type="button">Back to the gate</button></div></div>
+
+<div id="over" class="panel">
+  <h2 id="endTitle"></h2><p id="endNote"></p>
+  <div class="final"><b id="endScore"></b><span id="endBest"></span></div>
+  <dl id="stats"></dl>
+  <div class="acts"><button id="again" class="main" type="button">Lap it</button><button id="other" type="button">New zone</button><button id="share" type="button">Share</button></div>
+</div>
+<div id="nogl" class="panel" hidden><h2>No 3D graphics here</h2><p>This game needs WebGL. Try a current version of Chrome, Safari, Firefox or Edge.</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

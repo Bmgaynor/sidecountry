@@ -1,0 +1,107 @@
+import { Sim, DT } from './sim.js';
+import { LENGTH } from './terrain.js';
+import { Renderer } from './render.js';
+import { Audio } from './audio.js';
+
+const $ = id => document.getElementById(id), body = document.body;
+const store = { get(k) { try { return localStorage.getItem('sidecountry.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sidecountry.' + k, v); } catch { /* private mode */ } } };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const query = new URLSearchParams(location.search).get('seed');
+let seed = /^\d{1,9}$/.test(query || '') ? +query : today();
+
+let r;
+try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
+const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false;
+const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false };
+audio.mute(store.get('mute') === '1');
+
+function setState(s) { state = s; body.dataset.state = s; }
+function title() { sim = new Sim(seed); r.load(sim); setState('title'); brief(); }
+function brief() {
+  const f = sim.t.forecast();
+  $('zone').textContent = seed === today() ? "Today's zone" : `Zone ${seed}`;
+  $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
+  $('wind').textContent = `Wind from the ${f.windFrom}`;
+  $('advice').textContent = `Slab is building on slopes that drop to your ${f.loadedSide}. Slopes that drop to your ${f.loadedSide === 'left' ? 'right' : 'left'} are scoured and safer.`;
+  const b = store.get('best.' + seed); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
+}
+function drop() { audio.start(); if (state !== 'title') { sim = new Sim(seed); r.load(sim); } lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200); }
+function newZone() { seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
+const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
+
+let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, ms); }
+
+function input() {
+  const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
+  return { steer: (R ? 1 : 0) - (L ? 1 : 0), brake: keys.has('ArrowDown') || keys.has('KeyS') || (touch.l && touch.r), tuck: keys.has('ArrowUp') || keys.has('KeyW'), pop: keys.has('Space') || touch.pop };
+}
+const lensOn = () => lensLock || touch.lens || keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
+
+function events() {
+  for (const e of sim.ev) {
+    if (e.type === 'turn') { audio.blip(330 + Math.min(e.links, 16) * 28); if (e.links > 1 && e.links % 4 === 0) toast(`${e.links} linked turns`, 'good', 1100); }
+    if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
+    if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
+    if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : 'Yard sale', 'bad'); }
+    if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
+    if (e.type === 'release') { audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
+    if (e.type === 'airbag') { r.burst(160, 9); audio.thump(120, 0.5, 1); toast(`Airbag out. Last one.  −${e.lost}`, 'bad', 3000); }
+    if (e.type === 'over') over(e.how);
+  }
+  sim.ev.length = 0;
+}
+function over(how) {
+  const prev = +(store.get('best.' + seed) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + seed, sim.score);
+  $('endTitle').textContent = how === 'road' ? (sim.slides ? 'Made the road, barely' : 'Clean to the road') : 'Buried';
+  $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : 'Good read. The van is waiting.') : `Slab was sitting on slopes that drop to your ${sim.t.forecast().loadedSide}. Hold the slope lens and stay off the hatching.`;
+  $('endScore').textContent = sim.score.toLocaleString(); $('endBest').textContent = best ? 'New best for this zone' : prev ? `Best ${prev.toLocaleString()}` : '';
+  const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
+  const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
+  if (sim.bonus?.clean) rows.push(['No slides', '+1,500']); if (sim.bonus?.up) rows.push(['No falls', '+1,000']);
+  $('stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
+  setTimeout(() => { setState('over'); $('again').focus(); }, how === 'road' ? 500 : 1300);
+}
+function hud() {
+  $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
+  $('speed').textContent = Math.round(sim.speed * 2.237);
+  $('drop').style.transform = `translateY(${Math.max(0, Math.min(1, sim.p.z / LENGTH)) * 100}%)`;
+  $('stress').style.opacity = sim.stress > 0.06 ? 1 : 0; $('stressBar').style.transform = `scaleX(${sim.stress})`; $('stress').classList.toggle('hot', sim.stress > 0.42);
+  const c = $('chase'), near = sim.nearest ?? 999; c.classList.toggle('on', near < 90);
+  if (near < 90) { let x = 0, z = 0; for (const d of sim.snow) { x += d.x; z += d.z; } const n = sim.snow.length || 1, q = Math.atan2(x / n - sim.p.x, z / n - sim.p.z) - r.camYaw; c.firstElementChild.style.transform = `rotate(${-q}rad)`; c.lastElementChild.textContent = `Slide ${Math.round(near * 3.28)} ft`; }
+  // Arrow points where the wind is blowing, relative to the view
+  const a = Math.atan2(sim.t.wind.x, sim.t.wind.z) - r.camYaw; $('windArrow').style.transform = `rotate(${-a}rad)`;
+  body.classList.toggle('lens', lensOn());
+}
+function loop(now) {
+  requestAnimationFrame(loop); if (window.__hold) return;
+  const ms = Math.min(100, now - last); last = now; tick(ms / 1000); if (state === 'play') r.adapt(ms);
+}
+function tick(dt, forced) {
+  const inp = forced || input();
+  if (state === 'play') { acc += dt; while (acc >= DT) { sim.step(inp); acc -= DT; } events(); hud(); }
+  audio.update(sim, state === 'play');
+  r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), title: state === 'title', paused: state !== 'play', calm });
+}
+function pause(on) { if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') setState('play'); }
+
+if (r) {
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey) return;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && state === 'play') e.preventDefault();
+    if (e.repeat) return; keys.add(e.code);
+    if (e.code === 'Escape' || e.code === 'KeyP') pause(state === 'play');
+    if (e.code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => { keys.clear(); pause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  addEventListener('resize', () => r.resize());
+  const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { touch[k] = false; el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
+  hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bLens', 'lens');
+  $('go').onclick = drop; $('new').onclick = newZone; $('again').onclick = drop; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
+  $('share').onclick = async () => { const u = new URL(location.href); u.search = '?seed=' + seed; const text = `${sim.score.toLocaleString()} on Sidecountry zone ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
+  const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
+  $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
+  document.fonts.load('800 82px "Barlow Condensed"').catch(() => {}).finally(() => { title(); window.__game = { get sim() { return sim; }, get state() { return state; }, r, tick, drop, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+}

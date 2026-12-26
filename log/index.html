@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sidecountry progress</title><meta name="description" content="What has been built in Sidecountry, updated every six hours."><meta name="theme-color" content="#e4ecf9">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="log.css"></head><body>
+<header><h1>Sidecountry progress</h1><p id="latest">A backcountry ski game, built a little every six hours.</p>
+<p class="links"><a class="play" href="../index.html">Play the game</a><a href="https://github.com/Bmgaynor/sidecountry/commits/main">See every change on GitHub</a></p></header>
+<main><section><h2>Completed</h2><div id="updates"><p>Loading updates.</p></div></section>
+<section><h2>Up next</h2><ul id="next"></ul></section></main>
+<script type="module">
+const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e},list=a=>{const u=el('ul');u.append(...a.map(x=>el('li',x)));return u};
+try{const d=await (await fetch('../updates.json',{cache:'no-cache'})).json();
+const f=new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+document.getElementById('latest').textContent=`Version ${d.updates[0].version}, updated ${f.format(new Date(d.updates[0].time))}`;
+document.getElementById('updates').replaceChildren(...d.updates.map(u=>{const a=el('article'),t=el('p',`${f.format(new Date(u.time))}, version ${u.version}`);t.className='when';a.append(el('h3',u.title),t,list(u.done));return a}));
+document.getElementById('next').replaceWith(list(d.next));
+}catch{document.getElementById('updates').replaceChildren(el('p','The update list did not load. Refresh, or use the GitHub link above.'))}
+</script></body></html>

@@ -1,0 +1,220 @@
+// Pure game simulation: no DOM, no rendering. Fixed step.
+import { Terrain, LENGTH, clamp, rng } from './terrain.js';
+export const DT = 1 / 120;
+const G = 9.81;
+
+export class Sim {
+  constructor(seed) {
+    this.t = new Terrain(seed);
+    this.rand = rng(seed ^ 0x5bd1e995);
+    this.p = { x: 0, y: this.t.height(0, 4), z: 4 };
+    this.v = { x: 0, y: 0, z: 2 };
+    this.heading = 0; this.steer = 0; this.air = 0; this.grounded = true;
+    this.spin = 0; this.tumble = 0; this.grace = 0;
+    this.time = 0; this.score = 0; this.links = 0; this.bestLinks = 0; this.lastTurn = -9;
+    this.swing = 0; this.swingDir = 0;
+    this.stress = 0; this.warned = false; this.cool = 0; this.slides = 0;
+    this.snow = [];            // moving avalanche debris
+    this.bury = 0; this.airbag = true; this.over = null;
+    this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
+    this.visited = new Map(); this.fresh = true; this.popHeld = false;
+    this.ev = [];
+  }
+  get speed() { return Math.hypot(this.v.x, this.v.y, this.v.z); }
+  get mult() { return Math.min(5, 1 + Math.floor(this.links / 4) * 0.5); }
+  emit(type, data = {}) { this.ev.push({ type, ...data }); }
+  add(points, label) { const n = Math.round(points * this.mult); this.score += n; if (label) this.emit('score', { n, label }); }
+
+  // input: steer -1 (left) .. 1 (right), brake, tuck, pop
+  step(input) {
+    if (this.over) return;
+    const { p, v, t } = this, dt = DT;
+    this.time += dt; this.grace = Math.max(0, this.grace - dt); this.cool = Math.max(0, this.cool - dt);
+    const down = this.tumble > 0;
+    const want = down ? 0 : clamp(input.steer || 0, -1, 1);
+    this.steer += (want - this.steer) * Math.min(1, dt * 9);
+
+    const g = t.grad(p.x, p.z), inv = 1 / Math.sqrt(1 + g.x * g.x + g.z * g.z);
+    const n = { x: -g.x * inv, y: inv, z: -g.z * inv };
+    const h = t.height(p.x, p.z);
+    const pop = input.pop && !this.popHeld; this.popHeld = !!input.pop;
+
+    v.y -= G * dt;
+    if (this.grounded) {
+      let vn = v.x * n.x + v.y * n.y + v.z * n.z;
+      // The ground is falling away faster than legs can follow: take off.
+      if (vn > 2.1 * G * dt && this.speed > 7 || pop && !down) {
+        this.grounded = false; this.air = 0; this.spin = 0;
+        if (pop) { v.y += 4.4; this.emit('pop'); }
+      } else {
+        v.x -= n.x * vn; v.y -= n.y * vn; v.z -= n.z * vn;
+        this.ski(input, n, down);
+      }
+    }
+    if (!this.grounded) {
+      this.air += dt;
+      const turn = -this.steer * 4.6 * dt;
+      this.heading += turn; this.spin += turn;
+    }
+    p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
+    const h2 = t.height(p.x, p.z);
+    if (this.grounded) p.y = h2;
+    else if (p.y <= h2) { p.y = h2; this.land(); }
+    if (p.z < -20) { p.z = -20; v.z = Math.max(0, v.z); }
+
+    if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
+    this.trees(); this.track(dt); this.stability(dt); this.debris(dt);
+    this.top = Math.max(this.top, this.speed);
+    if (p.z >= LENGTH && !this.over) this.finish('road');
+  }
+
+  ski(input, n, down) {
+    const { v } = this, dt = DT, sp = this.speed;
+    // Turn rate eases off with speed; released skis drift back to the fall line.
+    this.heading -= this.steer * (2.5 - Math.min(1.1, sp * 0.045)) * dt;
+    const fall = Math.atan2(n.x, n.z), off = Math.atan2(Math.sin(fall - this.heading), Math.cos(fall - this.heading));
+    if (!down) this.heading += off * (1 - Math.abs(this.steer)) * 0.55 * dt;
+    let fx = Math.sin(this.heading), fz = Math.cos(this.heading), fy = -(fx * n.x + fz * n.z) / n.y;
+    const m = Math.hypot(fx, fy, fz); fx /= m; fy /= m; fz /= m;
+    let f = v.x * fx + v.y * fy + v.z * fz;
+    let sx = v.x - f * fx, sy = v.y - f * fy, sz = v.z - f * fz;
+    const side = Math.hypot(sx, sy, sz);
+    const keep = Math.exp(-(down ? 0.6 : 5.2) * dt), lost = side * (1 - keep);
+    if (!down) f += Math.sign(f || 1) * lost * 0.62;           // carving hands most of the skid back as glide
+    const powder = this.fresh ? 1 : 0.7;
+    let drag = 0.35 * powder + (input.tuck ? 0.0052 : 0.0092) * f * f;
+    if (input.brake) drag += 7.5;
+    if (down) drag += 5;
+    f = Math.abs(f) <= drag * dt ? 0 : f - Math.sign(f) * drag * dt;
+    if (f < 0.8 && !down && !input.brake) f += 1.6 * dt;       // a poke with the poles
+    v.x = f * fx + sx * keep; v.y = f * fy + sy * keep; v.z = f * fz + sz * keep;
+    // Linked turns
+    if (!down && sp > 6 && Math.abs(this.steer) > 0.35) {
+      const d = Math.sign(this.steer);
+      if (d !== this.swingDir) { this.swingDir = d; this.swing = 0; }
+      const before = this.swing; this.swing += Math.abs(this.steer) * dt * 2;
+      if (before < 0.55 && this.swing >= 0.55) {
+        this.links = this.time - this.lastTurn < 3.2 ? this.links + 1 : 1;
+        this.lastTurn = this.time; this.bestLinks = Math.max(this.bestLinks, this.links);
+        if (this.fresh) this.add(40 + sp * 2);
+        this.emit('turn', { links: this.links });
+      }
+    }
+    if (this.time - this.lastTurn > 3.6) this.links = 0;
+  }
+
+  land() {
+    const { v, t, p } = this, air = this.air;
+    const g = t.grad(p.x, p.z), inv = 1 / Math.sqrt(1 + g.x * g.x + g.z * g.z);
+    const n = { x: -g.x * inv, y: inv, z: -g.z * inv };
+    const vn = Math.min(0, v.x * n.x + v.y * n.y + v.z * n.z);
+    v.x -= n.x * vn; v.y -= n.y * vn; v.z -= n.z * vn;
+    this.grounded = true;
+    if (air < 0.3) return;
+    this.airTotal += air;
+    this.emit('land', { impact: -vn, air });
+    if (this.tumble > 0) return;
+    const dir = Math.atan2(v.x, v.z), err = Math.abs(Math.atan2(Math.sin(this.heading - dir), Math.cos(this.heading - dir)));
+    if (this.speed > 4 && err > 1.15 || vn < -15) return this.crash('landing');
+    const turns = Math.round(Math.abs(this.spin) / (2 * Math.PI));
+    if (turns) this.add(400 * turns * turns, `${turns * 360}° spin`);
+    else if (air > 0.7) this.add(air * 160, `${air.toFixed(1)}s air`);
+    this.stress += t.load(p.x, p.z, g) * clamp(-vn / 14, 0, 0.6);
+  }
+
+  crash(why) {
+    if (this.tumble > 0 || this.grace > 0) return;
+    this.tumble = 1.25; this.links = 0; this.crashes++;
+    this.v.x *= 0.25; this.v.y *= 0.25; this.v.z *= 0.25;
+    this.emit('crash', { why });
+  }
+
+  trees() {
+    const { p, v, t } = this;
+    const tx = Math.floor(p.x / 48), tz = Math.floor(p.z / 48);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of t.tile(tx + i, tz + j)) {
+      const dx = p.x - k.x, dz = p.z - k.z, d2 = dx * dx + dz * dz, r = k.r + 0.25;
+      if (d2 > r * r || p.y > k.y + k.h * 0.75) continue;
+      const d = Math.sqrt(d2) || 1;
+      if (this.speed > 5) this.crash('tree');
+      p.x = k.x + dx / d * r; p.z = k.z + dz / d * r;
+      const into = (v.x * dx + v.z * dz) / d;
+      if (into < 0) { v.x -= dx / d * into * 1.3; v.z -= dz / d * into * 1.3; }
+    }
+  }
+
+  track(dt) {
+    const { p } = this;
+    const d = this.speed * dt; this.dist += d;
+    if (!this.grounded) return;
+    const k = Math.floor(p.x / 2) * 100003 + Math.floor(p.z / 2), seen = this.visited.get(k);
+    this.fresh = seen === undefined || this.time - seen < 1;
+    if (seen === undefined) this.visited.set(k, this.time);
+    if (this.fresh && this.tumble <= 0) { this.freshDist += d; this.score += d * 0.6 * this.mult; }
+  }
+
+  stability(dt) {
+    const { p, t } = this;
+    const load = this.grounded ? t.load(p.x, p.z) : 0;
+    this.here = load;
+    if (this.cool > 0) { this.stress = 0; return; }
+    this.stress += load > 0.12 ? load * (0.36 + 0.25 * Math.abs(this.steer)) * dt : -0.3 * dt;
+    this.stress = clamp(this.stress, 0, 1);
+    if (this.stress > 0.42 && !this.warned) { this.warned = true; this.emit('whumpf'); }
+    if (this.stress < 0.1) this.warned = false;
+    if (this.stress >= 1) this.release();
+  }
+
+  release() {
+    const { p, t } = this;
+    const g = t.grad(p.x, p.z), m = Math.hypot(g.x, g.z) || 1, ux = g.x / m, uz = g.z / m;
+    let made = 0;
+    for (let i = 0; i < 700 && made < 110; i++) {
+      const up = 9 + this.rand() * 42, ac = (this.rand() * 2 - 1) * 34;
+      const x = p.x + ux * up - uz * ac, z = p.z + uz * up + ux * ac;
+      if (t.load(x, z) < 0.1 && this.rand() > 0.12) continue;
+      const s = 5 + this.rand() * 5;
+      this.snow.push({ x, z, vx: -ux * s, vz: -uz * s, r: 0.8 + this.rand() * 1.5, k: 0.85 + this.rand() * 0.4, life: 1, seed: this.rand() });
+      made++;
+    }
+    this.slides++; this.cool = 14; this.stress = 0; this.warned = false;
+    this.emit('release', { x: p.x, z: p.z, ux, uz });
+  }
+
+  debris(dt) {
+    if (!this.snow.length) { this.bury = Math.max(0, this.bury - dt); this.nearest = 999; return; }
+    const { p, t } = this;
+    let hit = 0, near = 999;
+    for (const s of this.snow) {
+      const g = t.grad(s.x, s.z), m2 = 1 + g.x * g.x + g.z * g.z;
+      const sp = Math.hypot(s.vx, s.vz) || 0.01, fr = (2.1 + 0.0062 * s.k * sp * sp) * dt / sp;
+      s.vx += -g.x * G / m2 * dt - s.vx * Math.min(1, fr); s.vz += -g.z * G / m2 * dt - s.vz * Math.min(1, fr);
+      s.x += s.vx * dt; s.z += s.vz * dt;
+      if (sp < 1.5 || s.z > LENGTH - 25) s.life -= dt * 0.35;
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      near = Math.min(near, d);
+      if (d < s.r + 1.9 && sp > 3) hit++;
+    }
+    this.snow = this.snow.filter(s => s.life > 0);
+    this.nearest = near;
+    const low = p.y - t.height(p.x, p.z) < 2.5;
+    this.bury = clamp(this.bury + (hit && low ? Math.min(hit, 5) * 0.55 : -0.5) * dt, 0, 1);
+    if (hit && low) { this.v.x *= 1 - 0.25 * dt; this.v.z *= 1 - 0.25 * dt; }
+    if (this.bury >= 1) {
+      if (this.airbag) {
+        this.airbag = false; this.bury = 0; this.links = 0; this.tumble = 1.6; this.snow = this.snow.filter(s => Math.hypot(s.x - p.x, s.z - p.z) > 14);
+        const lost = Math.round(this.score * 0.4); this.score -= lost;
+        this.emit('airbag', { lost });
+      } else this.finish('buried');
+    }
+  }
+
+  finish(how) {
+    this.score = Math.round(this.score);
+    if (how === 'road') {
+      const clean = this.slides === 0 ? 1500 : 0, up = this.crashes === 0 ? 1000 : 0;
+      this.bonus = { clean, up }; this.score += clean + up;
+    }
+    this.over = how; this.emit('over', { how });
+  }
+}

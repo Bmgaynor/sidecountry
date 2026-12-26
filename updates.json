@@ -1,0 +1,21 @@
+{
+  "next": [
+    "Longer cliff lines and natural takeoffs, so air is worth hunting for",
+    "Skin track: climb back up and choose your own line",
+    "A ski partner who follows and calls out hazards"
+  ],
+  "updates": [
+    {
+      "time": "2026-12-26T18:30:00Z",
+      "version": "0.1",
+      "title": "First playable descent",
+      "done": [
+        "A new mountain every day, plus random zones you can share by link",
+        "Avalanche terrain that behaves: wind loads one side of each ridge, and slab releases if you linger on it",
+        "Slope lens showing slope angle and wind slab",
+        "Linked powder turns, cliff drops, spins, tree hits and one airbag",
+        "Keyboard and touch controls, sound, and a best score per zone"
+      ]
+    }
+  ]
+}
