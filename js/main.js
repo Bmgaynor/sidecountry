@@ -43,7 +43,7 @@ function events() {
     if (e.type === 'turn') { audio.blip(330 + Math.min(e.links, 16) * 28); if (e.links > 1 && e.links % 4 === 0) toast(`${e.links} linked turns`, 'good', 1100); }
     if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
-    if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : 'Yard sale', 'bad'); }
+    if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
     if (e.type === 'release') { audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
     if (e.type === 'airbag') { r.burst(160, 9); audio.thump(120, 0.5, 1); toast(`Airbag out. Last one.  −${e.lost}`, 'bad', 3000); }
@@ -57,7 +57,7 @@ function over(how) {
   $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : 'Good read. The van is waiting.') : `Slab was sitting on slopes that drop to your ${sim.t.forecast().loadedSide}. Hold the slope lens and stay off the hatching.`;
   $('endScore').textContent = sim.score.toLocaleString(); $('endBest').textContent = best ? 'New best for this zone' : prev ? `Best ${prev.toLocaleString()}` : '';
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
-  const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
+  const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Biggest drop', `${Math.round(sim.bestDrop * 3.28)} ft`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
   if (sim.bonus?.clean) rows.push(['No slides', '+1,500']); if (sim.bonus?.up) rows.push(['No falls', '+1,000']);
   $('stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
   setTimeout(() => { setState('over'); $('again').focus(); }, how === 'road' ? 500 : 1300);

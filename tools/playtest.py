@@ -25,6 +25,12 @@ async def main():
             print(name,await pg.evaluate(f'()=>{{__game.setLens(false);window.__n=0;const k=__game.sim;k.release();return ({adv})(3,false,150)}}')); await shot('slide')
             print(name,await pg.evaluate(f'()=>({adv})(260,true,0)')); await pg.wait_for_timeout(1600); await shot('end')
             st=await pg.evaluate('__game.state')
+            # A wind lip: approach, then mid-air
+            await pg.evaluate("""()=>{const g=__game;document.getElementById('again').click();const s=g.sim,k=s.t.kickers[1],z=k.z-34;s.p={x:k.x,y:s.t.height(k.x,z),z};s.v={x:0,y:-5,z:14};g.r.first=true;g.r.stream(true);g.tick(1/60,{});}""")
+            await pg.wait_for_timeout(200); await shot('lip')
+            fly=await pg.evaluate("""()=>{const g=__game,f=g.r.gl.render;g.r.gl.render=()=>{};let i=0;while(g.sim.air<.5&&i++<300){if(g.sim.grounded)g.sim.heading=0;g.tick(1/60,{});if(g.sim.grounded)g.sim.air=0}g.r.gl.render=f;g.tick(1/60,{});return g.sim.clear}""")
+            print(name,'lip clearance',round(fly,1)); await shot('air')
+            if fly<0.8: errs.append(f'{name}: wind lip gave no air')
             if st!='over': errs.append(f'{name}: run did not finish, state {st}')
             await pg.goto('http://localhost:8765/log/'); await pg.wait_for_selector('article'); await shot('log')
             await c.close()

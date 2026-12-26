@@ -7,7 +7,9 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/sim.js` physics, scoring, avalanche. Pure, fixed 120 Hz step, no `Math.random()`.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
-- `updates.json` feeds the progress page. `BACKLOG.md` drives the work.
+- `updates.json` feeds the progress page. `GOAL.md` says where this is heading.
+- GitHub issues drive the work. Labels set the order (see `GOAL.md`). Finish one with `Closes #N` in the commit message.
+- To propose ideas, append to `.github/ideas.json` with label `idea`; a workflow opens the issues.
 
 ## Design rules
 - Reading terrain is the game. Whoever reads wind and slope angle must do better than whoever does not; `npm test` asserts it.

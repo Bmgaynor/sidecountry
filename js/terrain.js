@@ -50,7 +50,13 @@ export class Terrain {
     this.wind = { x: Math.sin(ang), z: Math.cos(ang), side };
     this.danger = DANGER[[0, 1, 1, 1, 2][Math.floor(r() * 5)]];
     this.cliffs = [];
-    for (let z = 330; z < LENGTH - 300; z += 190 + r() * 170) this.cliffs.push({ z, h: 5 + r() * 5, n: Math.floor(r() * 9999) });
+    for (let z = 330; z < LENGTH - 300; z += 190 + r() * 170) this.cliffs.push({ z, h: 6 + r() * 6.5, n: Math.floor(r() * 9999) });
+    // Wind lips: natural kickers, snapped to the grid so the takeoff edge is crisp
+    this.kickers = [];
+    for (let z = 210; z < LENGTH - 220; z += 55 + r() * 60) {
+      if (this.cliffs.some(c => z > c.z - 70 && z < c.z + 75)) continue;
+      this.kickers.push({ x: Math.round((r() * 2 - 1) * 140 / CELL) * CELL, z: Math.round(z / CELL) * CELL, h: 1.7 + r() * 1.3 });
+    }
     this.cache = new Map();
     this.trees = new Map();
   }
@@ -61,6 +67,10 @@ export class Terrain {
       danger: this.danger, windFrom: right ? 'west' : 'east',
       loadedSide: right ? 'right' : 'left', faces: right ? 'east' : 'west',
     };
+  }
+  cliffAt(c, x) {
+    const s = this.s;
+    return { line: c.z + 32 * noise(x / 75, 0.5, s + c.n), h: c.h * smooth(-0.15, 0.3, noise(x / 60, 9.5, s + c.n + 7)) };
   }
   raw(x, z) {
     const s = this.s;
@@ -76,9 +86,15 @@ export class Terrain {
     y += amp * 0.55 * noise(x / 11, z / 11, s + 5);
     for (const c of this.cliffs) {
       if (z < c.z - 60) continue;
-      const line = c.z + 32 * noise(x / 75, 0.5, s + c.n);
-      const h = c.h * smooth(0.05, 0.4, noise(x / 60, 9.5, s + c.n + 7));
-      y -= h * smooth(line - 3, line + 4, z) - h * smooth(line + 10, line + 90, z) * 0.6;
+      const { line, h } = this.cliffAt(c, x);
+      // Steep drop, a sloping landing, then the lost height comes back gradually
+      y -= h * smooth(line - 2, line + 4, z) - h * smooth(line + 40, line + 150, z) * 0.6;
+    }
+    for (const k of this.kickers) {
+      const dz = z - k.z, dx = Math.abs(x - k.x);
+      if (dz <= -18 || dz >= 3 || dx >= 9) continue;
+      const t = dz <= 0 ? (dz + 18) / 18 : 1 - dz / 3;
+      y += k.h * (dz <= 0 ? t * t : t) * (1 - smooth(4.5, 9, dx));
     }
     const e = Math.max(0, Math.abs(x) - HALF_WIDTH + 40);
     return y + e * e * 0.0045;
@@ -130,9 +146,21 @@ export class Terrain {
       if (Math.abs(x) < 16 && z < 190) continue;
       const dens = clamp(noise(x / 85, z / 125, this.s + 21) * 0.75 + (z / LENGTH) * 0.3 - 0.13, 0.012, 0.46);
       if (p > dens) continue;
+      if (this.kickers.some(q => Math.abs(q.x - x) < 8 && z > q.z - 34 && z < q.z + 48)) continue;
+      if (this.cliffs.some(c => { if (z < c.z - 45 || z > c.z + 75) return false; const q = this.cliffAt(c, x); return q.h > 2 && z > q.line - 9 && z < q.line + 38; })) continue;
       const g = this.grad(x, z);
       if (this.slopeOf(g) > 43 || this.load(x, z, g) > 0.3) continue;
       t.push({ x, z, y: this.height(x, z), h: 4.5 + size * 6.5, r: 0.55 + size * 0.35, rot: p * 40 });
+    }
+    // Rocks mark takeoffs from above: a pair beside each wind lip, a broken line along each cliff
+    const rock = (x, z, size) => {
+      if (Math.floor(x / 48) !== tx || Math.floor(z / 48) !== tz) return;
+      t.push({ rock: true, x, z, y: this.height(x, z), h: size * 1.1, r: size * 0.8, rot: size * 50 + x });
+    };
+    for (const q of this.kickers) for (const s of [-1, 1]) rock(q.x + s * 9, q.z - 3, 2.2);
+    for (const c of this.cliffs) if (Math.abs(c.z - tz * 48) < 100) for (let i = Math.ceil(tx * 48 / 13); i * 13 < (tx + 1) * 48; i++) {
+      const x = i * 13, q = this.cliffAt(c, x), v = hash(i, c.n, this.s);
+      if (q.h > 2 && v < 0.6 && Math.abs(x) < HALF_WIDTH) rock(x + v * 6, q.line - 4, 0.8 + v * 1.3);
     }
     this.trees.set(k, t);
     return t;

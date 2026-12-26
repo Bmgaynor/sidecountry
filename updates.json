@@ -1,10 +1,21 @@
 {
   "next": [
-    "Longer cliff lines and natural takeoffs, so air is worth hunting for",
-    "Skin track: climb back up and choose your own line",
-    "A ski partner who follows and calls out hazards"
+    "Skin track: climb back up and pick a new line",
+    "A ski partner who follows and calls hazards",
+    "Safe zones that reward skiing one at a time"
   ],
   "updates": [
+    {
+      "time": "2026-12-26T18:45:00Z",
+      "version": "0.2",
+      "title": "Air worth hunting",
+      "done": [
+        "Wind lips all over the mountain: aim between a pair of rocks and hold on",
+        "Bigger cliff bands in every zone, with a sloping landing below",
+        "Rocks along each edge, so you can spot a takeoff from above",
+        "Drops score by height, and your biggest one shows at the end"
+      ]
+    },
     {
       "time": "2026-12-26T18:30:00Z",
       "version": "0.1",

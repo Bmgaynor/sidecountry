@@ -16,7 +16,7 @@ export class Sim {
     this.stress = 0; this.warned = false; this.cool = 0; this.slides = 0;
     this.snow = [];            // moving avalanche debris
     this.bury = 0; this.airbag = true; this.over = null;
-    this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
+    this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.ev = [];
   }
@@ -44,7 +44,7 @@ export class Sim {
       let vn = v.x * n.x + v.y * n.y + v.z * n.z;
       // The ground is falling away faster than legs can follow: take off.
       if (vn > 2.1 * G * dt && this.speed > 7 || pop && !down) {
-        this.grounded = false; this.air = 0; this.spin = 0;
+        this.grounded = false; this.air = 0; this.spin = 0; this.clear = 0;
         if (pop) { v.y += 4.4; this.emit('pop'); }
       } else {
         v.x -= n.x * vn; v.y -= n.y * vn; v.z -= n.z * vn;
@@ -59,7 +59,7 @@ export class Sim {
     p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
     const h2 = t.height(p.x, p.z);
     if (this.grounded) p.y = h2;
-    else if (p.y <= h2) { p.y = h2; this.land(); }
+    else { this.clear = Math.max(this.clear, p.y - h2); if (p.y <= h2) { p.y = h2; this.land(); } }
     if (p.z < -20) { p.z = -20; v.z = Math.max(0, v.z); }
 
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
@@ -118,7 +118,9 @@ export class Sim {
     if (this.speed > 4 && err > 1.15 || vn < -15) return this.crash('landing');
     const turns = Math.round(Math.abs(this.spin) / (2 * Math.PI));
     if (turns) this.add(400 * turns * turns, `${turns * 360}° spin`);
+    else if (this.clear > 4.5) this.add(300 + this.clear * 90, `${Math.round(this.clear * 3.28)} ft drop`);
     else if (air > 0.7) this.add(air * 160, `${air.toFixed(1)}s air`);
+    this.bestDrop = Math.max(this.bestDrop, this.clear);
     this.stress += t.load(p.x, p.z, g) * clamp(-vn / 14, 0, 0.6);
   }
 
@@ -136,7 +138,7 @@ export class Sim {
       const dx = p.x - k.x, dz = p.z - k.z, d2 = dx * dx + dz * dz, r = k.r + 0.25;
       if (d2 > r * r || p.y > k.y + k.h * 0.75) continue;
       const d = Math.sqrt(d2) || 1;
-      if (this.speed > 5) this.crash('tree');
+      if (this.speed > 5) this.crash(k.rock ? 'rock' : 'tree');
       p.x = k.x + dx / d * r; p.z = k.z + dz / d * r;
       const into = (v.x * dx + v.z * dz) / d;
       if (into < 0) { v.x -= dx / d * into * 1.3; v.z -= dz / d * into * 1.3; }

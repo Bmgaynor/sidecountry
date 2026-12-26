@@ -1,0 +1,20 @@
+[
+ {"title":"Skin track: climb back up and pick a new line","label":"next","body":"At the road, choose to go again. Time-compressed climb where you pick the skin track and avoid exposure from above."},
+ {"title":"Ski partner who follows and calls hazards","label":"next","body":"An AI skier who follows, waits and calls out things like \"loaded left\". You can tell them to wait somewhere safe."},
+ {"title":"Safe zones: reward skiing one at a time between islands","label":"next","body":"Islands of safety on the way down. Regrouping there banks your score."},
+ {"title":"Resort start: groomer and rope line before the gate","label":"idea","body":"A short groomed run and a boundary rope, so it reads as sidecountry."},
+ {"title":"Snowpack test at the gate","label":"idea","body":"A ten-second mini-game that shows how touchy the slab is today."},
+ {"title":"Storm day: snowfall and flat light","label":"idea","body":"Deep snow and poor visibility. Trees become the place to be."},
+ {"title":"Spring corn and evening alpenglow","label":"idea","body":"Different light, different snow, and different timing."},
+ {"title":"Ghost of your best run","label":"idea","body":"Race your best line in the zone. Saved on the device."},
+ {"title":"Replay camera for your line","label":"idea","body":"After a run, a flyover of your tracks on the face."},
+ {"title":"Gear choices with real trade-offs","label":"idea","body":"Fat skis or light skis, a second airbag canister or less weight."},
+ {"title":"Pillow lines and tree-gap bonuses","label":"idea","body":"Score for stacked pillows and threading tight trees."},
+ {"title":"Couloirs: narrow, steep and committing","label":"idea","body":"Rock-walled chutes with a big reward and no easy way out."},
+ {"title":"Terrain types: volcano, old growth, alpine bowl","label":"idea","body":"Zones with their own character, inspired by the Cascades without copying real places."},
+ {"title":"Snowmobile bump back to the top","label":"idea","body":"A faster way up than skinning, with its own short ride."},
+ {"title":"Split run: two players on one screen","label":"idea","body":"Same zone, side by side, keyboard and gamepad."},
+ {"title":"Friend challenge links","label":"idea","body":"Share a zone with your score to beat. No server needed."},
+ {"title":"Gamepad support","label":"idea","body":"Stick to steer, triggers to brake and tuck."},
+ {"title":"Accessibility: colour-blind lens, remappable keys, larger display","label":"idea","body":"Patterns as well as colours on the slope lens."}
+]

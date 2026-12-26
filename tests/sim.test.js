@@ -42,6 +42,28 @@ test('ignoring wind loading triggers slides; reading it mostly does not', () => 
   console.log('reckless\n' + rows.join('\n'), '\ntotals', a, b);
   assert.ok(a > b);
 });
+test('wind lips throw you and most can be landed', () => {
+  let n = 0, flew = 0, clean = 0, air = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const base = new Sim(seed);
+    assert.ok(base.t.kickers.length >= 5, `seed ${seed} has ${base.t.kickers.length} lips`);
+    for (const k of base.t.kickers) {
+      const s = new Sim(seed), z = k.z - 26; let best = 0;
+      s.p = { x: k.x, y: s.t.height(k.x, z), z }; s.v = { x: 0, y: -4, z: 15 };
+      for (let i = 0; i < 480 && !s.over; i++) { s.heading = s.grounded ? 0 : s.heading; s.step({}); if (!s.grounded) best = Math.max(best, s.air); }
+      n++; air += best; if (best > 0.7) flew++; if (!s.crashes) clean++;
+    }
+  }
+  console.log(`lips ${n}, flew ${flew}, clean ${clean}, mean air ${(air / n).toFixed(2)}`);
+  assert.ok(flew / n > 0.8); assert.ok(clean / n > 0.7);
+});
+test('every zone has a real cliff', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const t = new Terrain(seed); let m = 0;
+    for (const c of t.cliffs) for (let x = -200; x <= 200; x += 10) m = Math.max(m, t.cliffAt(c, x).h);
+    assert.ok(m > 6, `seed ${seed} biggest ${m}`);
+  }
+});
 test('state never becomes NaN under random input', () => {
   const s = new Sim(99);
   for (let i = 0; i < 120 * 60 && !s.over; i++) s.step({ steer: Math.sin(i / 50) * 1.4, pop: i % 300 < 5, tuck: i % 700 < 300 });
