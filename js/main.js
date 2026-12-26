@@ -2,6 +2,7 @@ import { Sim, DT } from './sim.js';
 import { LENGTH } from './terrain.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
+import { PlanMap } from './planmap.js';
 
 const $ = id => document.getElementById(id), body = document.body;
 const store = { get(k) { try { return localStorage.getItem('sidecountry.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sidecountry.' + k, v); } catch { /* private mode */ } } };
@@ -26,7 +27,16 @@ function brief() {
   $('advice').textContent = `Slab is building on slopes that drop to your ${f.loadedSide}. Slopes that drop to your ${f.loadedSide === 'left' ? 'right' : 'left'} are scoured and safer.`;
   const b = store.get('best.' + seed); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
-function drop() { audio.start(); if (state !== 'title') { sim = new Sim(seed); r.load(sim); } lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200); }
+function drop() {
+  audio.start(); sim = new Sim(seed); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); r.load(sim); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
+}
+const map = new PlanMap(); let mapFrom = 'title';
+function openMap() {
+  if (!['title', 'play', 'pause', 'over'].includes(state)) return;
+  mapFrom = state === 'play' ? 'pause' : state; setState('map');
+  map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null); $('mapEnd').focus({ preventScroll: true });
+}
+function closeMap(go) { if (state !== 'map') return; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) drop(); else setState(mapFrom); }
 function newZone() { seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
 
@@ -59,6 +69,7 @@ function over(how) {
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
   const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Biggest drop', `${Math.round(sim.bestDrop * 3.28)} ft`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
   if (sim.bonus?.clean) rows.push(['No slides', '+1,500']); if (sim.bonus?.up) rows.push(['No falls', '+1,000']);
+  if (sim.marks) rows.push(['Held your line', `${Math.round(sim.held * 100)}%${sim.bonus?.plan ? ` +${sim.bonus.plan.toLocaleString()}` : ''}`]);
   $('stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
   setTimeout(() => { setState('over'); $('again').focus(); }, how === 'road' ? 500 : 1300);
 }
@@ -90,7 +101,9 @@ if (r) {
     if (e.metaKey || e.ctrlKey) return;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && state === 'play') e.preventDefault();
     if (e.repeat) return; keys.add(e.code);
-    if (e.code === 'Escape' || e.code === 'KeyP') pause(state === 'play');
+    if (e.code === 'Escape' && state === 'map') closeMap(false);
+    else if (e.code === 'Escape' || e.code === 'KeyP') pause(state === 'play');
+    if (e.code === 'KeyM') state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
     if (e.code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
   });
   addEventListener('keyup', e => keys.delete(e.code));
@@ -99,9 +112,10 @@ if (r) {
   addEventListener('resize', () => r.resize());
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { touch[k] = false; el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bLens', 'lens');
+  for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('go').onclick = drop; $('new').onclick = newZone; $('again').onclick = drop; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
   $('share').onclick = async () => { const u = new URL(location.href); u.search = '?seed=' + seed; const text = `${sim.score.toLocaleString()} on Sidecountry zone ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
-  document.fonts.load('800 82px "Barlow Condensed"').catch(() => {}).finally(() => { title(); window.__game = { get sim() { return sim; }, get state() { return state; }, r, tick, drop, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  document.fonts.load('800 82px "Barlow Condensed"').catch(() => {}).finally(() => { title(); window.__game = { get sim() { return sim; }, get state() { return state; }, r, tick, drop, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

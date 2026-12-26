@@ -1,10 +1,22 @@
 {
   "next": [
-    "Skin track: climb back up and pick a new line",
-    "A ski partner who follows and calls hazards",
-    "Safe zones that reward skiing one at a time"
+    "Stevens Pass: ski real terrain from USGS elevation data",
+    "Real snow from this date last year",
+    "Skin track: climb back up and pick a new line"
   ],
   "updates": [
+    {
+      "time": "2026-12-26T21:00:00Z",
+      "version": "0.3",
+      "title": "Plan a line, then ski it",
+      "done": [
+        "A topo map of the whole zone, with contour lines and slope color",
+        "Tap anywhere to read slope angle, aspect and elevation",
+        "Draw a line from the gate and see how steep and how suspect it is",
+        "Ski it with wands marking the way, and earn a bonus for holding your line",
+        "Stop mid-run and open the map to see what you are standing on"
+      ]
+    },
     {
       "time": "2026-12-26T18:45:00Z",
       "version": "0.2",

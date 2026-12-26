@@ -175,6 +175,13 @@ export class Renderer {
     this.pp.fill(-9999); this.bag.visible = false; this.camYaw = 0; this.first = true; this.roadOn = null; this.pull = 0;
     if (this.props) this.scene.remove(this.props);
     this.props = this.makeProps(); this.scene.add(this.props);
+    if (this.wands) { this.scene.remove(this.wands); this.wands = null; }
+    if (sim.marks) {
+      // Bamboo wands along the planned line
+      const pole = new T.BoxGeometry(0.09, 2.3, 0.09), flag = new T.BoxGeometry(0.62, 0.34, 0.05); pole.translate(0, 1.1, 0); flag.translate(0.33, 2.05, 0);
+      const list = sim.marks.filter((q, i) => i && i % 2 === 0), w = this.wands = new T.InstancedMesh(T.mergeGeometries([pole, flag]), new T.MeshBasicMaterial({ color: 0xf4c430 }), Math.max(1, list.length)), m = new T.Matrix4();
+      w.count = list.length; w.frustumCulled = false; list.forEach((q, i) => w.setMatrixAt(i, m.makeTranslation(q.x, this.t.height(q.x, q.z), q.z))); this.scene.add(w);
+    }
     this.stream(true);
   }
   makeProps() {

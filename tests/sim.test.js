@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
+import { spot, analyse, addPoint } from '../js/plan.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
 export function bot(sim, careful) {
@@ -68,4 +69,26 @@ test('state never becomes NaN under random input', () => {
   const s = new Sim(99);
   for (let i = 0; i < 120 * 60 && !s.over; i++) s.step({ steer: Math.sin(i / 50) * 1.4, pop: i % 300 < 5, tuck: i % 700 < 300 });
   assert.ok(Number.isFinite(s.p.x + s.p.y + s.p.z + s.score + s.heading));
+});
+
+test('planning reads slope and aspect the way the mountain is built', () => {
+  const t = new Terrain(5); let hits = 0, right = 0, open = 0, wrong = 0;
+  for (let x = -200; x <= 200; x += 10) for (let z = 200; z < 2000; z += 10) {
+    const p = spot(t, x, z), l = t.load(x, z);
+    if (l > 0.4) { hits++; if (p.suspect) right++; }
+    if (p.suspect) { open++; if (l < 0.05) wrong++; }
+  }
+  assert.ok(right / hits > 0.7, `caught ${right}/${hits}`);           // the plan catches most real slab
+  assert.ok(wrong / open > 0.03, 'a plan must not be an oracle');      // but the forecast is only a forecast
+  console.log(`plan caught ${(right / hits * 100) | 0}% of slab, ${(wrong / open * 100) | 0}% false alarms`);
+});
+test('a line only goes down, and holding it pays', () => {
+  const s = new Sim(3), pts = [{ x: 0, z: 22 }];
+  assert.equal(addPoint(pts, 10, 15), false);
+  for (let z = 300; z <= 2200; z += 300) addPoint(pts, 0, z); addPoint(pts, 0, 2199);
+  const a = analyse(s.t, pts); assert.ok(a.complete && a.max > 20 && a.steep >= a.suspect);
+  s.setPlan(pts); let inp = {};
+  for (let i = 0; i < 400 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, false); s.step(inp); }
+  const off = new Sim(3); off.setPlan(pts.map(p => ({ x: p.x + 200, z: p.z })));
+  assert.equal(off.held, 0); assert.ok(s.held > 0.1); console.log('held', s.held.toFixed(2), s.over, s.bonus);
 });

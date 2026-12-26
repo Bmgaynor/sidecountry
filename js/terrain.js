@@ -120,6 +120,8 @@ export class Terrain {
   }
   slopeOf(g) { return Math.atan(Math.hypot(g.x, g.z)) * 180 / Math.PI; }
   slope(x, z) { return this.slopeOf(this.grad(x, z)); }
+  // 0..1: how squarely a slope faces away from the wind.
+  lee(g) { return smooth(0.22, 0.6, (-g.x * this.wind.x - g.z * this.wind.z) / (Math.hypot(g.x, g.z) || 1)); }
   // 0..1: how primed the wind slab is here.
   load(x, z, g = this.grad(x, z)) {
     if (z < 120 || z > LENGTH - 130) return 0;
@@ -128,7 +130,7 @@ export class Terrain {
     const deg = Math.atan(m) * 180 / Math.PI;
     const angle = smooth(29, 35, deg) * (1 - smooth(46, 54, deg));
     if (!angle) return 0;
-    const lee = smooth(0.22, 0.6, (-g.x * this.wind.x - g.z * this.wind.z) / m);
+    const lee = this.lee(g);
     const patch = smooth(-0.45, 0.25, noise(x / 75, z / 85, this.s + 11));
     return clamp(angle * lee * patch * this.danger.k, 0, 1);
   }

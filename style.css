@@ -8,8 +8,8 @@ html,body{height:100%;overflow:hidden;background:#c3d3ea;color:var(--ink);font:5
 button{font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--patrol);outline-offset:3px}
 [hidden]{display:none!important}
-#hud,#pads,#bPause,.panel{display:none}
-[data-state=play] #hud,[data-state=play] #bPause,[data-state=pause] #hud{display:block}
+#hud,#pads,#bPause,#bMap,.panel,#map{display:none}
+[data-state=play] #hud,[data-state=play] #bPause,[data-state=play] #bMap,[data-state=pause] #hud{display:block}
 [data-state=play].touch #pads{display:block}
 [data-state=title] #title,[data-state=pause] #paused,[data-state=over] #over,#nogl{display:flex}
 
@@ -17,7 +17,7 @@ button{font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:inheri
 .tally{position:absolute;left:var(--l);top:var(--t);font-weight:800;font-size:50px;line-height:.9}
 .tally i{font-style:normal;font-size:28px;margin-left:8px;color:#b3301b}
 .pace{position:absolute;left:var(--l);top:calc(var(--t) + 50px);font-size:20px}.pace b{font-weight:700;font-size:26px}
-.windbox{position:absolute;right:calc(var(--r) + 58px);top:calc(var(--t) + 4px);text-align:center;font-size:15px;line-height:1}.windbox svg{display:block;margin:0 auto 2px}
+.windbox{position:absolute;right:calc(var(--r) + 104px);top:calc(var(--t) + 4px);text-align:center;font-size:15px;line-height:1}.windbox svg{display:block;margin:0 auto 2px}
 .descent{position:absolute;right:calc(var(--r) + 14px);top:calc(var(--t) + 74px);height:min(34vh,240px);width:3px;background:#14202e55}
 #drop{height:100%}#drop i{position:absolute;top:-6px;left:-6px;width:15px;height:15px;background:var(--patrol);transform:rotate(45deg);border:2px solid var(--snow)}
 #stress{position:absolute;left:50%;top:calc(var(--t) + 92px);width:min(260px,56vw);margin-left:calc(min(260px,56vw)/-2);opacity:0;transition:opacity .2s;font-weight:700;text-align:center}
@@ -36,6 +36,18 @@ body:not([data-state=play]) #toast{opacity:0}
 #pads button{position:fixed;bottom:calc(var(--b) + 12px);width:82px;height:82px;border-radius:50%;background:#14202ecc;color:var(--snow);font-size:19px;touch-action:none}#pads button.on{background:var(--rope);color:var(--ink)}
 #bLens{left:var(--l)}#bPop{right:var(--r)}
 #bPause{position:fixed;right:calc(var(--r) - 6px);top:calc(var(--t) - 4px);width:46px;height:46px;padding:12px}
+
+#bMap{position:fixed;right:calc(var(--r) + 42px);top:calc(var(--t) - 5px);width:48px;height:48px;padding:12px}
+[data-state=map] #map{display:flex}
+#map{position:fixed;inset:0;flex-direction:column;background:#e4ecf9}
+#mapBox{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#mapBase,#mapTop{display:block;width:100%}#mapTop{position:absolute;inset:0 auto auto 0;cursor:crosshair}
+#mapSide{display:flex;flex-direction:column;gap:9px;padding:11px var(--r) var(--b) var(--l);background:#f3f7ff}
+.mapTools{display:flex;flex-wrap:wrap;gap:6px}.mapTools button{padding:0 13px;min-height:44px;background:#dbe5f5;font-size:18px}.mapTools [aria-pressed=true]{background:var(--ink);color:var(--snow)}.mapTools :disabled{opacity:.4}
+.key{display:flex;align-items:center;font-weight:700;font-size:15px;line-height:1}.key span{padding:5px 9px}.key i{font-style:normal;font-weight:500;font-size:16px;margin-left:10px}
+#mapWind{font-weight:700}#spot b{font-weight:800;font-size:24px}#spot:empty{display:none}#profile{display:block;width:100%;height:54px}#lineSum{margin-top:5px;font-size:18px;line-height:1.25}
+#mapSide .acts .main{flex:1}
+@media (min-width:860px){#map{flex-direction:row}#mapBox{flex:0 1 640px}#mapSide{flex:1;justify-content:center;padding:40px;gap:18px;font-size:21px}#mapSide>*{max-width:460px}#mapSide .acts .main{flex:none}}
 
 .panel{position:fixed;inset:0;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:14px;padding:var(--t) var(--r) calc(var(--b) + 6px) max(var(--l),5vw);overflow-y:auto}
 .panel>:first-child{margin-top:auto}

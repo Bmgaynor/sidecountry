@@ -32,6 +32,17 @@ async def main():
             print(name,'lip clearance',round(fly,1)); await shot('air')
             if fly<0.8: errs.append(f'{name}: wind lip gave no air')
             if st!='over': errs.append(f'{name}: run did not finish, state {st}')
+            # Mid-run map, then plan a line at the gate and ski it
+            await pg.evaluate("window.__hold=false"); await pg.click('#bMap'); await pg.wait_for_selector('#mapBase[data-ready]'); await shot('mapstop')
+            await pg.keyboard.press('Escape'); await pg.click('#quit'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mDraw')
+            for x,z in [(-40,180),(30,420),(-20,700),(60,1000),(0,1400),(-60,1800),(0,2190)]:
+                await pg.evaluate('([x,z])=>{const m=__game.map;document.getElementById("mapBox").scrollTop=z*m.k-150}',[x,z])
+                q=await pg.evaluate('([x,z])=>{const m=__game.map,b=m.top.getBoundingClientRect();return [b.left+(x+270)*m.k,b.top+z*m.k]}',[x,z]); await pg.mouse.click(*q)
+            n=await pg.evaluate('__game.map.pts.length'); print(name,'plan points',n)
+            if n!=8: errs.append(f'{name}: drew {n} of 8 points')
+            await pg.evaluate('document.getElementById("mapBox").scrollTop=0'); await shot('plan')
+            await pg.evaluate('window.__hold=true'); await pg.click('#mapEnd'); await pg.evaluate(f'()=>({adv})(5,false,0)'); await shot('wands')
+            if not await pg.evaluate('!!__game.sim.marks'): errs.append(f'{name}: plan was not carried into the run')
             await pg.goto('http://localhost:8765/log/'); await pg.wait_for_selector('article'); await shot('log')
             await c.close()
         await b.close()

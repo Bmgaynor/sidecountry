@@ -5,6 +5,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 ## Layout
 - `js/terrain.js` seeded heightfield, wind loading, trees. Pure.
 - `js/sim.js` physics, scoring, avalanche. Pure, fixed 120 Hz step, no `Math.random()`.
+- `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
 - `updates.json` feeds the progress page. `GOAL.md` says where this is heading.
@@ -17,7 +18,8 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - Must play well on a phone with touch, and stay at 60 fps on a mid-range one.
 - Text is plain and short. Two accents: rope yellow and patrol red. Barlow Condensed.
 - Never present the game as avalanche training. Handle burial soberly: no gore, no jokes.
-- Original art, names and sound only. No real brands, resorts or people.
+- Original art and sound only. Real Stevens Pass place names and public data are fine; no logos, no copied photos, guidebook text or site designs.
+- The MVP is the Stevens Pass zone. Real terrain must always carry "Game only. Not for trip planning." plus a link to the current NWAC forecast. Past conditions are always labelled with their date.
 
 ## Before every push
 1. `npm test`

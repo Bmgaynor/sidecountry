@@ -29,6 +29,7 @@
   <div id="tl"></div><div id="tr"></div>
   <button id="bLens" type="button">Slope<br>lens</button><button id="bPop" type="button">Pop</button>
 </div>
+<button id="bMap" type="button" aria-label="Stop and check the map"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2zm0 2.2 6 2v11.6l-6-2z" fill="currentColor" fill-rule="evenodd"/></svg></button>
 <button id="bPause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/></svg></button>
 
 <main id="title" class="panel">
@@ -39,19 +40,31 @@
     <p id="advice"></p>
     <p id="best" class="dim"></p>
   </section>
-  <div class="acts"><button id="go" class="main" type="button">Duck the gate</button><button id="new" type="button">Try another zone</button></div>
-  <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens</p>
+  <div class="acts"><button id="go" class="main" type="button">Duck the gate</button><button id="plan" type="button">Plan a line</button><button id="new" type="button">Try another zone</button></div>
+  <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Hold Slope lens to see angles and wind slab.</p>
   <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><a href="log/index.html">What's new</a><span>A game, not avalanche training.</span></p>
 </main>
 
-<div id="paused" class="panel"><h2>Paused</h2><div class="acts"><button id="resume" class="main" type="button">Keep skiing</button><button id="quit" type="button">Back to the gate</button></div></div>
+<section id="map" aria-label="Map">
+  <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" aria-label="Topographic map. Tap to read a slope."></canvas></div>
+  <div id="mapSide">
+    <div class="mapTools"><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mDraw" type="button" aria-pressed="false">Draw line</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button></div>
+    <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines, north is down</i></div>
+    <p id="mapWind"></p>
+    <p id="spot" role="status"></p>
+    <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p></div>
+    <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapBack" type="button">Back</button></div>
+  </div>
+</section>
+
+<div id="paused" class="panel"><h2>Paused</h2><div class="acts"><button id="resume" class="main" type="button">Keep skiing</button><button id="pMap" type="button">Check the map</button><button id="quit" type="button">Back to the gate</button></div></div>
 
 <div id="over" class="panel">
   <h2 id="endTitle"></h2><p id="endNote"></p>
   <div class="final"><b id="endScore"></b><span id="endBest"></span></div>
   <dl id="stats"></dl>
-  <div class="acts"><button id="again" class="main" type="button">Lap it</button><button id="other" type="button">New zone</button><button id="share" type="button">Share</button></div>
+  <div class="acts"><button id="again" class="main" type="button">Lap it</button><button id="oMap" type="button">Plan a line</button><button id="other" type="button">New zone</button><button id="share" type="button">Share</button></div>
 </div>
 <div id="nogl" class="panel" hidden><h2>No 3D graphics here</h2><p>This game needs WebGL. Try a current version of Chrome, Safari, Firefox or Edge.</p></div>
 <script type="module" src="js/main.js"></script>

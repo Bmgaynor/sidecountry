@@ -1,5 +1,6 @@
 // Pure game simulation: no DOM, no rendering. Fixed step.
 import { Terrain, LENGTH, clamp, rng } from './terrain.js';
+import { walk } from './plan.js';
 export const DT = 1 / 120;
 const G = 9.81;
 
@@ -18,8 +19,14 @@ export class Sim {
     this.bury = 0; this.airbag = true; this.over = null;
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
-    this.ev = [];
+    this.ev = []; this.trail = []; this.marks = null;
   }
+  // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
+  setPlan(pts) {
+    this.plan = pts; this.marks = walk(pts, 20).map(q => ({ ...q, hit: false }));
+    this.planDone = pts[pts.length - 1].z >= LENGTH - 60;
+  }
+  get held() { return this.marks ? this.marks.filter(m => m.hit).length / this.marks.length : 0; }
   get speed() { return Math.hypot(this.v.x, this.v.y, this.v.z); }
   get mult() { return Math.min(5, 1 + Math.floor(this.links / 4) * 0.5); }
   emit(type, data = {}) { this.ev.push({ type, ...data }); }
@@ -64,6 +71,11 @@ export class Sim {
 
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
     this.trees(); this.track(dt); this.stability(dt); this.debris(dt);
+    const last = this.trail[this.trail.length - 1];
+    if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 6) {
+      this.trail.push({ x: p.x, z: p.z });
+      if (this.marks) for (const m of this.marks) if (!m.hit && Math.hypot(m.x - p.x, m.z - p.z) < 24) m.hit = true;
+    }
     this.top = Math.max(this.top, this.speed);
     if (p.z >= LENGTH && !this.over) this.finish('road');
   }
@@ -215,7 +227,8 @@ export class Sim {
     this.score = Math.round(this.score);
     if (how === 'road') {
       const clean = this.slides === 0 ? 1500 : 0, up = this.crashes === 0 ? 1000 : 0;
-      this.bonus = { clean, up }; this.score += clean + up;
+      const plan = this.planDone && this.held >= 0.5 ? Math.round(this.held * 20) * 100 : 0;
+      this.bonus = { clean, up, plan }; this.score += clean + up + plan;
     }
     this.over = how; this.emit('over', { how });
   }
