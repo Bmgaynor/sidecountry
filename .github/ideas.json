@@ -1,5 +1,10 @@
 [
  {
+  "title": "Open your own GPX track on the map",
+  "label": "next",
+  "body": "Load a GPX file from the phone (onX, Gaia, CalTopo, Strava exports) and show it on the topo map of whichever line it crosses, then ski or compare against it. Keep the file on the device; never upload it. tools/make_lines.py records the strip geometry, so converting lat/lon needs UTM zone 10N maths plus the strip's start, azimuth and size (add the start point to data/lines.json)."
+ },
+ {
   "title": "Plan the way up: choose a skin route",
   "label": "now",
   "body": "The approach is half the plan. On the map, draw the climb from the car to the top of the line. Show its steepness, time estimate and what hangs above it (slope over 30 degrees uphill of the track). Then a time-compressed climb with one or two decisions. Yodelin parks about 1.6 miles east of the pass; Skyline starts from the north lot."

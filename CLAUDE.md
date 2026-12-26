@@ -32,4 +32,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - Danger is the game's own estimate and is labelled that way. Do not copy, scrape or call NWAC or avalanche.org data; link to nwac.us. This changes only if Bradley says NWAC has given permission.
 - Days less than a month old are never playable, so a past day cannot be mistaken for today.
 - No Tunnel Creek (fatal 2012 avalanche), no recreations of real accidents, no in-bounds resort runs.
-- Say what is invented: trees and wind, until real sources replace them.
+- SNOTEL is fetched with `periodRef=START`. The API's default dates a reading at the END of the day, which leaks the day into its own brief. Never change this.
+- Forecasts are National Weather Service text (public domain) as issued before 7 AM that day, shown unaltered with the issue time and credit. Do not take NWAC forecasts from the Wayback Machine or any mirror.
+- A player may enter their own rating for a day (`read(days, day, mine, nws)`). It stays on their device.
+- Say what is invented: trees, and wind on days when the forecast gives no direction.

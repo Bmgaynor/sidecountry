@@ -6,6 +6,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-26T21:20:00Z",
+      "version": "0.6",
+      "title": "Real forecasts, as issued",
+      "done": [
+        "Each morning brief now carries the real National Weather Service forecast for Stevens Pass, issued that same morning",
+        "Wind comes from the forecast when it gives a direction, and loads the slopes that day",
+        "The reveal says whether the forecast was right",
+        "Fixed: the brief was giving away that day's snowfall. It now shows only what the station had read by midnight"
+      ]
+    },
+    {
       "time": "2026-12-26T21:12:00Z",
       "version": "0.5",
       "title": "Bring your own forecast",

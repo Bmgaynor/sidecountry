@@ -16,14 +16,15 @@ const params = new URLSearchParams(location.search), st = { on: !query, lines: [
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
-  const [lines, snow] = await Promise.all([get('data/lines.json'), get('data/snotel-791.json')]);
+  const [lines, snow, nws] = await Promise.all([get('data/lines.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} }))]);
+  st.nws = nws.days;
   await Promise.all(lines.map(async l => { st.grids[l.id] = new Uint16Array(await get(`data/lines/${l.id}.u16`, 'arrayBuffer')); }));
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
   if (!st.list.includes(st.day)) st.day = sameDayLastYear(st.list, iso());
 }
 const place = () => (st.on ? `${st.line}.${st.day}` : String(seed));
-function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0)); return new Sim(t.seed, t); }
+function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day])); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const link = () => (st.on ? `?line=${st.line}&day=${st.day}` : `?seed=${seed}`);
 
@@ -35,6 +36,18 @@ audio.mute(store.get('mute') === '1');
 
 function setState(s) { state = s; body.dataset.state = s; }
 function title() { sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
+const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
+function skyLine(b, f) {
+  const c = b.forecast, w = b.windReal ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. The game assumes loading from the ${f.windFrom}.`;
+  if (!c) return `No archived forecast for this morning. The game assumes wind from the ${f.windFrom}.`;
+  const s = c.day?.[1] ? `${span(c.day)} in. of snow forecast today${c.night?.[1] ? `, ${span(c.night)} tonight` : ''}. ` : c.night?.[1] ? `Little snow forecast today, ${span(c.night)} in. tonight. ` : 'Little or no new snow in the forecast. ';
+  return s + w;
+}
+function showForecast(b) {
+  const c = b.forecast; $('nws').hidden = !c; if (!c) return;
+  const at = new Date(c.issued + 'Z'); $('nwsHead').textContent = `Read the forecast issued at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(at)}`;
+  $('nwsText').replaceChildren(...[c.headline && ['', c.headline], ...c.periods].filter(Boolean).map(([n, t]) => { const p = document.createElement('p'); if (n) { const e = document.createElement('b'); e.textContent = n[0] + n.slice(1).toLowerCase() + '. '; p.append(e); } p.append(t); return p; }));
+}
 function brief() {
   const f = sim.t.forecast();
   if (st.on) {
@@ -42,14 +55,15 @@ function brief() {
     $('day').textContent = nice(st.day); $('dayPrev').disabled = i <= 0; $('dayNext').disabled = i >= st.list.length - 1;
     $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
     $('rateNote').textContent = b.danger.mine ? 'the rating you entered' : 'game estimate, not a real forecast'; $('mine').value = store.get('rating.' + st.day) || '0';
-    $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${b.new24 >= 1 ? `${q(b.new24)} new overnight` : 'Nothing new overnight'}, ${Math.round(b.new72)} in three days.${b.rain ? ' Rain on snow yesterday.' : ''}`;
-    $('wind').textContent = `${b.outlook.dry ? 'Mostly dry today' : `${b.outlook.lo} to ${b.outlook.hi} in. expected today`}. Wind from the ${f.windFrom}.`;
+    $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${b.new24 >= 1 ? `${q(b.new24)} new since yesterday` : 'Nothing new since yesterday'}, ${Math.round(b.new72)} in three days.${b.rain ? ' Rain on snow yesterday.' : ''}`;
+    $('wind').textContent = skyLine(b, f);
+    showForecast(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     $('lines').replaceChildren(...st.lines.map(l => { const e = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); e.type = 'button'; e.setAttribute('aria-pressed', l.id === st.line); n.textContent = l.name; s.textContent = `${l.topFt.toLocaleString()} ft, drops ${l.dropFt.toLocaleString()}`; e.append(n, s); e.onclick = () => { st.line = l.id; title(); }; return e; }));
     $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; $('note').textContent = st.lines.find(l => l.id === st.line).note;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
   }
-  $('snow').textContent = $('note').textContent = ''; $('lines').replaceChildren();
+  $('snow').textContent = $('note').textContent = ''; $('nws').hidden = true; $('lines').replaceChildren();
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
   $('wind').textContent = `Wind from the ${f.windFrom}`;
@@ -94,7 +108,7 @@ function events() {
 function over(how) {
   const prev = +(store.get('best.' + place()) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + place(), sim.score);
   const rv = sim.t.dayInfo?.reveal, faces = sim.t.forecast();
-  $('reveal').hidden = !rv; if (rv) $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed ? `That was ${rv.missed} than the outlook. ` : 'The outlook had it about right. '}${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
+  $('reveal').hidden = !rv; if (rv) $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed == null ? '' : rv.missed ? `That was ${rv.missed} than forecast. ` : 'The forecast had it about right. '}${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
   $('endTitle').textContent = how === 'road' ? (sim.slides ? 'Made it down, barely' : 'Clean to the bottom') : 'Buried';
   $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : 'Good read.') : sim.t.real ? `The slab was on ${faces.faces}-facing slopes. Look for a line on the map that stays off them.` : `Slab was sitting on slopes that drop to your ${faces.loadedSide}. Hold the slope lens and stay off the hatching.`;
   $('endScore').textContent = sim.score.toLocaleString(); $('endBest').textContent = best ? 'New best for this zone' : prev ? `Best ${prev.toLocaleString()}` : '';

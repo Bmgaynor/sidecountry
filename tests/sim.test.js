@@ -4,7 +4,7 @@ import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
-import { playable, sameDayLastYear, read, shift } from '../js/days.js';
+import { playable, sameDayLastYear, read, parseForecast } from '../js/days.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -97,23 +97,33 @@ test('a line only goes down, and holding it pays', () => {
 });
 
 const data = f => new URL('../data/' + f, import.meta.url), json = f => JSON.parse(readFileSync(data(f)));
-const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26');
+const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26'), nws = json('nws-stevens.json').days;
 const grid = id => { const b = readFileSync(data(`lines/${id}.u16`)); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 test('last winter: the brief never leaks the day, and the default is this date last year', () => {
   assert.equal(sameDayLastYear(list, '2026-12-26'), '2025-12-26'); assert.ok(list.length > 100);
   assert.ok(list.every(d => d <= '2026-11-26'), 'recent days must not be playable');
-  const b = read(days, '2025-12-26'); assert.equal(b.depth, 41); assert.equal(b.new24, 8);
-  const cut = structuredClone(days); for (const d of Object.keys(cut)) if (d > '2025-12-26') cut[d] = { ...cut[d], SNWD: 41, WTEQ: 8.1, PREC: 56.2 };
-  const c = read(cut, '2025-12-26'); assert.deepEqual([c.depth, c.new24, c.new72, c.danger, c.hi, c.lo], [b.depth, b.new24, b.new72, b.danger, b.hi, b.lo]);
-  const n = [0, 0, 0, 0, 0]; let miss = 0; for (const d of list) { const q = read(days, d); n[q.danger.level]++; if (q.reveal.missed) miss++; }
-  console.log('days', list.length, 'low..high', n.slice(1), 'outlook missed', miss); assert.ok(n[1] && n[2] && n[3] && n[4]); assert.ok(miss / list.length < 0.4);
+  // Hourly station data: 33 in. at midnight on Dec 26, 41 in. by the next midnight. The forecast said 4 to 5 by day, 8 to 9 overnight.
+  const day = '2025-12-26', b = read(days, day, 0, nws[day]); assert.equal(b.depth, 33); assert.equal(b.new24, 1); assert.equal(b.reveal.fell, 8);
+  assert.deepEqual([b.forecast.day, b.forecast.night, b.windFrom, b.windReal], [[4, 5], [8, 9], 270, true]);
+  // Change everything recorded after that midnight: the brief must not move
+  const cut = structuredClone(days); for (const d of Object.keys(cut)) if (d > day) cut[d] = { SNWD: 5, WTEQ: 0, PREC: 99, TMAX: 70, TMIN: 60 }; cut[day] = { ...cut[day], TMAX: 70, TMIN: 60, TAVG: 65 };
+  const strip = ({ reveal, k, ...rest }) => rest; assert.deepEqual(strip(read(cut, day, 0, nws[day])), strip(b));
+  for (const d of list) if (nws[d]) assert.ok(nws[d].issued.startsWith(d) && nws[d].issued.slice(11) < '07:00', d);
+  const n = [0, 0, 0, 0, 0], m = { '': 0, more: 0, less: 0, null: 0 }; let wind = 0; for (const d of list) { const q = read(days, d, 0, nws[d]); n[q.danger.level]++; m[q.reveal.missed]++; if (q.windReal) wind++; }
+  console.log('days', list.length, 'low..high', n.slice(1), 'forecast', m, 'real wind', wind); assert.ok(n[1] && n[2] && n[3] && n[4]); assert.ok(m.null < list.length * 0.1);
+});
+test('forecast wording', () => {
+  const f = t => parseForecast({ periods: [['TODAY', t]] });
+  assert.deepEqual(f('Snow accumulation up to 1 inch. East wind 10 to 20 mph.').day, [0, 1]); assert.equal(f('East wind 10 to 20 mph.').wind.from, 90);
+  assert.deepEqual(f('Snow accumulation around 1 inch.').day, [1, 1]); assert.deepEqual(f('No snow accumulation. Rain. Snow level near 7000 feet.').day, [0, 0]); assert.equal(f('Rain. Snow level near 7000 feet.').warm, true);
+  assert.equal(f('Sunny. Light wind.').wind.from, null); assert.equal(f('Light wind becoming southwest around 10 mph.').wind.from, 225); assert.equal(f('Total snow accumulation 12 to 14 inches.').day, null);
 });
 test('real lines match the survey and can be skied', () => {
   for (const l of lines) {
     const g = grid(l.id); assert.equal(g.length, l.w * l.h); let ok = 0, slides = 0, rows = [], blind = 0;
     for (const d of list.filter((x, i) => i % 23 === 3)) {
       for (const careful of [true, false]) {
-        const t = new RealTerrain(l, g, read(days, d)), s = new Sim(t.seed, t); let inp = {};
+        const t = new RealTerrain(l, g, read(days, d, 0, nws[d])), s = new Sim(t.seed, t); let inp = {};
         assert.ok(Math.abs(t.height(0, 0) * 3.2808 - l.topFt) < 40, l.id);
         for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, careful); s.step(inp); }
         if (careful) { if (s.over === 'road') ok++; slides += s.slides; rows.push(`${d} ${t.danger.name} ${s.over} ${s.time | 0}s crash ${s.crashes} top ${(s.top * 2.237) | 0}`); } else blind += s.slides;

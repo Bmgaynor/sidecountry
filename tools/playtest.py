@@ -49,7 +49,10 @@ async def main():
             if not await pg.evaluate('__game.sim.t.real'): errs.append(f'{name}: Stevens Pass did not load')
             await shot('stevens'); await pg.select_option('#mine','4')
             if await pg.inner_text('#danger')!='High' or await pg.evaluate('__game.sim.t.danger.level')!=4: errs.append(f'{name}: entered rating was ignored')
-            await shot('rated'); await pg.select_option('#mine','0'); await pg.evaluate(f'window.__bot={BOT}')
+            await shot('rated'); await pg.select_option('#mine','0');
+            await pg.click('#nwsHead'); await shot('forecast')
+            if 'Snow accumulation of 4 to 5 inches' not in await pg.inner_text('#nwsText'): errs.append(f'{name}: archived forecast missing')
+            await pg.click('#nwsHead'); await pg.evaluate(f'window.__bot={BOT}')
             for line in ['skyline','yodelin','heather']:
                 await pg.evaluate('window.__hold=false'); await pg.goto(f'http://localhost:8765/?line={line}&day=2025-12-26'); await pg.wait_for_function('window.__game',timeout=60000)
                 await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mShade'); await pg.click('#mShade'); await pg.wait_for_selector('#mapBase[data-ready]')
