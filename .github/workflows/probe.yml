@@ -5,5 +5,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for p in ZFPSEW AFDSEW ZFPOTX; do echo "=== $p"; curl -sm 60 "https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=$p&sdate=2025-12-25T18:00Z&edate=2025-12-26T16:00Z&limit=9&fmt=text" > $p.txt; wc $p.txt; grep -nE '^[0-9]{3,4} (AM|PM)|^WAZ|Stevens|Passes' $p.txt | head -60; done
-          awk '/Stevens Pass|North Central Cascades/{f=1} f{print; if(++n>60) exit}' ZFPSEW.txt
+          B='https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=791:WA:SNTL&beginDate=2025-12-24&endDate=2025-12-28'
+          for r in '' '&periodRef=START' '&periodRef=END'; do echo "=== daily [$r]"; curl -sm 90 "$B&duration=DAILY&elements=SNWD,PREC,TMAX$r"; echo; done
+          echo "=== hourly"; curl -sm 90 "$B&duration=HOURLY&elements=SNWD,PREC" | python3 -c "
+          import json,sys
+          for s in json.load(sys.stdin)[0]['data']:
+            print(s['stationElement']['elementCode'],[(v['date'][5:],v.get('value')) for v in s['values'] if v['date'][11:13] in('00','06','12','18')])"
+          for y in 2024-12-20 2025-02-10; do echo "=== $y"; curl -sm 90 "https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=ZFPSEW&sdate=${y}T08:00Z&edate=${y}T15:30Z&limit=9&fmt=text" | grep -n -B4 -A9 'Stevens Pass' | head -50; done
