@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.min.js';
-import { CELL, LENGTH, HALF_WIDTH, smooth, lerp, clamp, rng } from './terrain.js';
+import { CELL, smooth, lerp, clamp, rng } from './terrain.js';
 
 const TILE = 48, N = TILE / CELL;
 const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize();
@@ -187,6 +187,12 @@ export class Renderer {
   makeProps() {
     const G = new T.Group(), t = this.t, mat = c => new T.MeshLambertMaterial({ color: c });
     const box = (w, h, d, c, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); G.add(m); return m; };
+    if (t.real) {
+      // Flags across the bottom, and a van if there is a road
+      const n = Math.floor(t.half / 30); for (let i = -n; i <= n; i++) { const x = i * 30, y = t.height(x, t.length - 2); box(0.12, 2.6, 0.12, 0xe8641b, x, y + 1.3, t.length - 2); box(1.5, 0.8, 0.05, 0xe8641b, x + 0.8, y + 2.2, t.length - 2); }
+      if (t.meta.road) { const y = t.height(7, t.length + 9); box(5.4, 1.5, 2.4, 0x2f7f86, 7, y + 1.25, t.length + 9); box(3.7, 0.75, 2.2, 0xf3ead7, 7.4, y + 2.3, t.length + 9); }
+      this.roadFrom = 0; return G;
+    }
     // Boundary rope with an open gate
     const zr = 22;
     for (let x = -72; x <= 72; x += 8) {
@@ -205,12 +211,12 @@ export class Renderer {
     const sign = new T.Mesh(new T.PlaneGeometry(5.4, 1.7), new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); sign.position.set(0, y0 + 4.2, zr - 0.12); sign.rotation.y = Math.PI; G.add(sign);
     // Road, van and finish at the bottom, shown once their terrain is streamed in
     const gate = G.children.slice(); this.roadFrom = gate.length;
-    const yr = t.height(0, LENGTH + 6);
-    box(620, 0.3, 9, 0x474d59, 0, yr + 0.05, LENGTH + 9); for (let x = -300; x < 300; x += 9) box(3.4, 0.05, 0.22, 0xf4c430, x, yr + 0.24, LENGTH + 9);
+    const yr = t.height(0, t.length + 6);
+    box(620, 0.3, 9, 0x474d59, 0, yr + 0.05, t.length + 9); for (let x = -300; x < 300; x += 9) box(3.4, 0.05, 0.22, 0xf4c430, x, yr + 0.24, t.length + 9);
     for (const vx of [-60, 0, 60]) {
-      box(2.4, 1.5, 5.4, 0x2f7f86, vx + 7, yr + 1.35, LENGTH + 8.6).rotation.y = Math.PI / 2; const top = box(2.2, 0.75, 3.7, 0xf3ead7, vx + 7.4, yr + 2.4, LENGTH + 8.6); top.rotation.y = Math.PI / 2;
+      box(2.4, 1.5, 5.4, 0x2f7f86, vx + 7, yr + 1.35, t.length + 8.6).rotation.y = Math.PI / 2; const top = box(2.2, 0.75, 3.7, 0xf3ead7, vx + 7.4, yr + 2.4, t.length + 8.6); top.rotation.y = Math.PI / 2;
     }
-    for (let x = -240; x <= 240; x += 40) { const y = t.height(x, LENGTH - 4); box(0.12, 2.6, 0.12, 0xe8641b, x, y + 1.3, LENGTH - 4); box(1.5, 0.8, 0.05, 0xe8641b, x + 0.8, y + 2.2, LENGTH - 4); }
+    for (let x = -240; x <= 240; x += 40) { const y = t.height(x, t.length - 4); box(0.12, 2.6, 0.12, 0xe8641b, x, y + 1.3, t.length - 4); box(1.5, 0.8, 0.05, 0xe8641b, x + 0.8, y + 2.2, t.length - 4); }
     return G;
   }
 
@@ -230,7 +236,7 @@ export class Renderer {
     const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE);
     if (all || pc !== this.lastC || px !== this.lastX) {
       this.lastC = pc; this.lastX = px; this.queue = [];
-      for (let cz = pc - 2; cz <= pc + 9; cz++) for (let cx = Math.max(-8, px - 7); cx <= Math.min(7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz)) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
+      for (let cz = pc - 2; cz <= pc + 9; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz)) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
       this.queue.sort((a, b) => b[2] - a[2]);
       for (const [k, c] of this.chunks) if (c.userData.cz < pc - 3 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
       this.placeTrees(pc, px);
@@ -240,7 +246,7 @@ export class Renderer {
   placeTrees(pc, px) {
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(), tilt = new T.Quaternion(), yaw = new T.Quaternion();
     const shYaw = Math.atan2(-SUN.x, -SUN.z); let n = 0, nr = 0;
-    for (let cz = pc - 2; cz <= pc + 8; cz++) for (let cx = Math.max(-7, px - 6); cx <= Math.min(6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
+    for (let cz = pc - 2; cz <= pc + 8; cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
       q.setFromEuler(e.set(0, k.rot, 0)); m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(k.h, k.h, k.h)); this.treeMesh.setMatrixAt(n, m);
@@ -262,7 +268,7 @@ export class Renderer {
     const s = this.sim, t = this.t, p = s.p, sp = s.speed;
     this.clock.value += dt; this.lens.value += ((o.lens ? 1 : 0) - this.lens.value) * Math.min(1, dt * 10);
     this.stream(false);
-    const road = p.z > LENGTH - 400; if (road !== this.roadOn) { this.roadOn = road; this.props.children.forEach((c, i) => { if (i >= this.roadFrom) c.visible = road; }); }
+    const road = p.z > t.length - 400; if (road !== this.roadOn) { this.roadOn = road; this.props.children.forEach((c, i) => { if (i >= this.roadFrom) c.visible = road; }); }
     // Skier pose
     const g = t.grad(p.x, p.z), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(-g.x, 1, -g.z).normalize();
     const tilt = new T.Quaternion().setFromUnitVectors(up, nrm); if (!this.tilt) this.tilt = tilt.clone();

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
+import { readFileSync } from 'node:fs';
+import { RealTerrain } from '../js/realterrain.js';
+import { playable, sameDayLastYear, read, shift } from '../js/days.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -84,11 +87,38 @@ test('planning reads slope and aspect the way the mountain is built', () => {
 });
 test('a line only goes down, and holding it pays', () => {
   const s = new Sim(3), pts = [{ x: 0, z: 22 }];
-  assert.equal(addPoint(pts, 10, 15), false);
-  for (let z = 300; z <= 2200; z += 300) addPoint(pts, 0, z); addPoint(pts, 0, 2199);
+  assert.equal(addPoint(pts, 10, 15, s.t), false);
+  for (let z = 300; z <= 2200; z += 300) addPoint(pts, 0, z, s.t); addPoint(pts, 0, 2199, s.t);
   const a = analyse(s.t, pts); assert.ok(a.complete && a.max > 20 && a.steep >= a.suspect);
   s.setPlan(pts); let inp = {};
   for (let i = 0; i < 400 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, false); s.step(inp); }
   const off = new Sim(3); off.setPlan(pts.map(p => ({ x: p.x + 200, z: p.z })));
   assert.equal(off.held, 0); assert.ok(s.held > 0.1); console.log('held', s.held.toFixed(2), s.over, s.bonus);
+});
+
+const data = f => new URL('../data/' + f, import.meta.url), json = f => JSON.parse(readFileSync(data(f)));
+const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26');
+const grid = id => { const b = readFileSync(data(`lines/${id}.u16`)); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+test('last winter: the brief never leaks the day, and the default is this date last year', () => {
+  assert.equal(sameDayLastYear(list, '2026-12-26'), '2025-12-26'); assert.ok(list.length > 100);
+  assert.ok(list.every(d => d <= '2026-11-26'), 'recent days must not be playable');
+  const b = read(days, '2025-12-26'); assert.equal(b.depth, 41); assert.equal(b.new24, 8);
+  const cut = structuredClone(days); for (const d of Object.keys(cut)) if (d > '2025-12-26') cut[d] = { ...cut[d], SNWD: 41, WTEQ: 8.1, PREC: 56.2 };
+  const c = read(cut, '2025-12-26'); assert.deepEqual([c.depth, c.new24, c.new72, c.danger, c.hi, c.lo], [b.depth, b.new24, b.new72, b.danger, b.hi, b.lo]);
+  const n = [0, 0, 0, 0, 0]; let miss = 0; for (const d of list) { const q = read(days, d); n[q.danger.level]++; if (q.reveal.missed) miss++; }
+  console.log('days', list.length, 'low..high', n.slice(1), 'outlook missed', miss); assert.ok(n[1] && n[2] && n[3] && n[4]); assert.ok(miss / list.length < 0.4);
+});
+test('real lines match the survey and can be skied', () => {
+  for (const l of lines) {
+    const g = grid(l.id); assert.equal(g.length, l.w * l.h); let ok = 0, slides = 0, rows = [], blind = 0;
+    for (const d of list.filter((x, i) => i % 23 === 3)) {
+      for (const careful of [true, false]) {
+        const t = new RealTerrain(l, g, read(days, d)), s = new Sim(t.seed, t); let inp = {};
+        assert.ok(Math.abs(t.height(0, 0) * 3.2808 - l.topFt) < 40, l.id);
+        for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, careful); s.step(inp); }
+        if (careful) { if (s.over === 'road') ok++; slides += s.slides; rows.push(`${d} ${t.danger.name} ${s.over} ${s.time | 0}s crash ${s.crashes} top ${(s.top * 2.237) | 0}`); } else blind += s.slides;
+      }
+    }
+    console.log(l.id, 'slides careful', slides, 'blind', blind, '\n ' + rows.join('\n ')); assert.ok(ok >= rows.length * 0.8, `${l.id} finished ${ok}/${rows.length}`);
+  }
 });

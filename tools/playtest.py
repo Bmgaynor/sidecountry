@@ -44,6 +44,17 @@ async def main():
             await pg.evaluate('window.__hold=true'); await pg.click('#mapEnd'); await pg.evaluate(f'()=>({adv})(5,false,0)'); await shot('wands')
             if not await pg.evaluate('!!__game.sim.marks'): errs.append(f'{name}: plan was not carried into the run')
             await pg.goto('http://localhost:8765/log/'); await pg.wait_for_selector('article'); await shot('log')
+            # Stevens Pass: brief, map and a full run on each real line
+            await pg.goto('http://localhost:8765/?line=skyline&day=2025-12-26'); await pg.wait_for_function('window.__game',timeout=60000); await pg.evaluate('window.__hold=true;__game.tick(.016)')
+            if not await pg.evaluate('__game.sim.t.real'): errs.append(f'{name}: Stevens Pass did not load')
+            await shot('stevens'); await pg.evaluate(f'window.__bot={BOT}')
+            for line in ['skyline','yodelin','heather']:
+                await pg.evaluate('window.__hold=false'); await pg.goto(f'http://localhost:8765/?line={line}&day=2025-12-26'); await pg.wait_for_function('window.__game',timeout=60000)
+                await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mShade'); await pg.click('#mShade'); await pg.wait_for_selector('#mapBase[data-ready]')
+                await pg.evaluate("()=>{const m=__game.map;m.tap(40,m.t.length*.3)}"); await shot('map_'+line); await pg.evaluate('window.__hold=true')
+                await pg.click('#mapEnd'); await pg.evaluate(f'window.__bot={BOT}'); print(name,line,await pg.evaluate(f'()=>({adv})(10,true,0)')); await shot('ski_'+line)
+            await pg.evaluate(f'()=>({adv})(320,true,0)'); await pg.wait_for_timeout(1600); await shot('reveal')
+            if await pg.evaluate('document.getElementById("reveal").hidden'): errs.append(f'{name}: no reveal after a Stevens day')
             await c.close()
         await b.close()
     srv.kill()

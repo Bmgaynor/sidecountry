@@ -1,12 +1,13 @@
 // Pure game simulation: no DOM, no rendering. Fixed step.
-import { Terrain, LENGTH, clamp, rng } from './terrain.js';
+import { Terrain, clamp, rng } from './terrain.js';
 import { walk } from './plan.js';
 export const DT = 1 / 120;
 const G = 9.81;
 
 export class Sim {
-  constructor(seed) {
-    this.t = new Terrain(seed);
+  // Pass a terrain to ski it, or leave it out for a generated mountain
+  constructor(seed, terrain = new Terrain(seed)) {
+    this.t = terrain;
     this.rand = rng(seed ^ 0x5bd1e995);
     this.p = { x: 0, y: this.t.height(0, 4), z: 4 };
     this.v = { x: 0, y: 0, z: 2 };
@@ -24,7 +25,7 @@ export class Sim {
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
   setPlan(pts) {
     this.plan = pts; this.marks = walk(pts, 20).map(q => ({ ...q, hit: false }));
-    this.planDone = pts[pts.length - 1].z >= LENGTH - 60;
+    this.planDone = pts[pts.length - 1].z >= this.t.length - 60;
   }
   get held() { return this.marks ? this.marks.filter(m => m.hit).length / this.marks.length : 0; }
   get speed() { return Math.hypot(this.v.x, this.v.y, this.v.z); }
@@ -68,6 +69,7 @@ export class Sim {
     if (this.grounded) p.y = h2;
     else { this.clear = Math.max(this.clear, p.y - h2); if (p.y <= h2) { p.y = h2; this.land(); } }
     if (p.z < -20) { p.z = -20; v.z = Math.max(0, v.z); }
+    if (t.real && Math.abs(p.x) > t.half) { p.x = Math.sign(p.x) * t.half; v.x = 0; }
 
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
     this.trees(); this.track(dt); this.stability(dt); this.debris(dt);
@@ -77,7 +79,7 @@ export class Sim {
       if (this.marks) for (const m of this.marks) if (!m.hit && Math.hypot(m.x - p.x, m.z - p.z) < 24) m.hit = true;
     }
     this.top = Math.max(this.top, this.speed);
-    if (p.z >= LENGTH && !this.over) this.finish('road');
+    if (p.z >= t.length && !this.over) this.finish('road');
   }
 
   ski(input, n, down) {
@@ -98,7 +100,7 @@ export class Sim {
     if (input.brake) drag += 7.5;
     if (down) drag += 5;
     f = Math.abs(f) <= drag * dt ? 0 : f - Math.sign(f) * drag * dt;
-    if (f < 0.8 && !down && !input.brake) f += 1.6 * dt;       // a poke with the poles
+    if (f < 3.2 && !down && !input.brake) f += (f < 0.8 ? 3.4 : 2.1) * dt; // skate and pole across the flats
     v.x = f * fx + sx * keep; v.y = f * fy + sy * keep; v.z = f * fz + sz * keep;
     // Linked turns
     if (!down && sp > 6 && Math.abs(this.steer) > 0.35) {
@@ -204,7 +206,7 @@ export class Sim {
       const sp = Math.hypot(s.vx, s.vz) || 0.01, fr = (2.1 + 0.0062 * s.k * sp * sp) * dt / sp;
       s.vx += -g.x * G / m2 * dt - s.vx * Math.min(1, fr); s.vz += -g.z * G / m2 * dt - s.vz * Math.min(1, fr);
       s.x += s.vx * dt; s.z += s.vz * dt;
-      if (sp < 1.5 || s.z > LENGTH - 25) s.life -= dt * 0.35;
+      if (sp < 1.5 || s.z > this.t.length - 25) s.life -= dt * 0.35;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       near = Math.min(near, d);
       if (d < s.r + 1.9 && sp > 3) hit++;

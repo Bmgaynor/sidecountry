@@ -1,0 +1,50 @@
+[
+ {
+  "id": "skyline",
+  "name": "Skyline Ridge",
+  "end": "Highway",
+  "road": true,
+  "note": "Mellow and close to the car. Steepest off the top.",
+  "length": 1279,
+  "azimuth": 160.4,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 378,
+  "topFt": 5449,
+  "dropFt": 1362
+ },
+ {
+  "id": "yodelin",
+  "name": "Yodelin trees",
+  "end": "Highway",
+  "road": true,
+  "note": "Short, treed and steeper than it looks from the ridge.",
+  "length": 889,
+  "azimuth": 287.0,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 300,
+  "topFt": 5005,
+  "dropFt": 1308
+ },
+ {
+  "id": "heather",
+  "name": "Heather Ridge north bowl",
+  "end": "Nason Creek",
+  "road": false,
+  "note": "A steep headwall into a long basin. A climb to get home.",
+  "length": 1815,
+  "azimuth": 22.7,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 486,
+  "topFt": 5021,
+  "dropFt": 1313
+ }
+]

@@ -1,8 +1,12 @@
 # Sidecountry
-A free backcountry ski game for the browser. Duck the gate, read the wind, link turns to the road.
+A free backcountry ski game for the browser. Plan and ski real Stevens Pass terrain on real days from past winters.
 
 - Play: https://bradgaynor.com/sidecountry/
 - Progress: https://bradgaynor.com/sidecountry/log/
 
 Run it locally with any static server (`npx serve .`). `npm test` runs automated descents.
 A game, not avalanche training.
+
+Game only. Not for trip planning. For the real forecast, go to https://nwac.us/.
+
+Data: elevation from USGS 3DEP (public domain). Snow and temperature from the USDA NRCS SNOTEL station at Stevens Pass (provisional). Danger ratings are the game's own estimate. Not affiliated with NWAC, the ski area or any agency.

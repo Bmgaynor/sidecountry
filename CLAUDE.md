@@ -1,10 +1,12 @@
 # Sidecountry
-Browser backcountry ski game. Static files, no build step, no backend, no paid services.
+Browser backcountry ski game about planning: real Stevens Pass terrain on real days from past winters. Static files, no build step, no backend, no paid services.
 Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progress page: `/log/`).
 
 ## Layout
 - `js/terrain.js` seeded heightfield, wind loading, trees. Pure.
 - `js/sim.js` physics, scoring, avalanche. Pure, fixed 120 Hz step, no `Math.random()`.
+- `js/days.js` past days from SNOTEL: `read()` gives the morning brief and, separately, `reveal`. Pure. The brief must never use anything recorded after that morning; a test checks it.
+- `js/realterrain.js` a real line: strip of USGS elevation plus that day's wind. `tools/make_lines.py` cuts the strips; `tools/fetch_stevens.py` runs in a GitHub Action because Claude's workspace cannot reach USGS or NRCS.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
@@ -25,3 +27,9 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 1. `npm test`
 2. `python3 tools/playtest.py` (needs Playwright and Chrome), then look at the screenshots.
 3. Never push if either fails. Revert instead.
+
+## Stevens Pass rules
+- Danger is the game's own estimate and is labelled that way. Do not copy, scrape or call NWAC or avalanche.org data; link to nwac.us. This changes only if Bradley says NWAC has given permission.
+- Days less than a month old are never playable, so a past day cannot be mistaken for today.
+- No Tunnel Creek (fatal 2012 avalanche), no recreations of real accidents, no in-bounds resort runs.
+- Say what is invented: trees and wind, until real sources replace them.

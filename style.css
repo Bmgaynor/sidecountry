@@ -52,8 +52,8 @@ body:not([data-state=play]) #toast{opacity:0}
 .panel{position:fixed;inset:0;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:14px;padding:var(--t) var(--r) calc(var(--b) + 6px) max(var(--l),5vw);overflow-y:auto}
 .panel>:first-child{margin-top:auto}
 #paused,#over,#nogl{background:#e4ecf9e8}
-#title{background:linear-gradient(#0000 25%,#e4ecf9c9 62%,#e4ecf9f2)}
-h1{font-weight:800;font-size:clamp(76px,17vw,176px);line-height:.78;letter-spacing:-.025em;text-transform:none}
+#title{background:linear-gradient(#0000 0,#e4ecf9d9 34%,#e4ecf9f5)}
+h1{font-weight:800;font-size:clamp(58px,10vw,116px);line-height:.78;letter-spacing:-.025em;text-transform:none}
 h2{font-weight:800;font-size:clamp(46px,9vw,84px);line-height:.92;letter-spacing:-.015em}
 #endNote,#nogl p{font-size:22px;max-width:32em}
 .card{max-width:470px;font-size:21px;line-height:1.25}
@@ -69,3 +69,10 @@ h2{font-weight:800;font-size:clamp(46px,9vw,84px);line-height:.92;letter-spacing
 .final{display:flex;align-items:baseline;gap:14px;font-size:22px;font-weight:700}.final b{font-weight:800;font-size:76px;line-height:.9}
 #stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px 22px;width:min(640px,100%)}#stats dt{font-size:17px;color:#3d5475}#stats dd{font-weight:700;font-size:25px;line-height:1.1}
 @media (max-height:480px){h1{font-size:64px}.panel{gap:8px}.card{font-size:18px}.keys{display:none!important}}
+
+#day{min-width:8.2em}#dayPrev,#dayNext{width:44px;height:44px;background:#fff;font-size:30px;padding-bottom:5px}.row :disabled{opacity:.35}body:not(.real) #dayPrev,body:not(.real) #dayNext,body:not(.real) .rate small{display:none}
+.rate{margin-top:8px}small{font-size:17px;color:#34507a}#snow:empty,#note:empty,#lines:empty{display:none}
+#lines{display:flex;flex-wrap:wrap;gap:8px}#lines button{padding:10px 14px;background:#ffffffb0;text-align:left;min-height:54px}#lines b,#lines span{display:block}#lines b{font-size:21px}#lines span{font-weight:500;font-size:17px;margin-top:3px}#lines [aria-pressed=true]{background:var(--rope)}
+.warn a{padding:8px 0;white-space:nowrap}#north{margin-left:auto}
+#reveal{max-width:640px;font-size:21px;line-height:1.3}#reveal h3{font-weight:800;font-size:28px}
+@media (min-width:860px){#title{background:linear-gradient(90deg,#e4ecf9f0 0,#e4ecf9d0 38%,#e4ecf900 66%)}}

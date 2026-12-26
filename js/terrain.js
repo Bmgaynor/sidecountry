@@ -41,6 +41,8 @@ const DANGER = [
 export class Terrain {
   constructor(seed) {
     this.seed = seed >>> 0;
+    // Shape of the zone. Real terrain overrides these.
+    this.length = LENGTH; this.half = HALF_WIDTH; this.azimuth = 0; this.calm = [120, 130];
     const r = rng(this.seed);
     this.s = Math.floor(r() * 1e6);
     this.phase = r() * 6.28;
@@ -124,7 +126,7 @@ export class Terrain {
   lee(g) { return smooth(0.22, 0.6, (-g.x * this.wind.x - g.z * this.wind.z) / (Math.hypot(g.x, g.z) || 1)); }
   // 0..1: how primed the wind slab is here.
   load(x, z, g = this.grad(x, z)) {
-    if (z < 120 || z > LENGTH - 130) return 0;
+    if (z < this.calm[0] || z > this.length - this.calm[1]) return 0;
     const m = Math.hypot(g.x, g.z);
     if (m < 0.5) return 0;
     const deg = Math.atan(m) * 180 / Math.PI;
@@ -134,6 +136,7 @@ export class Terrain {
     const patch = smooth(-0.45, 0.25, noise(x / 75, z / 85, this.s + 11));
     return clamp(angle * lee * patch * this.danger.k, 0, 1);
   }
+  treeDensity(x, z, n) { return clamp(n * 0.75 + (z / LENGTH) * 0.3 - 0.13, 0.012, 0.46); }
   // Trees in one 48 m tile, cached.
   tile(tx, tz) {
     const k = tx + ',' + tz;
@@ -144,9 +147,9 @@ export class Terrain {
     for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
       const x = tx * 48 + (i + 0.15 + r() * 0.7) * 6, z = tz * 48 + (j + 0.15 + r() * 0.7) * 6;
       const p = r(), size = r();
-      if (z < 45 || z > LENGTH - 22 || Math.abs(x) > HALF_WIDTH + 60) continue;
-      if (Math.abs(x) < 16 && z < 190) continue;
-      const dens = clamp(noise(x / 85, z / 125, this.s + 21) * 0.75 + (z / LENGTH) * 0.3 - 0.13, 0.012, 0.46);
+      if (z > this.length - 22 || Math.abs(x) > this.half + 60 || (this.real ? Math.hypot(x, z) < 30 : z < 45)) continue;
+      if (!this.real && Math.abs(x) < 16 && z < 190) continue;
+      const dens = this.treeDensity(x, z, noise(x / 85, z / 125, this.s + 21));
       if (p > dens) continue;
       if (this.kickers.some(q => Math.abs(q.x - x) < 8 && z > q.z - 34 && z < q.z + 48)) continue;
       if (this.cliffs.some(c => { if (z < c.z - 45 || z > c.z + 75) return false; const q = this.cliffAt(c, x); return q.h > 2 && z > q.line - 9 && z < q.line + 38; })) continue;
