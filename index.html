@@ -36,7 +36,8 @@
   <h1>Side&shy;country</h1>
   <section class="card" aria-label="Morning brief">
     <div class="row"><button id="dayPrev" type="button" aria-label="Day before">‹</button><strong id="day"></strong><button id="dayNext" type="button" aria-label="Day after">›</button></div>
-    <p class="rate"><span id="danger">Moderate</span> <small>game estimate, not a real forecast</small></p>
+    <p class="rate"><span id="danger">Moderate</span> <small id="rateNote">game estimate, not a real forecast</small></p>
+    <div class="mine"><label for="mine">Read that day's forecast? Set the rating</label><select id="mine"><option value="0">Game estimate</option></select></div>
     <p id="snow" class="wind"></p>
     <p id="wind" class="wind"></p>
     <p id="advice"></p>
@@ -46,7 +47,7 @@
   <div class="acts"><button id="plan" class="main" type="button">Plan a line</button><button id="go" type="button">Just ski it</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
   <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Hold Slope lens to see angles and wind slab.</p>
-  <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><a href="log/index.html">What's new</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
+  <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><a href="log/index.html">What's new</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
 </main>
 
 <section id="map" aria-label="Map">

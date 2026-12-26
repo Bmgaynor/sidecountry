@@ -1,6 +1,6 @@
 import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
-import { playable, sameDayLastYear, read, shift } from './days.js';
+import { playable, sameDayLastYear, read, RATINGS } from './days.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { PlanMap } from './planmap.js';
@@ -23,7 +23,7 @@ async function loadStevens() {
   if (!st.list.includes(st.day)) st.day = sameDayLastYear(st.list, iso());
 }
 const place = () => (st.on ? `${st.line}.${st.day}` : String(seed));
-function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day)); return new Sim(t.seed, t); }
+function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0)); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const link = () => (st.on ? `?line=${st.line}&day=${st.day}` : `?seed=${seed}`);
 
@@ -41,6 +41,7 @@ function brief() {
     const b = sim.t.dayInfo, i = st.list.indexOf(st.day), q = (n, one = 'in.') => `${Math.round(n)} ${one}`;
     $('day').textContent = nice(st.day); $('dayPrev').disabled = i <= 0; $('dayNext').disabled = i >= st.list.length - 1;
     $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
+    $('rateNote').textContent = b.danger.mine ? 'the rating you entered' : 'game estimate, not a real forecast'; $('mine').value = store.get('rating.' + st.day) || '0';
     $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${b.new24 >= 1 ? `${q(b.new24)} new overnight` : 'Nothing new overnight'}, ${Math.round(b.new72)} in three days.${b.rain ? ' Rain on snow yesterday.' : ''}`;
     $('wind').textContent = `${b.outlook.dry ? 'Mostly dry today' : `${b.outlook.lo} to ${b.outlook.hi} in. expected today`}. Wind from the ${f.windFrom}.`;
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
@@ -145,6 +146,7 @@ if (r) {
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bLens', 'lens');
   for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; if (!st.on) history.replaceState(null, '', '?seed=' + seed); title(); };
+  $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
   $('go').onclick = drop; $('new').onclick = newZone; $('again').onclick = drop; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
   $('share').onclick = async () => { const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();

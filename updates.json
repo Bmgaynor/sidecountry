@@ -6,6 +6,16 @@
   ],
   "updates": [
     {
+      "time": "2026-12-26T21:12:00Z",
+      "version": "0.5",
+      "title": "Bring your own forecast",
+      "done": [
+        "Read the avalanche forecast for a day yourself, then set its rating in the brief",
+        "Your rating changes how touchy the mountain is, and stays on your device",
+        "The forecast link now opens NWAC's Stevens Pass page"
+      ]
+    },
+    {
       "time": "2026-12-26T20:53:00Z",
       "version": "0.4",
       "title": "Stevens Pass, last winter",

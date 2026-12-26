@@ -122,3 +122,9 @@ test('real lines match the survey and can be skied', () => {
     console.log(l.id, 'slides careful', slides, 'blind', blind, '\n ' + rows.join('\n ')); assert.ok(ok >= rows.length * 0.8, `${l.id} finished ${ok}/${rows.length}`);
   }
 });
+
+test('a rating you enter replaces the estimate and changes the mountain', () => {
+  const l = lines[2], g = grid(l.id), at = m => { const t = new RealTerrain(l, g, read(days, '2025-12-26', m)); let n = 0; for (let x = -400; x < 400; x += 20) for (let z = 60; z < 1700; z += 20) n += t.load(x, z); return [t.danger.name, n]; };
+  const low = at(1), high = at(4); assert.equal(low[0], 'Low'); assert.equal(high[0], 'High'); assert.ok(high[1] > low[1] * 1.5);
+  assert.deepEqual(read(days, '2025-12-26', 0), read(days, '2025-12-26')); assert.equal(read(days, '2025-12-26', 9).danger.mine, false);
+});
