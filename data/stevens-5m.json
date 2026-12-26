@@ -1,0 +1,10 @@
+{
+ "epsg": 32610,
+ "x0": 638000,
+ "y1": 5294855,
+ "cell": 5,
+ "w": 2058,
+ "h": 1951,
+ "unit": "decimetres, rows run north to south",
+ "source": "USGS 3DEP, public domain"
+}
