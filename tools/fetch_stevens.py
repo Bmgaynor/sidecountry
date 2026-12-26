@@ -1,10 +1,17 @@
 """Runs in GitHub Actions. Saves public data for the Stevens Pass zone into data/.
 Elevation: USGS 3DEP (public domain). Snow: NRCS SNOTEL station 791, Stevens Pass."""
-import json, os, sys, urllib.request, urllib.parse
+import json, os, sys, time, urllib.request, urllib.parse
 import numpy as np, rasterio
 from pyproj import Transformer
 from datetime import date
-def get(url):
+def get(url, tries=6):
+    for i in range(tries):
+        try: return once(url)
+        except Exception as e:
+            print('retry', i, e, flush=True)
+            if i == tries - 1: raise
+            time.sleep(8 * (i + 1))
+def once(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={'user-agent': 'sidecountry-game (github.com/Bmgaynor/sidecountry)'}), timeout=180) as r: return r.read()
 os.makedirs('data', exist_ok=True)
 if not os.path.exists('data/stevens-5m.u16') or 'terrain' in sys.argv:
@@ -12,10 +19,14 @@ if not os.path.exists('data/stevens-5m.u16') or 'terrain' in sys.argv:
     W, S, E, N = -121.16, 47.705, -121.02, 47.79; cell = 5
     x0, y0 = T.transform(W, S); x1, y1 = T.transform(E, N)
     x0, y0 = (int(v // 100 * 100) for v in (x0, y0)); w, h = int((x1 - x0) // cell), int((y1 - y0) // cell)
-    q = dict(bbox=f'{x0},{y0},{x0 + w * cell},{y0 + h * cell}', bboxSR=32610, imageSR=32610, size=f'{w},{h}', format='tiff', pixelType='F32', interpolation='RSP_BilinearInterpolation', f='image')
-    raw = get('https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?' + urllib.parse.urlencode(q))
-    open('/tmp/dem.tif', 'wb').write(raw)
-    with rasterio.open('/tmp/dem.tif') as d: z = d.read(1)
+    z = np.zeros((h, w), 'f4'); n = 400
+    for r in range(0, h, n):
+        for c in range(0, w, n):
+            hh, ww = min(n, h - r), min(n, w - c); top = y0 + (h - r) * cell; left = x0 + c * cell
+            q = dict(bbox=f'{left},{top - hh * cell},{left + ww * cell},{top}', bboxSR=32610, imageSR=32610, size=f'{ww},{hh}', format='tiff', pixelType='F32', interpolation='RSP_BilinearInterpolation', f='image')
+            open('/tmp/dem.tif', 'wb').write(get('https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?' + urllib.parse.urlencode(q)))
+            with rasterio.open('/tmp/dem.tif') as d: z[r:r + hh, c:c + ww] = d.read(1)
+            print('tile', r, c, flush=True)
     print('dem', z.shape, z.min(), z.max()); assert z.shape == (h, w) and 500 < z.min() < z.max() < 2600
     np.round(z * 10).astype('<u2').tofile('data/stevens-5m.u16')
     json.dump(dict(epsg=32610, x0=x0, y1=y0 + h * cell, cell=cell, w=w, h=h, unit='decimetres, rows run north to south', source='USGS 3DEP, public domain'), open('data/stevens-5m.json', 'w'), indent=1)
