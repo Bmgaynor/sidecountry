@@ -1,5 +1,6 @@
 """Runs in GitHub Actions. Saves public data for the Stevens Pass zone into data/.
-Elevation: USGS 3DEP (public domain). Snow: NRCS SNOTEL station 791, Stevens Pass."""
+Elevation: USGS 3DEP (public domain). Snow: NRCS SNOTEL station 791, Stevens Pass.
+Forecasts: National Weather Service Seattle zone forecast (public domain), from the Iowa Environmental Mesonet archive."""
 import json, os, sys, time, urllib.request, urllib.parse
 import numpy as np, rasterio
 from pyproj import Transformer
@@ -31,10 +32,36 @@ if not os.path.exists('data/stevens-5m.u16') or 'terrain' in sys.argv:
     np.round(z * 10).astype('<u2').tofile('data/stevens-5m.u16')
     json.dump(dict(epsg=32610, x0=x0, y1=y0 + h * cell, cell=cell, w=w, h=h, unit='decimetres, rows run north to south', source='USGS 3DEP, public domain'), open('data/stevens-5m.json', 'w'), indent=1)
 y = date.today().year; start = date(y - 2, 10, 1)
-u = 'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?' + urllib.parse.urlencode(dict(stationTriplets='791:WA:SNTL', elements='SNWD,WTEQ,PREC,TAVG,TMAX,TMIN', duration='DAILY', beginDate=str(start), endDate=str(date.today())))
+# periodRef START: a value dated D is the reading at midnight as D begins. The default (END) would leak the day into its own morning brief.
+u = 'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?' + urllib.parse.urlencode(dict(stationTriplets='791:WA:SNTL', elements='SNWD,WTEQ,PREC,TAVG,TMAX,TMIN', duration='DAILY', periodRef='START', beginDate=str(start), endDate=str(date.today())))
 rows = {}
 for s in json.loads(get(u))[0]['data']:
     c = s['stationElement']['elementCode']
     for v in s['values']: rows.setdefault(v['date'][:10], {})[c] = v.get('value')
 print('snow days', len(rows)); assert len(rows) > 300
-json.dump(dict(station='Stevens Pass SNOTEL 791', ft=3940, source='USDA NRCS. Provisional data, subject to revision.', units='inches and degrees F', days=dict(sorted(rows.items()))), open('data/snotel-791.json', 'w'), separators=(',', ':'))
+json.dump(dict(station='Stevens Pass SNOTEL 791', ft=3940, source='USDA NRCS. Provisional data, subject to revision.', units='inches and degrees F', dated='SNWD, WTEQ and PREC are readings at 00:00 as that date begins; temperatures cover that date', days=dict(sorted(rows.items()))), open('data/snotel-791.json', 'w'), separators=(',', ':'))
+
+import re
+from datetime import datetime, timedelta
+out, path = {}, 'data/nws-stevens.json'
+if os.path.exists(path): out = json.load(open(path))['days']
+day = max(start, date.fromisoformat(max(out)) - timedelta(3)) if out else start
+blocks = {}
+while day <= date.today():
+    end = min(day + timedelta(14), date.today() + timedelta(1))
+    if not (day.month in (6, 7, 8, 9) and end.month in (6, 7, 8, 9)):
+        t = get(f'https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=ZFPSEW&sdate={day}T00:00Z&edate={end}T08:00Z&limit=9999&fmt=text').decode('utf8', 'replace').replace('\r', '')
+        for b in t.split('$$'):
+            if not re.search(r'^Stevens Pass\s+-?\d', b, re.M) and 'Including the city of Stevens Pass' not in b: continue
+            h = re.search(r'^(\d{1,2})(\d\d) (AM|PM) P[SD]T \w{3} (\w{3} \d{1,2} \d{4})', b, re.M)
+            if not h: continue
+            at = datetime.strptime(f'{h[1]}:{h[2]} {h[3]} {h[4]}', '%I:%M %p %b %d %Y'); body = b[h.end():].split('&&')[0]
+            head = re.search(r'^\.\.\.(.+?)\.\.\.\s*$', body, re.M | re.S); per = re.findall(r'^\.([A-Z][A-Z \']+)\.\.\.(.*?)(?=^\.[A-Z]|\Z)', body, re.M | re.S)
+            if per: blocks[at] = dict(issued=at.strftime('%Y-%m-%dT%H:%M'), headline=' '.join(head[1].split()) if head and head.start() < 40 else '', periods=[[n.strip(), ' '.join(x.split())] for n, x in per[:3]])
+        print('forecasts', day, len(blocks), flush=True); time.sleep(1)
+    day = end
+# The one a skier would read at 7 AM: the latest issued that morning
+for at in sorted(blocks):
+    if at.hour < 7: out[str(at.date())] = blocks[at]
+print('forecast mornings', len(out)); assert len(out) > 200
+json.dump(dict(source='National Weather Service Seattle, zone forecast for Stevens Pass. Archived by the Iowa Environmental Mesonet.', days=dict(sorted(out.items()))), open(path, 'w'), separators=(',', ':'))
