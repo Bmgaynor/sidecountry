@@ -12,6 +12,7 @@ import { Recorder, Replay, keep, pack, recText, unpack } from './replay.js';
 import { lump } from './lump.js';
 import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
+import { Sled, bumpBonus, bumpHill } from './sled.js';
 import { Audio } from './audio.js';
 import { timber, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
@@ -51,7 +52,7 @@ const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock
 const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false, skid: false };
 audio.mute(store.get('mute') === '1');
 
-function setState(s) { state = s; body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.dataset.state = s; for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
+function setState(s) { state = s; body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.dataset.state = s; for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
 // The wardrobe
 let look = parse(store.get('skier'));
 function wear(o) { look = o; store.set('skier', JSON.stringify(o)); r.makeSkier(o); racks(); }
@@ -120,9 +121,12 @@ function brief() {
 function drop() {
   audio.start(); undress(); sim = build(); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); r.load(sim); sim.setGear(gear(look)); pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
 }
+// The ride back up. A quick one gives your next run a head start
+function bump() { audio.start(); undress(); ghost = rival = pal = rec = saved = null; r.setGhost(null); r.makeSkier({ ...look, sled: true }); dressed = false; sim = new Sled(bumpHill(seed, kind)); r.load(sim); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to steer. Go around the trees.' : 'Arrow keys to steer. Go around the trees.', 'info', 3200); }
+function bumped() { const s = sim, n = bumpBonus(s.time); climb = null; drop(); sim.score = sim.bank = n; toast(n ? `Up in ${s.time.toFixed(0)} s. +${n} to start` : 'Up you go. Quicker next time for a head start', n ? 'good' : 'info', 3200); }
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
-  if (!['title', 'play', 'pause', 'over'].includes(state)) return;
+  if (sim.sled || !['title', 'play', 'pause', 'over'].includes(state)) return;
   mapFrom = state === 'play' ? 'pause' : state; setState('map');
   map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null); $('mapEnd').focus({ preventScroll: true });
 }
@@ -154,7 +158,9 @@ const lensOn = () => lensLock || touch.lens || keys.has('ShiftLeft') || keys.has
 
 function events() {
   for (const e of sim.ev) {
-    rec?.mark(e.type); if (e.type === 'replayed') { replayed(); break; }
+    rec?.mark(e.type); if (e.type === 'over' && e.how === 'top') { sim.ev.length = 0; bumped(); return; }
+    if (e.type === 'bog') toast('Bogged down. Cut across the hill.', 'bad', 1700); if (e.type === 'bonk') { r.burst(50, 5); r.shake = 0.4; audio.thump(80, 0.3, 0.7); toast('Bonk', 'bad', 1100); }
+    if (e.type === 'replayed') { replayed(); break; }
     if (e.type === 'turn') { audio.blip(330 + Math.min(e.links, 16) * 28); if (e.links > 1 && e.links % 4 === 0) toast(`${e.links} linked turns`, 'good', 1100); }
     if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
@@ -244,7 +250,7 @@ async function restore(f) {
 function endDay(how) {
   if (state === 'title') { climb = null; sim = build(); }
   $('endTitle').textContent = how === 'home' ? 'You stayed home' : how === 'turned' ? 'You turned around' : 'Caught on the way up';
-  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = $('flyover').hidden = true; $('again').textContent = 'Try this day again';
+  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = $('flyover').hidden = $('bump').hidden = true; $('again').textContent = 'Try this day again';
   judge(how); reveal(); setState('over'); $('again').focus();
 }
 function showLog() {
@@ -255,7 +261,7 @@ function showLog() {
 }
 function over(how) {
   saveRun(how); $('rewatch').hidden = $('flyover').hidden = !saved;
-  $('final').hidden = $('stats').hidden = $('share').hidden = false; $('again').textContent = 'Lap it';
+  $('final').hidden = $('stats').hidden = $('share').hidden = false; $('bump').hidden = st.on || how !== 'road'; $('again').textContent = 'Lap it';
   const prev = +(store.get('best.' + place()) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + place(), sim.score);
   const faces = sim.t.forecast();
   $('endTitle').textContent = how === 'road' ? (sim.slides ? 'Made it down, barely' : 'Clean to the bottom') : 'Buried';
@@ -278,10 +284,10 @@ function over(how) {
 function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
   $('speed').textContent = Math.round(sim.speed * 2.237);
-  if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = '';
-  if (sim.speed > 15.5 && !sim.replay && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : 'Too fast? Press X to skid.', 'info', 3000); }
-  const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), far = q ? Math.hypot(q.x - sim.p.x, q.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < 160);
-  if (far < 160) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(q.x - sim.p.x, q.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
+  if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = sim.sled ? `${sim.time.toFixed(1)} s` : '';
+  if (sim.speed > 15.5 && !sim.replay && !sim.sled && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : 'Too fast? Press X to skid.', 'info', 3000); }
+  const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: sim.sled ? sim.p.x : 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), far = q ? Math.hypot(q.x - sim.p.x, q.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < 160);
+  if (far < 160) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(q.x - sim.p.x, q.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = sim.sled ? `Top ${Math.round(far * 3.28)} ft` : gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
   $('bWait').hidden = !pal?.canAsk;
   $('drop').style.transform = `translateY(${Math.max(0, Math.min(1, sim.p.z / sim.t.length)) * 100}%)`;
   $('stress').style.opacity = sim.stress > 0.06 ? 1 : 0; $('stressBar').style.transform = `scaleX(${sim.stress})`; $('stress').classList.toggle('hot', sim.stress > 0.42);
@@ -334,11 +340,11 @@ if (r) {
   try { map.track = checkTrack(JSON.parse(store.get('gpx'))); } catch { map.track = null; }
   $('mGpx').onclick = () => $('gpxFile').click(); $('gpxFile').onchange = e => { if (e.target.files[0]) openGpx(e.target.files[0]); e.target.value = ''; }; $('trkDrop').onclick = () => { store.set('gpx', ''); map.setTrack(null); map.draw(); };
   map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
-  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
+  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); opened(); window.__game = { watch, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, r, tick, drop, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); opened(); window.__game = { watch, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

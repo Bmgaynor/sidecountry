@@ -16,6 +16,7 @@ import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '..
 import { spot, analyse, addPoint } from '../js/plan.js';
 import { Thaw, cornDay, evening, sun, sunOn, surface } from '../js/corn.js';
 import { weather, weatherText } from '../js/weather.js';
+import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
@@ -355,4 +356,9 @@ test('each kind of mountain has its own character, and reading wind pays on all 
   const f = Object.fromEntries(Object.keys(KINDS).map(k => [k, facts(k)])); console.log(f); assert.ok(f.volcano.trees < f.classic.trees * 0.4); assert.ok(f.forest.tall > 20 && f.classic.tall < 12); assert.ok(f.bowl.top > f.classic.top + 0.08 && f.bowl.top > f.bowl.low);
   assert.equal(new Terrain(4, 'nonsense').kind, 'classic'); assert.equal(new Terrain(4, 'constructor').kind, 'classic'); assert.equal(new Terrain(4).height(30, 700), new Terrain(4, 'classic').height(30, 700));
   for (const kind of ['volcano', 'forest', 'bowl']) { let blind = 0, wise = 0; for (let seed = 1; seed <= 4; seed++) for (const c of [true, false]) { const s = new Sim(seed, new Terrain(seed, kind)); let inp = {}; for (let i = 0; i < 400 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, c); s.step(inp); } if (c) wise += s.slides; else blind += s.slides; } assert.ok(blind > wise, `${kind} ${blind} ${wise}`); }
+});
+test('the snowmobile gets up every kind of mountain, and looking where you go is quicker', () => {
+  const ride = (seed, kind, look) => { const s = new Sled(bumpHill(seed, kind)); let inp = {}; for (let i = 0; i < 120 * 90 && !s.over; i++) { if (look && i % 12 === 0) { let best = 0, bs = 1e9; for (let a = -1; a <= 1.01; a += 0.2) { let c = Math.abs(a) * 1.5; for (let d = 4; d < 36; d += 4) if (s.near(s.p.x + Math.sin(Math.PI + a) * d, s.p.z + Math.cos(Math.PI + a) * d, 2.6)) c += 40 / d; if (c < bs) { bs = c; best = a; } } const e = s.heading - Math.PI - best; inp = { steer: Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 2.5)) }; } s.step(inp); } return s; };
+  let up = 0, n = 0, wise = 0, blind = 0; for (const kind of Object.keys(KINDS)) for (let seed = 1; seed <= 4; seed++) { const a = ride(seed, kind, true), b = ride(seed, kind, false); n++; if (a.over === 'top') up++; wise += a.time; blind += b.time; assert.ok(Number.isFinite(a.p.x + a.p.y + a.p.z)); assert.equal(a.slides, 0); }
+  console.log(`sled: ${up} of ${n} up, ${(wise / n).toFixed(0)} s looking, ${(blind / n).toFixed(0)} s not`); assert.equal(up, n); assert.ok(blind > wise * 1.1); assert.equal(bumpBonus(10), TOP); assert.equal(bumpBonus(90), 0); assert.ok(bumpBonus(26) > bumpBonus(35));
 });

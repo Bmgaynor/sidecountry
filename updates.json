@@ -1,10 +1,20 @@
 {
   "next": [
-    "Snowmobile bump back to the top",
     "Split run: two players on one screen",
-    "Gamepad support"
+    "Gamepad support",
+    "Accessibility: colour-blind lens, remappable keys, larger display"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:23:00Z",
+      "version": "0.24",
+      "title": "Bump back up",
+      "done": [
+        "Finish a run on the practice mountain and you can ride a snowmobile back to the gate",
+        "Steer around the trees and cut across the steep bits, or you'll bog down",
+        "Get up quickly and your next run starts with up to 500 points"
+      ]
+    },
     {
       "time": "2026-12-27T11:17:00Z",
       "version": "0.23",

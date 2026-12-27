@@ -163,7 +163,7 @@ export class Renderer {
     add(torso, t);
     this.arms = [-1, 1].map(s => {
       const a = new T.Group(); a.position.set(s * 0.27, 0.5, 0); torso.add(a);
-      add(a, [box(0.15, 0.36, 0.16, coat, 0, -0.14, 0.05, 0, 1.08), box(0.125, 0.125, 0.32, coat, 0, -0.32, 0.18), box(0.14, 0.14, 0.05, stripe, 0, -0.32, 0.31), box(0.13, 0.14, 0.14, DARK, 0, -0.32, 0.4), box(0.022, 1.12, 0.022, 0xb9c2cf, s * 0.03, -0.74, 0.2, 0.5), box(0.034, 0.13, 0.034, ski, s * 0.03, -0.3, 0.43, 0.5), box(0.11, 0.015, 0.11, DARK, s * 0.03, -1.2, -0.05, 0.5)]); a.rotation.z = s * 0.28; return a;
+      add(a, [box(0.15, 0.36, 0.16, coat, 0, -0.14, 0.05, 0, 1.08), box(0.125, 0.125, 0.32, coat, 0, -0.32, 0.18), box(0.14, 0.14, 0.05, stripe, 0, -0.32, 0.31), box(0.13, 0.14, 0.14, DARK, 0, -0.32, 0.4), ...(look.sled ? [] : [box(0.022, 1.12, 0.022, 0xb9c2cf, s * 0.03, -0.74, 0.2, 0.5), box(0.034, 0.13, 0.034, ski, s * 0.03, -0.3, 0.43, 0.5), box(0.11, 0.015, 0.11, DARK, s * 0.03, -1.2, -0.05, 0.5)])]); a.rotation.z = s * 0.28; return a;
     });
     this.bag = new T.Mesh(new T.SphereGeometry(0.62, 14, 10), new T.MeshLambertMaterial({ color: 0xe0382b })); this.bag.scale.set(1, 0.85, 0.5); this.bag.position.set(0, 0.62, -0.42); this.bag.visible = false; torso.add(this.bag);
     root.scale.setScalar(1.12); this.scene.add(root); if (this.blob) return;
@@ -262,8 +262,15 @@ export class Renderer {
       this.scene.add(G);
     }
     if (this.line) { this.scene.remove(this.line, this.pin); this.line.geometry.dispose(); this.line = null; }
+    this.skis.forEach(k => { k.visible = !sim.sled; }); this.thighs.forEach(k => { k.visible = !sim.sled; }); if (this.sledMesh) this.sledMesh.removeFromParent(); if (sim.sled) { this.leanG.add(this.makeSled()); this.camYaw = Math.PI; this.climbY = null; }
     if (sim.replay) this.drawLine(sim.run.pts);
     this.stream(true);
+  }
+  // Two skis, a tunnel, a nose and a seat, in one draw
+  makeSled() {
+    if (this.sledMesh) return this.sledMesh; const B = (w, h, d, c, x, y, z, rx = 0) => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(); if (rx) g.rotateX(rx); g.translate(x, y, z); g.deleteAttribute('uv'); const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
+    const D = 0x20242e, Y = 0xf4c430; const g = T.mergeGeometries([B(0.5, 0.26, 2, D, 0, 0.18, -0.55), B(0.46, 0.2, 1.15, 0x39404f, 0, 0.62, -0.45, 0.06), B(0.7, 0.36, 1, Y, 0, 0.5, 0.72, 0.16), B(0.56, 0.24, 0.5, Y, 0, 0.72, 0.42, 0.45), B(0.5, 0.3, 0.05, 0x9fc3e8, 0, 0.98, 0.42, -0.5), B(0.84, 0.05, 0.05, D, 0, 1.02, 0.14), B(0.16, 0.05, 1.15, 0xd8432a, -0.48, 0.06, 1.05), B(0.16, 0.05, 1.15, 0xd8432a, 0.48, 0.06, 1.05), B(0.05, 0.4, 0.05, D, -0.44, 0.26, 0.95), B(0.05, 0.4, 0.05, D, 0.44, 0.26, 0.95), B(0.34, 0.1, 0.06, 0xf5f1e6, 0, 0.62, 1.24), B(0.4, 0.1, 0.3, 0xd8432a, 0, 0.5, -1.5)]); g.computeVertexNormals();
+    this.legs = null; return (this.sledMesh = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   }
   // Your whole line as a ribbon on the snow, for looking at from above. It is drawn as the skier gets there
   drawLine(pts) {
@@ -276,7 +283,7 @@ export class Renderer {
   }
   // Looking back up at the slope needs the ground above you, not below
   setFly(on) { if (this.flying === !!on) return; this.flying = !!on; this.first = true; if (this.sim) this.stream(true); }
-  get span() { return this.flying ? [-9, 5] : [-2, 9]; }
+  get span() { return this.flying || this.sim?.sled ? [-9, 5] : [-2, 9]; }
   // Banked spots turn white
   bankSpot(spots) { spots.forEach((s, i) => { if (s.done) for (const o of [0, 1]) this.rings?.children[i * 2 + o].material.color.set(0xffffff); }); }
   makeProps() {
@@ -382,6 +389,7 @@ export class Renderer {
     this.body.position.y = -crouch * 0.22; this.torso.rotation.set(0.32 + crouch * 0.75, -this.lean * 0.35 + kick * 0.75, -this.lean * 0.3 - kick * 0.25);
     this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
     this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17 - s.kick * 0.045); });
+    if (s.sled) { this.leanG.rotation.set(0, 0, this.lean * 0.3); this.body.position.set(0, 0.02, -0.28); this.torso.rotation.set(0.42, -this.lean * 0.2, -this.lean * 0.3); this.arms.forEach(a => { a.rotation.x = -0.75; }); } else this.body.position.z = 0;
     this.bag.visible = !!s.popped; this.poseGhost();
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
 
@@ -439,13 +447,13 @@ export class Renderer {
       // Pull back while a slide is chasing, so it can be seen
       this.pull += (((s.nearest ?? 999) < 70 ? 1 : 0) - this.pull) * Math.min(1, dt * 1.5);
       const R = 6.8 + sp * 0.07 + this.pull * 6, cx = p.x - Math.sin(this.camYaw) * R, cz = p.z - Math.cos(this.camYaw) * R;
-      const want = P.set(cx, Math.max(p.y + 3.7 + this.pull * 4.5, t.height(cx, cz) + 1.7), cz);
+      const want = P.set(cx, s.sled ? p.y + 2.1 : Math.max(p.y + 3.7 + this.pull * 4.5, t.height(cx, cz) + 1.7), cz);
       if (this.first) { this.camPos.copy(want); this.first = false; } else { this.camPos.x = want.x; this.camPos.z = want.z; this.camPos.y += (want.y - this.camPos.y) * Math.min(1, dt * 9); }
       this.camPos.y = Math.max(this.camPos.y, t.height(cx, cz) + 1.2);
       const near = s.nearest ?? 999; this.shake = Math.max(this.shake - dt * 1.6, near < 45 ? (1 - near / 45) * 0.5 : 0);
       const k = o.calm ? 0 : this.shake * 0.35, w = this.clock.value;
       this.cam.position.set(this.camPos.x + Math.sin(w * 41) * k, this.camPos.y + Math.sin(w * 53) * k, this.camPos.z);
-      this.cam.lookAt(p.x + Math.sin(this.camYaw) * 9, p.y - 1.6, p.z + Math.cos(this.camYaw) * 9);
+      this.cam.lookAt(p.x + Math.sin(this.camYaw) * 9, s.sled ? (this.climbY = lerp(this.climbY ?? p.y + 4, t.height(p.x + Math.sin(this.camYaw) * 14, p.z + Math.cos(this.camYaw) * 14), Math.min(1, dt * 4))) - 1.2 : p.y - 1.6, p.z + Math.cos(this.camYaw) * 9);
       this.cam.rotateZ(-this.lean * (o.calm ? 0 : 0.045));
       this.cam.fov += (this.baseFov + clamp(sp - 8, 0, 22) * 0.55 - this.cam.fov) * Math.min(1, dt * 3);
     }
