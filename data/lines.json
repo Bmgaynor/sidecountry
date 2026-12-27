@@ -79,6 +79,40 @@
   }
  },
  {
+  "id": "yodelin-back",
+  "name": "Yodelin backside",
+  "end": "Mill Creek",
+  "road": false,
+  "car": "Yodelin, over the ridge",
+  "walk": 1.5,
+  "note": "The other side of the ridge: longer, steeper and facing the morning sun.",
+  "length": 1200,
+  "azimuth": 115.0,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 363,
+  "topFt": 5236,
+  "dropFt": 2050,
+  "trees": 36989,
+  "cover": 1.0,
+  "estimated": 0,
+  "photo": true,
+  "names": [],
+  "built": {
+   "top": [
+    47.768767,
+    -121.052067
+   ],
+   "bottom": [
+    47.763959,
+    -121.037732
+   ],
+   "v": 4
+  }
+ },
+ {
   "id": "heather",
   "name": "Heather Ridge north bowl",
   "end": "Nason Creek",
@@ -193,6 +227,46 @@
    "bottom": [
     47.774988,
     -121.08624
+   ],
+   "v": 4
+  }
+ },
+ {
+  "id": "licht-sw",
+  "name": "Lichtenberg southwest face",
+  "end": "Valley floor",
+  "road": false,
+  "car": "Yodelin, up Nason Creek",
+  "walk": 2.4,
+  "note": "A broad face above Lake Valhalla. Steep at the top, then it eases.",
+  "length": 1150,
+  "azimuth": 203.0,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 353,
+  "topFt": 5791,
+  "dropFt": 1933,
+  "trees": 28950,
+  "cover": 1.0,
+  "estimated": 0,
+  "photo": true,
+  "names": [
+   [
+    "Lichtenberg Mountain",
+    -6,
+    -26
+   ]
+  ],
+  "built": {
+   "top": [
+    47.787874,
+    -121.091408
+   ],
+   "bottom": [
+    47.778454,
+    -121.097751
    ],
    "v": 4
   }
