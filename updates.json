@@ -1,10 +1,21 @@
 {
   "next": [
     "A ski partner who follows and calls hazards",
-    "Safe spots to stop at on the way down",
-    "More Stevens Pass lines"
+    "More Stevens Pass lines",
+    "Open your own GPX track on the map"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T07:45:00Z",
+      "version": "0.12",
+      "title": "Safe spots",
+      "done": [
+        "Up to three safe spots on every run, ringed on the map and flagged on the snow",
+        "Stop inside one to bank your score. If a slide sets off your airbag later, it can only cost what you have not banked",
+        "An arrow points to the next spot as you get close",
+        "Your end-of-run card counts how many you used"
+      ]
+    },
     {
       "time": "2026-12-27T07:15:00Z",
       "version": "0.11",

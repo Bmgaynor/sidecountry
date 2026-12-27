@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.min.js';
 import { STOCK, SWATCH } from './skier.js';
+import { RADIUS } from './safe.js';
 import { CELL, smooth, lerp, clamp, rng } from './terrain.js';
 
 const TILE = 48, N = TILE / CELL;
@@ -213,8 +214,21 @@ export class Renderer {
       const list = sim.marks.filter((q, i) => i && i % 2 === 0), w = this.wands = new T.InstancedMesh(T.mergeGeometries([pole, flag]), new T.MeshBasicMaterial({ color: 0xf4c430 }), Math.max(1, list.length)), m = new T.Matrix4();
       w.count = list.length; w.frustumCulled = false; list.forEach((q, i) => w.setMatrixAt(i, m.makeTranslation(q.x, this.t.height(q.x, q.z), q.z))); this.scene.add(w);
     }
+    if (this.rings) { this.scene.remove(this.rings); this.rings = null; }
+    if (sim.spots?.length) {
+      // A ring of short wands around each safe spot, and one tall flag you can see from above
+      const pole = new T.BoxGeometry(0.1, 1.1, 0.1), tall = new T.BoxGeometry(0.16, 5, 0.16), flag = new T.BoxGeometry(1.7, 1, 0.06), G = this.rings = new T.Group(); pole.translate(0, 0.5, 0); tall.translate(0, 2.4, 0); flag.translate(0.9, 4.4, 0); const sign = T.mergeGeometries([tall, flag]);
+      for (const s of sim.spots) {
+        const mat = new T.MeshBasicMaterial({ color: 0xf4c430 }), w = new T.InstancedMesh(pole, mat, 14), m = new T.Matrix4(), f = new T.Mesh(sign, mat); w.frustumCulled = false;
+        for (let i = 0; i < 14; i++) { const x = s.x + Math.cos(i / 7 * Math.PI) * RADIUS, z = s.z + Math.sin(i / 7 * Math.PI) * RADIUS; w.setMatrixAt(i, m.makeTranslation(x, this.t.height(x, z), z)); }
+        f.position.set(s.x, this.t.height(s.x, s.z), s.z); G.add(w, f);
+      }
+      this.scene.add(G);
+    }
     this.stream(true);
   }
+  // Banked spots turn white
+  bankSpot(spots) { spots.forEach((s, i) => { if (s.done) for (const o of [0, 1]) this.rings?.children[i * 2 + o].material.color.set(0xffffff); }); }
   makeProps() {
     const G = new T.Group(), t = this.t, mat = c => new T.MeshLambertMaterial({ color: c });
     const box = (w, h, d, c, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); G.add(m); return m; };

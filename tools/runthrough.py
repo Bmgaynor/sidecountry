@@ -35,6 +35,9 @@ async def main():
                 check(st == 'play', f'climbed to the top after {asked} choices'); await pg.evaluate(f'window.__hold=true;window.__bot={BOT}')
                 await pg.evaluate(SKI, 9)
                 if star: await pg.evaluate('__game.setLens(true);for(let i=0;i<30;i++)__game.tick(1/60,__bot())'); await snap(pg, 'ski'); await pg.evaluate('__game.setLens(false)')
+                if star:   # park in the first safe spot and bank the score
+                    ok = await pg.evaluate("()=>{const g=__game,s=g.sim,q=s.spots.find(q=>!q.done&&q.z>s.p.z)||s.spots.find(q=>!q.done);if(!q)return false;s.p={x:q.x,y:s.t.height(q.x,q.z-60),z:q.z-60};s.v={x:0,y:0,z:4};s.heading=0;s.grounded=true;for(let i=0;i<20;i++)g.tick(1/60,{});return true}"); check(ok and await pg.is_visible('#safe') and 'Safe spot' in await pg.inner_text('#safe'), 'a safe spot is called out ahead'); await snap(pg, 'safe')
+                    got = await pg.evaluate("()=>{const g=__game,s=g.sim,q=s.spots.find(q=>!q.done&&q.z>s.p.z);s.p={x:q.x,y:s.t.height(q.x,q.z-4),z:q.z-4};s.v={x:0,y:0,z:1};for(let i=0;i<60;i++)g.tick(1/60,{brake:true});return q.done&&s.bank>0}"); check(got and 'banked' in await pg.inner_text('#toast'), 'stopping there banks the score'); await pg.screenshot(path=f'{OUT}/run_banked.png')
                 r = await pg.evaluate(SKI, 420); check(r[1] in ('road', 'buried'), f'the run ends ({r[1]}, {r[2]} s, {r[3]} points)'); await pg.wait_for_timeout(1500)
             check(await pg.evaluate('__game.state') == 'over' and await pg.is_visible('#reveal') and len(await pg.inner_text('#callText')) > 20, 'the day is revealed and the call is judged')
             if star: await pg.evaluate("document.getElementById('over').scrollTop=0"); await snap(pg, 'reveal')

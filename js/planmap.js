@@ -1,6 +1,7 @@
 // The topo map: contours, slope shading, trees, the drawn line and where you are.
 import { CELL } from './terrain.js';
 import { FT, GATE, datum, spot, analyse, addPoint, band } from './plan.js';
+import { RADIUS, safeSpots } from './safe.js';
 import { addUp, analyseUp, clock, events, reached, suggest, upStart } from './tour.js';
 const $ = id => document.getElementById(id), BAND = ['', '#fadb40', '#f58c21', '#db2924', '#5c296b'], INK = '#14202e';
 
@@ -89,6 +90,7 @@ export class PlanMap {
     if (!this.k) return; const g = this.top.getContext('2d'), k = this.k, X = p => (p.x + this.t.half) * k, Z = p => p.z * k;
     g.clearRect(0, 0, this.w, this.t.length * k); g.lineJoin = g.lineCap = 'round';
     const line = (pts, c, w, dash = []) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p), Z(p)) : g.moveTo(X(p), Z(p))); g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
+    for (const q of safeSpots(this.t)) { g.beginPath(); g.arc(X(q), Z(q), Math.max(8, RADIUS * k), 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); }
     if (this.you?.trail.length > 1) { line(this.you.trail, '#fff', 4.5); line(this.you.trail, '#3c64ad', 2.5); }
     if (this.ups.length > 1 && !this.you) { line(this.ups, '#fff', 7); line(this.ups, '#23508f', 3.5, [9, 6]); }
     if (this.ups.length && !this.you) { const q = this.ups[this.ups.length - 1]; g.beginPath(); g.arc(X(q), Math.min(this.t.length * k - 9, Math.max(8, Z(q))), 7, 0, 7); g.fillStyle = '#23508f'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }

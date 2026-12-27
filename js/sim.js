@@ -1,6 +1,7 @@
 // Pure game simulation: no DOM, no rendering. Fixed step.
 import { Terrain, clamp, rng } from './terrain.js';
 import { walk } from './plan.js';
+import { BONUS, RADIUS } from './safe.js';
 export const DT = 1 / 120;
 const G = 9.81;
 
@@ -21,12 +22,19 @@ export class Sim {
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
-    this.ev = []; this.trail = []; this.marks = null;
+    this.ev = []; this.trail = []; this.marks = null; this.spots = []; this.bank = 0; this.still = 0;
   }
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
   setPlan(pts) {
     this.plan = pts; this.marks = walk(pts, 20).map(q => ({ ...q, hit: false }));
     this.planDone = pts[pts.length - 1].z >= this.t.length - 60;
+  }
+  // Safe spots on the way down. Stop in one to bank your score: a later slide cannot take it.
+  setSpots(list) { this.spots = list.map(q => ({ ...q, done: false })); }
+  regroup(dt) {
+    const { p } = this, q = this.spots.find(s => !s.done && Math.hypot(s.x - p.x, s.z - p.z) < RADIUS); this.inSpot = !!q;
+    this.still = q && this.grounded && this.tumble <= 0 && this.speed < 2 && !(this.nearest < 90) ? this.still + dt : 0;
+    if (this.still < 0.5) return; this.still = 0; q.done = true; this.score += BONUS; this.bank = this.score; this.emit('bank', { n: Math.round(this.bank) });
   }
   get held() { return this.marks ? this.marks.filter(m => m.hit).length / this.marks.length : 0; }
   get speed() { return Math.hypot(this.v.x, this.v.y, this.v.z); }
@@ -89,7 +97,7 @@ export class Sim {
     if (t.real && Math.abs(p.x) > t.half) { p.x = Math.sign(p.x) * t.half; v.x = 0; }
 
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
-    this.trees(); this.track(dt); this.stability(dt); this.debris(dt);
+    this.trees(); this.track(dt); this.stability(dt); this.debris(dt); if (this.spots.length) this.regroup(dt);
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 6) {
       this.trail.push({ x: p.x, z: p.z });
@@ -239,7 +247,7 @@ export class Sim {
     if (this.bury >= 1) {
       if (this.airbag) {
         this.airbag = false; this.popped = true; this.bury = 0; this.links = 0; this.tumble = 1.6; this.snow = this.snow.filter(s => Math.hypot(s.x - p.x, s.z - p.z) > 14);
-        const lost = Math.round(this.score * 0.4); this.score -= lost;
+        const lost = Math.round((this.score - this.bank) * 0.4); this.score -= lost;
         this.emit('airbag', { lost });
       } else this.finish('buried');
     }

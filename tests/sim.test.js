@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { BONUS, RADIUS, safeAt, safeSpots } from '../js/safe.js';
 import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
 import { VERSION } from '../js/version.js';
 import { STOCK, parse } from '../js/skier.js';
@@ -207,4 +208,16 @@ test('measurements sharpen the brief, and nothing after dawn leaks into it', () 
   assert.deepEqual(dawn(read(days, list[0], 0, nws[list[0]]).obs), []); assert.equal(dusk(read(days, list[0]).reveal), '');
   // Strong wind with fresh snow to move is never a quiet day
   for (const d of list) { const a = read(days, d, 0, nws[d], obs[d]); if (a.new72 >= 6 && a.obs.air?.[1] >= 30) assert.ok(a.danger.level >= 3, d); }
+});
+test('safe spots are gentle, clear above, and stopping in one banks the score', () => {
+  const day = '2025-12-26'; for (const l of lines) {
+    const t = new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id)), s = safeSpots(t); assert.ok(s.length >= 1 && s.length <= 3, l.id);
+    for (const q of s) { assert.ok(safeAt(t, q.x, q.z), l.id); assert.ok(spot(t, q.x, q.z).slope <= 24); assert.ok(t.load(q.x, q.z) < 0.1, `${l.id} is not loaded`); }
+    assert.deepEqual(safeSpots(t), s);
+  }
+  const t = new Terrain(3), spots = safeSpots(t), at = (stop, ready = true) => { const s = new Sim(3, t); s.setSpots(spots); const q = spots[0]; s.p = { x: q.x, y: t.height(q.x, q.z), z: q.z - 4 }; s.v = { x: 0, y: 0, z: stop ? 1 : 12 }; s.score = 1000; if (!ready) s.setSpots([]); for (let i = 0; i < 180; i++) s.step({ brake: stop }); return s; };
+  const a = at(true); assert.ok(a.spots[0].done); assert.ok(a.bank >= 1000 + BONUS); assert.equal(a.ev.filter(e => e.type === 'bank').length, 1);
+  assert.equal(at(false).bank, 0, 'skiing through is not stopping'); assert.equal(at(true, false).bank, 0);
+  // An airbag only costs what was not banked
+  a.score = a.bank + 1000; const held = a.bank; a.bury = 1; a.airbag = true; a.p.y = t.height(a.p.x, a.p.z); a.snow = Array.from({ length: 6 }, () => ({ x: a.p.x, z: a.p.z, vx: 6, vz: 6, r: 2, k: 1, life: 1 })); a.debris(1 / 120); assert.equal(Math.round(a.score), Math.round(held + 600)); assert.ok(RADIUS > 8);
 });
