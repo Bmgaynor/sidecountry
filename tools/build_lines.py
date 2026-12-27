@@ -73,7 +73,7 @@ old = {l['id']: l for l in json.load(open('data/lines.json'))} if os.path.exists
 for l in json.load(open('tools/line_defs.json')):
     t0 = time.time(); a, b = (np.array(to_utm.transform(*l[k][::-1])) for k in ('top', 'bottom')); d = b - a; L = float(np.hypot(*d)); u = d / L
     az = float(np.degrees(np.arctan2(u[0], u[1])) % 360); left = np.array([-u[1], u[0]])
-    want = dict(top=l['top'], bottom=l['bottom'], v=3)
+    want = dict(top=l['top'], bottom=l['bottom'], v=4)
     if l['id'] in old and old[l['id']].get('built') == want and l['id'] not in only:
         out.append({**old[l['id']], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}}); continue
     corner = [a + left * x + u * z for x in (-HALF, HALF) for z in (-PRE, L + POST)]; mx, my = utm_merc.transform(*np.array(corner).T)
@@ -99,11 +99,10 @@ for l in json.load(open('tools/line_defs.json')):
         new = (hit > 40) & ~seen; big = np.kron(new, np.ones((20, 20), bool))[:H + 1, :W + 1]; big = np.pad(big, ((0, H + 1 - big.shape[0]), (0, W + 1 - big.shape[1])), 'edge'); top = np.where(big, t1, top)
         cell = np.kron(new, np.ones((4, 4), bool))[:gh, :gw]; has = (gn > 0) & cell; ground = np.where(has, gs / np.maximum(gn, 1), ground); seen |= new
         if has.any(): off = np.median((ground - reg)[has]); print('  ', sv.name, 'nodes', len(keep), 'adds %.2f' % new.mean(), 'offset %.2f' % off, flush=True); assert abs(off) < 12
-    has = ~np.isnan(ground); ix = distance_transform_edt(~has, return_distances=False, return_indices=True); diff = np.nan_to_num(ground - reg); ground = np.where(has, ground, reg + diff[tuple(ix)]); cover = float(seen.mean())
+    has = ~np.isnan(ground); ix = distance_transform_edt(~has, return_distances=False, return_indices=True); diff = np.nan_to_num(ground - reg); ground = np.where(has, ground, reg + diff[tuple(ix)]); inside = seen[:H // 20, :W // 20]; cover = float(inside.mean())
     zz, xx = np.mgrid[0:H + 1, 0:W + 1]; chm = top - map_coordinates(ground, [zz / STEP, xx / STEP], order=1, mode='nearest'); chm[~np.isfinite(chm)] = 0; chm = np.clip(chm, 0, None); chm[chm > 65] = 0
     tr = tops(chm); print('  points', pts, 'lidar cover %.3f' % cover, 'trees', len(tr), 'median h', np.median(tr[:, 2]).round(1), 'max', tr[:, 2].max().round(1), 'canopy %.2f' % (chm > 3.5).mean(), flush=True)
     np.round(ground * 10).astype('<u2').tofile(f"data/lines/{l['id']}.u16")
-    tr = tr[np.argsort(tr[:, 0])]; open(f"data/lines/{l['id']}.trees", 'wb').write((tr[:, 1] * 10).astype('<u2').tobytes() + (tr[:, 0] * 10).astype('<u2').tobytes() + np.clip(tr[:, 2] * 4, 0, 255).astype('u1').tobytes())
     # Aerial photo at 2 m per pixel
     zz, xx = np.mgrid[0:H:2, 0:W:2]; mx, my = utm_merc.transform(a[0] + left[0] * (xx - HALF) + u[0] * (zz - PRE), a[1] + left[1] * (xx - HALF) + u[1] * (zz - PRE)); E = 2 * math.pi * 6378137; px, py = (mx / E + .5) * 2 ** 16 * 256, (.5 - my / E) * 2 ** 16 * 256
     img = np.zeros((*zz.shape, 3), 'u1'); tx, ty = (px // 256).astype(int), (py // 256).astype(int); good = True
@@ -112,11 +111,25 @@ for l in json.load(open('tools/line_defs.json')):
         if im is None: good = False; continue
         img[s] = im[(py[s] % 256).astype(int), (px[s] % 256).astype(int)]
     if good: Image.fromarray(img).save(f"data/lines/{l['id']}.jpg", quality=74)
+    # No survey here: learn from the measured part how canopy looks in the photo, then plant to match. Flat ground (lakes) stays bare.
+    est = 0; gap = ~np.pad(np.kron(seen, np.ones((20, 20), bool)), 20, 'edge')[20:20 + H + 1, 20:20 + W + 1]
+    if good and cover < .995:
+        P = img.astype('f4') / 255; soft = np.stack([gaussian_filter(P[..., i], 4) for i in range(3)], -1); F = np.concatenate([P, soft, soft ** 2, np.ones((*P.shape[:2], 1))], -1)
+        can = gaussian_filter((chm > 3.5).astype('f4'), 3)[:H:2, :W:2]; g2 = gap[:H:2, :W:2]; F = F[:can.shape[0], :can.shape[1]]
+        w = np.linalg.lstsq(F[~g2][::7], can[~g2][::7], rcond=None)[0]; guess = np.clip(F @ w, 0, 1); r2 = np.corrcoef(guess[~g2], can[~g2])[0, 1] ** 2
+        gz, gx = np.gradient(ground, STEP); flat = np.hypot(gz, gx) < .05; rng = np.random.default_rng(7); add = []; dens = len(tr) / (~gap).sum() / max(can[~g2].mean(), .05); cell = 4
+        for q in range(0, H - cell, cell):
+            for c in range(0, W - cell, cell):
+                y, x = q + rng.random() * cell, c + rng.random() * cell
+                if gap[int(y), int(x)] and not flat[int(y / STEP), int(x / STEP)] and rng.random() < guess[min(int(y / 2), guess.shape[0] - 1), min(int(x / 2), guess.shape[1] - 1)] * dens * cell * cell:
+                    add.append((y, x, tr[rng.integers(len(tr)), 2]))
+        est = len(add); tr = np.vstack([tr, add]) if add else tr; print('  estimated', est, 'photo fit r2 %.2f' % r2, flush=True)
+    tr = tr[np.argsort(tr[:, 0])]; open(f"data/lines/{l['id']}.trees", 'wb').write((tr[:, 1] * 10).astype('<u2').tobytes() + (tr[:, 0] * 10).astype('<u2').tobytes() + np.clip(tr[:, 2] * 4, 0, 255).astype('u1').tobytes())
     near = []
     for nm, lo, la in names:
         q = np.array(to_utm.transform(lo, la)) - a; x, z = q @ left, q @ u
         if abs(x) < HALF - 60 and -60 < z < L + 100: near.append([nm, round(x), round(z)])
     j0, i0 = PRE // STEP, HALF // STEP; ft = lambda j: ground[j, i0] * 3.2808
-    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), cover=round(cover, 3), photo=good, names=near, built=want))
+    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), cover=round(cover, 3), estimated=est, photo=good, names=near, built=want))
     print('  ', out[-1]['topFt'], 'ft drop', out[-1]['dropFt'], near, 'photo', good, '%.0fs' % (time.time() - t0), flush=True)
 json.dump(out, open('data/lines.json', 'w'), indent=1)
