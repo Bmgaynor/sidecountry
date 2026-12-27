@@ -1,27 +1,51 @@
 // Your own GPX track, laid over a run. Pure. The file is read on the device and never sent anywhere.
 import { FT, GATE, addPoint, analyse } from './plan.js';
-const NUM = (s, k) => { const m = s.match(new RegExp(`\\b${k}\\s*=\\s*["']\\s*(-?[\\d.]+)`)); return m ? +m[1] : NaN; };
-const plain = s => s.replace(/<!\[CDATA\[|\]\]>|<[^>]*>/g, '').replace(/&(lt|gt|quot|apos|amp|#39);/g, (_, k) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', '#39': "'" })[k]).replace(/\s+/g, ' ').trim().slice(0, 40);
+const MAX_PTS = 6000;
+const NUM = (s, k) => { const m = s.match(new RegExp(`(?:^|\\s)${k}\\s*=\\s*(["'])\\s*([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)\\s*\\1`, 'i')); return m ? +m[2] : NaN; };
+const ENT = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+const decEnt = (_, k, dec, hex) => {
+  if (k) return ENT[k];
+  const cp = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+  return cp >= 0x20 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) && cp !== 0x7f ? String.fromCodePoint(cp) : cp === 9 || cp === 10 || cp === 13 ? ' ' : '';
+};
+const plain = s => s.replace(/<!\[CDATA\[|\]\]>|<[^>]*>/g, '').replace(/&(?:(lt|gt|quot|apos|amp)|#(\d+)|#[xX]([0-9a-fA-F]+));/g, decEnt).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const metres = (a, b) => Math.hypot((b[0] - a[0]) * 111200, (b[1] - a[1]) * 111320 * Math.cos(a[0] * Math.PI / 180));
 
 // { name, segs: [[[lat, lon], ...], ...] }, thinned to what a map needs, or null when there is no track in it
 export function parseGpx(text) {
-  if (typeof text !== 'string' || !/<(?:\w+:)?gpx\b/i.test(text)) return null;
+  if (typeof text !== 'string') return null;
+  const xml = text.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, m => (m.startsWith('<!--') ? '' : m));
+  if (!/<(?:\w+:)?gpx\b/i.test(xml)) return null;
   let segs = [], cur = null;
-  for (const m of text.matchAll(/<(?:\w+:)?(trkseg|rte|trkpt|rtept)(?=[\s>/])([^>]*)>/g)) {
+  for (const m of xml.matchAll(/<(?:\w+:)?(trkseg|rte|trkpt|rtept)(?=[\s>/])([^>]*)>/g)) {
     if (m[1] === 'trkseg' || m[1] === 'rte') { segs.push(cur = []); continue; }
     const p = [NUM(m[2], 'lat'), NUM(m[2], 'lon')]; if (!(Math.abs(p[0]) <= 84 && Math.abs(p[1]) <= 180)) continue;
     if (!cur) segs.push(cur = []); if (!cur.length || metres(cur[cur.length - 1], p) >= 4) cur.push(p.map(v => +v.toFixed(5)));
   }
   segs = segs.filter(s => s.length > 1); let n = segs.reduce((s, a) => s + a.length, 0); if (!n) return null;
-  const skip = Math.ceil(n / 6000); if (skip > 1) segs = segs.map(s => s.filter((_, i) => i % skip === 0 || i === s.length - 1));
-  const at = text.search(/<(?:\w+:)?(trk|rte)[\s>]/), nm = text.slice(Math.max(0, at), at + 4000).match(/<(?:\w+:)?name>([\s\S]*?)<\/(?:\w+:)?name>/);
+  const skip = Math.ceil(n / MAX_PTS); if (skip > 1) segs = segs.map(s => s.filter((_, i) => i % skip === 0 || i === s.length - 1));
+  if (segs.reduce((s, a) => s + a.length, 0) > MAX_PTS) {
+    let left = MAX_PTS; const out = [];
+    for (const s of segs) { if (s.length <= left) { out.push(s); left -= s.length; } else if (left > 1) { out.push([...s.slice(0, left - 1), s[s.length - 1]]); break; } else break; }
+    segs = out;
+  }
+  const at = xml.search(/<(?:\w+:)?(?:trk|rte)(?=[\s>])/); let nm = null;
+  if (at >= 0) {
+    const rest = xml.slice(at, at + 4000), cut = rest.search(/<(?:\w+:)?(?:trkseg|trkpt|rtept)(?=[\s>/])|<\/(?:\w+:)?(?:trk|rte)\s*>/);
+    nm = (cut >= 0 ? rest.slice(0, cut) : rest).match(/<(?:\w+:)?name(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?name>/);
+  }
   return { name: nm && plain(nm[1]) || 'Your track', segs };
 }
 // What was saved last time, checked again before use
 export function checkTrack(o) {
-  const ok = o && typeof o.name === 'string' && Array.isArray(o.segs) && o.segs.length && o.segs.every(s => Array.isArray(s) && s.length > 1 && s.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)));
-  return ok ? { name: o.name.slice(0, 40), segs: o.segs } : null;
+  if (!o || typeof o !== 'object' || typeof o.name !== 'string' || !Array.isArray(o.segs) || !o.segs.length) return null;
+  let total = 0;
+  for (const s of o.segs) {
+    if (!Array.isArray(s) || s.length < 2) return null;
+    total += s.length; if (total > MAX_PTS) return null;
+    for (const p of s) if (!Array.isArray(p) || p.length !== 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || Math.abs(p[0]) > 84 || Math.abs(p[1]) > 180) return null;
+  }
+  return { name: o.name.slice(0, 40), segs: o.segs.map(s => s.map(([a, b]) => [a, b])) };
 }
 
 // Latitude and longitude to UTM zone 10 north, in metres (Krueger series, good to well under a metre here)

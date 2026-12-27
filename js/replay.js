@@ -4,10 +4,11 @@ import { Sim, DT } from './sim.js';
 import { clamp } from './terrain.js';
 import { RIDES, gear } from './gear.js';
 import { SWATCH, HATS, PACKS, clean } from './skier.js';
-export const HZ = 3; const MAX = 420 * HZ, STEP = 0.1, EVENTS = ['crash', 'whumpf', 'release', 'airbag', 'pop'], ENDS = ['road', 'buried'];
+export const HZ = 3; const MAX = 420 * HZ, STEP = 0.1, PLAN_MAX = 10000, MAX_RELEASES = 12, EVENTS = ['crash', 'whumpf', 'release', 'airbag', 'pop'], RELEASE = EVENTS.indexOf('release'), ENDS = ['road', 'buried'];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), C = Object.keys(SWATCH), H = Object.keys(HATS), P = Object.keys(PACKS);
 const ORDER = [['hat', H], ['hatColor', C], ['jacket', C], ['pants', C], ['pack', P], ['packColor', C], ['skis', C], ['ride', Object.keys(RIDES)]];
-export const lookCode = l => ORDER.map(([k, o]) => Math.max(0, o.indexOf(l[k]))).join(''), lookFrom = s => clean(Object.fromEntries(ORDER.map(([k, o], i) => [k, o[+String(s)[i]]])));
+export const lookCode = l => ORDER.map(([k, o]) => Math.max(0, o.indexOf(l[k]))).join('');
+export const lookFrom = s => { const q = typeof s === 'string' ? s : ''; return clean(Object.fromEntries(ORDER.map(([k, o], i) => [k, q[i] >= '0' && q[i] <= '9' ? o[+q[i]] : undefined]))); };
 const b64 = u => { let s = ''; for (const c of u) s += String.fromCharCode(c); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
 const un64 = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
 
@@ -20,8 +21,16 @@ export class Recorder {
   mark(type) { const i = EVENTS.indexOf(type); if (i >= 0 && this.ev.length < 60) this.ev.push([Math.max(0, this.pts.length - 1), i]); }
   // Three bytes a sample: step left, step down, then height off the snow and which way the skis point
   bytes() {
-    const o = new Uint8Array(4 + this.pts.length * 3), a = this.pts[0] || { x: 0, z: 0 }; let x = Math.round(a.x / STEP), z = Math.round(a.z / STEP); new DataView(o.buffer).setInt16(0, x); new DataView(o.buffer).setInt16(2, z);
-    this.pts.forEach((p, i) => { const dx = clamp(Math.round(p.x / STEP) - x, -127, 127), dz = clamp(Math.round(p.z / STEP) - z, -127, 127); x += dx; z += dz; const off = Math.hypot(dx, dz) < 3 ? 0 : Math.round(wrap(p.head - Math.atan2(dx, dz)) / (Math.PI / 8)); o.set([dx + 128, dz + 128, Math.min(15, Math.ceil(p.air / 0.4)) << 4 | ((off % 16) + 16) % 16], 4 + i * 3); }); return o;
+    const o = new Uint8Array(4 + this.pts.length * 3), a = this.pts[0] || { x: 0, z: 0 };
+    let x = clamp(Math.round((Number.isFinite(a.x) ? a.x : 0) / STEP), -32768, 32767), z = clamp(Math.round((Number.isFinite(a.z) ? a.z : 0) / STEP), -32768, 32767);
+    const v = new DataView(o.buffer); v.setInt16(0, x); v.setInt16(2, z);
+    this.pts.forEach((p, i) => {
+      const dx = clamp(Math.round((Number.isFinite(p.x) ? p.x : x * STEP) / STEP) - x, -127, 127), dz = clamp(Math.round((Number.isFinite(p.z) ? p.z : z * STEP) / STEP) - z, -127, 127);
+      x += dx; z += dz;
+      const off = Math.hypot(dx, dz) < 3 || !Number.isFinite(p.head) ? 0 : Math.round(wrap(p.head - Math.atan2(dx, dz)) / (Math.PI / 8));
+      o.set([dx + 128, dz + 128, Math.min(15, Math.ceil(Math.max(0, p.air || 0) / 0.4)) << 4 | ((off % 16) + 16) % 16], 4 + i * 3);
+    });
+    return o;
   }
 }
 // Version 2 adds the hour you dropped in, for days when the sun matters. Version 1 is everything else, and still works.
@@ -34,12 +43,27 @@ export const recText = rec => b64(rec.bytes());
 // Links come from strangers. Anything odd means no replay, never a crash.
 export function unpack(text) {
   try {
-    const [v, a, b] = String(text).split('.'); if (v !== '1' && v !== '2' || a.length > 6000 || b.length > MAX * 4 + 20) return null;
-    const j = JSON.parse(new TextDecoder().decode(un64(a))), o = un64(b), n = Math.floor((o.length - 4) / 3), num = (q, lo, hi) => (Number.isFinite(q) ? clamp(q, lo, hi) : lo); if (n < 4 || v === '2' && !Number.isFinite(j.o)) return null;
-    const d = new DataView(o.buffer); let x = d.getInt16(0), z = d.getInt16(2); const pts = [];
+    if (typeof text !== 'string') return null;
+    const parts = text.split('.'); if (parts.length !== 3) return null;
+    const [v, a, b] = parts; if (v !== '1' && v !== '2' || !a || !b || a.length > 6000 || b.length > MAX * 4 + 20 || !/^[A-Za-z0-9_+/-]+={0,2}$/.test(a) || !/^[A-Za-z0-9_+/-]+={0,2}$/.test(b)) return null;
+    const j = JSON.parse(new TextDecoder().decode(un64(a))); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+    const o = un64(b); if (o.length < 4 || (o.length - 4) % 3 !== 0) return null;
+    const n = (o.length - 4) / 3, num = (q, lo, hi) => (Number.isFinite(q) ? clamp(q, lo, hi) : lo); if (n < 4 || n > MAX || v === '2' && !Number.isFinite(j.o)) return null;
+    const d = new DataView(o.buffer, o.byteOffset, o.byteLength); let x = d.getInt16(0), z = d.getInt16(2); const pts = [];
     for (let i = 0; i < n; i++) { const k = 4 + i * 3; x += o[k] - 128; z += o[k + 1] - 128; pts.push({ x: x * STEP, z: z * STEP, air: (o[k + 2] >> 4) * 0.4, off: (((o[k + 2] & 15) + 8) % 16 - 8) * Math.PI / 8 }); }
-    const plan = Array.isArray(j.p) && j.p.length <= 120 && j.p.every(Number.isFinite) ? Array.from({ length: j.p.length >> 1 }, (_, i) => ({ x: j.p[i * 2], z: j.p[i * 2 + 1] })) : [];
-    return { score: num(j.s, 0, 9999999), how: ENDS[j.h] || 'road', time: num(j.t, 0, 36000) / 10, name: String(j.n || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16), look: lookFrom(j.k), mine: num(j.r, 0, 5) | 0, ...(v === '2' && { hour: num(j.o, 50, 220) / 10 }), plan, ev: Array.isArray(j.e) ? j.e.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && EVENTS[e[1]]).slice(0, 60) : [], rec: b, pts };
+    const plan = Array.isArray(j.p) && j.p.length <= 120 && j.p.length % 2 === 0 && j.p.every(q => Number.isFinite(q) && Math.abs(q) <= PLAN_MAX)
+      ? Array.from({ length: j.p.length / 2 }, (_, i) => ({ x: j.p[i * 2], z: j.p[i * 2 + 1] })) : [];
+    let releases = 0;
+    const ev = Array.isArray(j.e)
+      ? j.e.filter(e => Array.isArray(e) && e.length === 2 && Number.isInteger(e[0]) && e[0] >= 0 && e[0] < n && Number.isInteger(e[1]) && e[1] >= 0 && e[1] < EVENTS.length)
+        .map(e => [e[0], e[1]])
+        .sort((p, q) => p[0] - q[0])
+        .filter(e => e[1] !== RELEASE || ++releases <= MAX_RELEASES)
+        .slice(0, 60)
+      : [];
+    const how = Number.isInteger(j.h) && j.h >= 0 && j.h < ENDS.length ? ENDS[j.h] : 'road';
+    const name = (typeof j.n === 'string' ? j.n : '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 16);
+    return { score: num(j.s, 0, 9999999), how, time: num(j.t, 0, 36000) / 10, name, look: lookFrom(typeof j.k === 'string' ? j.k : ''), mine: num(j.r, 0, 5) | 0, ...(v === '2' && { hour: num(j.o, 50, 220) / 10 }), plan, ev, rec: b, pts };
   } catch { return null; }
 }
 
@@ -67,6 +91,6 @@ export class Replay extends Sim {
 }
 // What to keep on the device: newest first, and never drop the best run of a place
 export function keep(list, run, max = 200) {
-  const all = [run, ...list], best = {}; for (const r of all) if (r.how === 'road' && !(best[r.place]?.score >= r.score)) best[r.place] = r;
+  const all = [run, ...list], best = Object.create(null); for (const r of all) if (r.how === 'road' && !(best[r.place]?.score >= r.score)) best[r.place] = r;
   for (let i = all.length - 1; i > 0 && all.length > max; i--) if (best[all[i].place] !== all[i]) all.splice(i, 1); return all;
 }
