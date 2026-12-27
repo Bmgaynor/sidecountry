@@ -14,7 +14,8 @@ import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
-import { Thaw, cornDay, evening, sun, sunOn, surface } from '../js/corn.js';
+import { Thaw, cornDay, dropTimes, evening, nearestTime, sun, sunOn, surface } from '../js/corn.js';
+import { leeward, lie, sunlit } from '../js/relief.js';
 import { weather, weatherText } from '../js/weather.js';
 import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { IDLE, fresh, readPad } from '../js/pad.js';
@@ -374,4 +375,25 @@ test('keys can be changed or traded, and settings survive bad data', () => {
   let k = bind(STOCK_KEYS, 'left', 'KeyJ'); assert.equal(translate(k, 'KeyJ'), 'ArrowLeft'); assert.equal(translate(k, 'KeyA'), 'KeyA'); k = bind(k, 'right', 'KeyX'); assert.equal(k.skid, 'ArrowRight'); assert.equal(translate(k, 'KeyX'), 'ArrowRight'); assert.equal(translate(k, 'ArrowRight'), 'KeyX');
   assert.equal(bind(k, 'left', 'Escape'), k); assert.equal(bind(k, 'nope', 'KeyQ'), k); assert.deepEqual(parseSettings('{oops'), cleanSettings()); assert.deepEqual(cleanSettings({ keys: { left: 'KeyX' } }).keys, STOCK_KEYS, 'two actions on one key is not a setup'); assert.equal(cleanSettings({ keys: { left: '<b>' } }).keys.left, 'ArrowLeft'); assert.equal(keyName('ShiftLeft'), 'Left shift');
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0), a = BANDS.alt.slice(1).map(lum); for (let i = 1; i < a.length; i++) assert.ok(a[i] < a[i - 1] - 35, 'each step is clearly darker than the last');
+});
+
+test('the big map: ridges throw shade away from the sun, and the loaded side matches the topo map', () => {
+  const N = 61, h = new Float32Array(N * N); for (let j = 0; j < N; j++) h[j * N + 30] = 100;   // a wall running north to south, 100 m high
+  const at = (s, i) => s[30 * N + i], am = sunlit(h, N, 10, 90, 30), pm = sunlit(h, N, 10, 270, 30);
+  assert.ok(at(am, 20) < 0.1 && at(am, 40) === 1, 'morning sun from the east leaves the west side dark'); assert.ok(at(pm, 40) < 0.1 && at(pm, 20) === 1, 'and the evening the other way');
+  assert.ok(at(am, 10) === 1, 'the shadow ends about 170 m out'); assert.ok(sunlit(h, N, 10, 90, -3).every(v => !v), 'no sun after sunset');
+  const skew = sunlit(h, N, 10, 135, 30); assert.ok(at(skew, 26) < 0.1 && at(skew, 36) === 1, 'and it works off the grid axes');
+  // A cone, so every direction is there: wind from the west loads the east side
+  const cone = new Float32Array(N * N).map((_, k) => 400 - Math.hypot(k % N - 30, Math.floor(k / N) - 30) * 7.5), side = (i, j) => leeward(lie(cone, N, 10, i, j), 270);
+  assert.ok(side(45, 30) && !side(15, 30) && !side(30, 15) && !side(30, 45)); assert.ok(leeward(lie(cone, N, 10, 30, 45), 0), 'a north wind loads the south side');
+  // The same day, hour and slope read the same on both maps
+  const l = JSON.parse(readFileSync(data('lines.json'))).find(q => q.id === 'licht-s'), t = new RealTerrain(l, grid('licht-s'), read(JSON.parse(readFileSync(data('snotel-791.json'))).days, '2026-02-15')), a = l.azimuth * Math.PI / 180;
+  let same = 0, all = 0; for (let z = 40; z < 700; z += 30) for (let x = -200; x <= 200; x += 40) {   // downhill is the azimuth, +x is the skier's left
+    const g = t.grad(x, z), east = -g.z * Math.sin(a) + g.x * Math.cos(a), north = -g.z * Math.cos(a) - g.x * Math.sin(a); all++; same += leeward({ x: -east, z: north, slope: 40 }, t.dayInfo.windFrom) === t.lee(g) > 0.4;
+  }
+  assert.ok(same / all > 0.97, `${same} of ${all}`);
+});
+test('drop-in times: five on a corn day, two on a clear one, none under cloud', () => {
+  const b = { day: '2026-04-25', lo: 25, hi: 50, new72: 0 }, clear = { cloud: 0.2, fall: 0 }; assert.equal(dropTimes(b, clear).list.length, 5); assert.equal(dropTimes({ ...b, day: '2026-01-25' }, clear).list.length, 2); assert.equal(dropTimes(b, { cloud: 1, fall: 0.5 }).list.length, 0);
+  const w = dropTimes({ ...b, day: '2026-01-25' }, clear); assert.equal(nearestTime(w.list, 0), 0); assert.equal(nearestTime(w.list, +w.late.toFixed(1)), w.late);
 });

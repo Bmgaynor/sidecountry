@@ -4,16 +4,23 @@ import { COMPASS, compass, parseForecast, read } from './days.js';
 import { bugLink } from './version.js';
 import { lump } from './lump.js';
 import { dial, facing, RATING, weighText } from './runs.js';
+import { Thaw, dropTimes, nearestTime, sun } from './corn.js';
+import { weather } from './weather.js';
+import { leeward, lie, sunlit } from './relief.js';
+import { BANDS, parse } from './settings.js';
+import { clock } from './tour.js';
 const $ = id => document.getElementById(id), n = v => Math.round(v).toLocaleString('en-US'), el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 const get = async (u, k = 'json') => { const r = await fetch('../data/' + u); if (!r.ok) throw new Error(u); return r[k](); };
-const day = /^\d{4}-\d\d-\d\d$/.test(new URLSearchParams(location.search).get('day') || '') ? new URLSearchParams(location.search).get('day') : '';
+const ask = new URLSearchParams(location.search), day = /^\d{4}-\d\d-\d\d$/.test(ask.get('day') || '') ? ask.get('day') : '';
+let alt = false; try { alt = parse(localStorage.getItem('sidecountry.settings')).alt; } catch { /* private mode */ } document.body.classList.toggle('alt', alt); const BAND = (alt ? BANDS.alt : BANDS.stock).slice(1).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
 const [data, over, lines] = await Promise.all([get('map/runs.json'), get('map/overview.json'), get('lines.json')]); const line = id => lines.find(l => l.id === id);
-let today = null;
+let today = null, sky = null, times = { list: [] }, hour = 0;
 if (day) try {
   const [s, w, o] = await Promise.all([get('snotel-791.json'), get('nws-stevens.json').catch(() => ({ days: {} })), get('obs-stevens.json').catch(() => ({ days: {} }))]); let mine = 0; try { mine = +localStorage.getItem('sidecountry.rating.' + day) || 0; } catch { /* private mode */ }
-  today = read(s.days, day, mine, w.days[day], o.days[day]); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
-} catch { today = null; }
-const wind = today ? today.windFrom : null, play = id => `../index.html?line=${id}${day ? `&day=${day}` : ''}`; for (const a of document.querySelectorAll('.nav a[href="../index.html"]')) a.href = `../index.html${day ? `?day=${day}` : ''}`;
+  today = read(s.days, day, mine, w.days[day], o.days[day]); sky = weather(today); times = dropTimes(today, sky); if (times.list.length) hour = nearestTime(times.list, Math.min(24, Math.max(0, +ask.get('at') || (times.corn ? 10 : 0)))); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
+} catch { today = sky = null; times = { list: [] }; }
+const wind = today ? today.windFrom : null, at = () => (day ? `day=${day}${hour ? `&at=${+hour.toFixed(1)}` : ''}` : ''), play = id => `../index.html?line=${id}${day ? '&' + at() : ''}`;
+const homes = [...document.querySelectorAll('.nav a[href="../index.html"]')], relink = () => { for (const a of homes) a.href = `../index.html${day ? '?' + at() : ''}`; }; relink();
 
 // From above
 function overview() {
@@ -34,9 +41,9 @@ function overview() {
 const about = a => `Off ${a.road}. ${a.at && a.at !== a.name ? `Around ${a.at}. ` : ''}Tops out near ${n(a.highFt)} ft, and ${Math.round(a.steep * 100)}% of the ground is 30° or steeper.`;
 
 // One mountain
-let gl, scene, cam, mesh, M, run, turn = { az: 0, el: 26, r: 4300, to: null }, grid, side, tex = {}, slopeOn = false, runs = {}, want = 0, base = 0;
+let gl, scene, cam, mesh, M, run, turn = { az: 0, el: 26, r: 4300, to: null }, grid, side, tex = null, light, shade = null, heights, slopeOn = false, leeOn = false, runs = {}, want = 0, base = 0;
 const HT = (x, y) => { const f = (x + M.half) / 10, g = (M.half - y) / 10, i = Math.min(side - 2, Math.max(0, Math.floor(f))), j = Math.min(side - 2, Math.max(0, Math.floor(g))), a = Math.min(1, Math.max(0, f - i)), b = Math.min(1, Math.max(0, g - j)), h = (u, v) => grid[v * side + u] / 10; return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
-const slopeAt = (x, y, e = 12) => { const gx = (HT(x + e, y) - HT(x - e, y)) / (2 * e), gy = (HT(x, y + e) - HT(x, y - e)) / (2 * e); return [Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI, compass(Math.atan2(-gx, -gy) * 180 / Math.PI)]; };
+const slopeAt = (x, y, e = 12) => { const gx = (HT(x + e, y) - HT(x - e, y)) / (2 * e), gy = (HT(x, y + e) - HT(x, y - e)) / (2 * e); return { x: gx, z: -gy, slope: Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI, faces: compass(Math.atan2(-gx, -gy) * 180 / Math.PI) }; };
 async function mountain(id, pick) {
   M = data.mountains.find(m => m.id === id); $('all').hidden = true; $('one').hidden = false; document.title = `${M.name}: Sidecountry`; $('mName').textContent = M.name; $('mBlurb').textContent = M.blurb; $('read').textContent = '';
   $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', line(i).name, 'btn'); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; })); $('tags').replaceChildren();
@@ -45,10 +52,10 @@ async function mountain(id, pick) {
   try { [grid, img] = await Promise.all([get(`map/${id}.u16`, 'arrayBuffer').then(b => new Uint16Array(b)), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `../data/map/${id}.jpg`; })]); } catch { $('read').textContent = 'The mountain did not load. The runs below still work.'; return; }
   if (M !== mine) return; side = Math.round(Math.sqrt(grid.length));
   try { if (!gl) start(); } catch { $('read').textContent = 'No 3D here. Pick a run below.'; return; }
-  scene = new THREE.Scene(); scene.add(new THREE.AmbientLight('#c4d4f0', 1.5)); const sun = new THREE.DirectionalLight('#fff3dd', 2.6); sun.position.set(-3, 2.6, 1.6); scene.add(sun);
+  if (scene) wipe(); scene = new THREE.Scene(); light = { all: new THREE.AmbientLight(), sun: new THREE.DirectionalLight() }; scene.add(light.all, light.sun);
   let lo = 1e9; for (const v of grid) lo = Math.min(lo, v); base = lo / 10;
-  const geo = new THREE.PlaneGeometry(M.half * 2, M.half * 2, side - 1, side - 1); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, grid[i] / 10 - base); geo.computeVertexNormals();
-  tex = { snow: canvasTex(img, false), slope: null, img }; mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: slopeOn ? tex.slope = canvasTex(img, true) : tex.snow })); scene.add(mesh); scene.add(skirt());
+  const geo = new THREE.PlaneGeometry(M.half * 2, M.half * 2, side - 1, side - 1); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, grid[i] / 10 - base); geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3));
+  heights = Float32Array.from(grid, v => v / 10); tex = img; mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: canvasTex(), vertexColors: true })); scene.add(mesh); shine(); scene.add(skirt());
   for (const i of M.lines) {
     const c = new THREE.CatmullRomCurve3(data.runs[i].path.map(([x, y]) => new THREE.Vector3(x, HT(x, y) - base + 9, -y))), k = c.points.length * 3;
     const a = new THREE.Mesh(new THREE.TubeGeometry(c, k, 15, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })), b = new THREE.Mesh(new THREE.TubeGeometry(c, k, 9, 6), new THREE.MeshBasicMaterial({ color: '#14202e' })); b.position.y = 9; scene.add(a, b);
@@ -56,15 +63,33 @@ async function mountain(id, pick) {
   }
   choose(run, true); turn.az = turn.to ?? turn.az; size(); $('stage').dataset.ready = id;
 }
-function canvasTex(img, slope) {
-  const c = document.createElement('canvas'), S = c.width = c.height = 1280, g = c.getContext('2d'); g.drawImage(img, 0, 0, S, S);
-  if (slope) {
-    const q = document.createElement('canvas'); q.width = q.height = side; const w = q.getContext('2d'), d = w.createImageData(side, side), h = (i, j) => grid[Math.min(side - 1, Math.max(0, j)) * side + Math.min(side - 1, Math.max(0, i))] / 10, C = [[250, 219, 64], [245, 140, 33], [219, 41, 36], [92, 41, 107]];
-    for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const s = Math.atan(Math.hypot(h(i + 1, j) - h(i - 1, j), h(i, j + 1) - h(i, j - 1)) / 20) * 180 / Math.PI, k = s < 27 ? -1 : s < 30 ? 0 : s < 35 ? 1 : s < 45 ? 2 : 3; if (k >= 0) d.data.set([...C[k], 165], (j * side + i) * 4); }
-    w.putImageData(d, 0, 0); g.drawImage(q, 0, 0, S, S);
-  }
+// Free the last mountain's memory. Phones have little of it
+function wipe() { scene.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); scene = null; }
+// The photo-like snow, with slope color and the loaded side laid over it
+function canvasTex() {
+  const c = document.createElement('canvas'), S = c.width = c.height = 1280, g = c.getContext('2d'); g.drawImage(tex, 0, 0, S, S);
+  const layer = (paint, hatch) => {
+    const q = document.createElement('canvas'); q.width = q.height = side; const w = q.getContext('2d'), d = w.createImageData(side, side); for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const v = paint(lie(heights, side, 10, i, j)); if (v) d.data.set(v, (j * side + i) * 4); }
+    w.putImageData(d, 0, 0); if (!hatch) { g.drawImage(q, 0, 0, S, S); return; }
+    const big = document.createElement('canvas'), b = big.getContext('2d'); big.width = big.height = S; for (const [color, wide] of [['#ffffffb0', 9], ['#14202e', 4.5]]) { b.strokeStyle = color; b.lineWidth = wide; b.beginPath(); for (let k = -S; k < S; k += 17) { b.moveTo(k, S); b.lineTo(k + S, 0); } b.stroke(); }
+    b.globalCompositeOperation = 'destination-in'; b.drawImage(q, 0, 0, S, S); g.drawImage(big, 0, 0);
+  };
+  if (slopeOn) layer(({ slope: s }) => (s < 27 ? null : [...BAND[s < 30 ? 0 : s < 35 ? 1 : s < 45 ? 2 : 3], 165])); if (leeOn) layer(q => (leeward(q, wind) ? [0, 0, 0, 255] : null), true);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+function repaint() { if (!mesh || !scene) return; mesh.material.map.dispose(); mesh.material.map = canvasTex(); draw(); }
+// Light the mountain for the day and hour. An ordinary morning is drawn at 10. Without a day it gets a plain bright light, and clouds take the shadows away
+function shine() {
+  const s = today && sun(day, hour || 10), c = mesh.geometry.attributes.color; let low = 0, clear = 0;
+  if (!s) { light.all.color.set('#c4d4f0'); light.all.intensity = 1.5; light.sun.color.set('#fff3dd'); light.sun.intensity = 2.6; light.sun.position.set(-3, 2.6, 1.6); }
+  else {
+    low = Math.min(1, Math.max(0, (16 - s.high) / 11)) * (hour > 14 ? 1 : 0.25); clear = Math.min(1, Math.max(0, (0.95 - sky.cloud) / 0.6)); const a = s.bearing * Math.PI / 180, up = Math.max(s.high, 12) * Math.PI / 180;
+    light.all.color.set('#c4d4f0'); light.all.intensity = 1.6 + (1 - clear) * 1.1; light.sun.color.set('#fff3dd').lerp(new THREE.Color('#ff9d6b'), low); light.sun.intensity = 1 + clear * 3; light.sun.position.set(Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up));
+  }
+  shade = clear ? sunlit(heights, side, 10, s.bearing, s.high) : null; for (let i = 0; i < c.count; i++) { const k = shade ? 1 - (1 - shade[i]) * clear : 1; c.setXYZ(i, 0.5 + 0.5 * k, 0.58 + 0.42 * k, 0.78 + 0.22 * k); } c.needsUpdate = true;
+  $('stage').dataset.sky = !s ? '' : hour > 14 ? 'dusk' : sky.cloud > 0.7 ? 'grey' : ''; $('sunSay').textContent = !s ? 'Open this map from a day in the game to see its sun and wind.' : clear < 0.3 ? 'Cloud in the forecast, so no sun or shadows to read.' : `Sun from the ${compass(s.bearing)}, ${Math.round(s.high)}° up at ${clock(Math.round((hour || 10) * 4) / 4)}.`; draw();
+}
+const shadeAt = (x, z) => shade?.[Math.round((z + M.half) / 10) * side + Math.round((x + M.half) / 10)] ?? 1;
 // Cut the mountain out like a block of cake
 function skirt() {
   const v = [], ix = [], H = M.half, ring = []; for (let i = 0; i < side; i++) ring.push([i, 0]); for (let j = 1; j < side; j++) ring.push([side - 1, j]); for (let i = side - 2; i >= 0; i--) ring.push([i, side - 1]); for (let j = side - 2; j >= 0; j--) ring.push([0, j]);
@@ -88,7 +113,8 @@ function tap(e) {
   for (const i of M.lines) if (!runs[i].tag.classList.contains('behind')) for (const p of runs[i].c.getPoints(40)) { const q = project(p), d = Math.hypot(q[0] - x, q[1] - y); if (d < best) { best = d; hit = i; } }
   if (hit) { choose(hit); return; }
   const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / b.width * 2 - 1, 1 - y / b.height * 2), cam); const q = r.intersectObject(mesh)[0]; if (!q) return;
-  const [s, f] = slopeAt(q.point.x, -q.point.z); $('read').textContent = `${Math.round(s)}°, facing ${f}, ${n((q.point.y + base) * 3.2808)} ft`;
+  const g = slopeAt(q.point.x, -q.point.z), thaw = times.corn && new Thaw(today, sky, 180, hour), sunny = thaw ? thaw.sunHours(g) : 0, dark = shade && shadeAt(q.point.x, q.point.z) < 0.5;
+  $('read').textContent = `${Math.round(g.slope)}°, facing ${g.faces}, ${n((q.point.y + base) * 3.2808)} ft${today && leeward(g, wind) ? ', loaded side' : ''}${thaw ? `, ${sunny.toFixed(1).replace('.0', '')} h of sun so far` : ''}${dark ? ', in shade' : ''}`;
 }
 function size() { const b = $('stage'); if (!gl || !scene || !b.clientWidth) return; gl.setSize(b.clientWidth, b.clientHeight, false); cam.aspect = b.clientWidth / b.clientHeight; cam.fov = cam.aspect < 1 ? 46 : 34; cam.updateProjectionMatrix(); draw(); }
 function draw() { if (!want && scene && gl) want = requestAnimationFrame(frame); }
@@ -109,6 +135,9 @@ function choose(id, quiet) {
   const go = el('a', 'Plan this run', 'btn main'); go.href = play(id); const parts = [top, dl]; if (today) { const w = weighText(today.danger, r, wind), p = el('div', null, 'fit'); p.innerHTML = lump(w.mood, 92); p.append(el('p', w.text)); p.dataset.fit = w.fit; parts.push(p); }
   parts.push(el('p', `Faces ${facing(r.faces)}. Starts from ${l.car}.${today ? ' On the dial, the yellow rim is the loaded side and red is where this run crosses it.' : ''}`), go); parts[parts.length - 2].style.marginBottom = '16px'; box.replaceChildren(...parts);
 }
-$('slope').onclick = () => { slopeOn = !slopeOn; $('slope').setAttribute('aria-pressed', slopeOn); $('key').hidden = !slopeOn; if (mesh) { if (slopeOn && !tex.slope) tex.slope = canvasTex(tex.img, true); mesh.material.map = slopeOn ? tex.slope : tex.snow; draw(); } };
-function route() { document.querySelector('[data-bug]').href = bugLink(`Map page ${location.hash}`); const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; scene = null; $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }
+$('slope').onclick = () => { slopeOn = !slopeOn; $('slope').setAttribute('aria-pressed', slopeOn); $('key').hidden = !slopeOn; repaint(); };
+$('lee').hidden = !today; $('lee').onclick = () => { leeOn = !leeOn; $('lee').setAttribute('aria-pressed', leeOn); $('leeKey').hidden = !leeOn; repaint(); }; if (today) $('leeKey').textContent = `30° to 50°, facing away from the ${compass(wind)} wind. Trees are not counted.`;
+$('when').hidden = !times.list.length; $('hour').replaceChildren(...times.list.map(([v, t]) => new Option(t, v))); $('hour').value = hour;
+$('hour').onchange = e => { hour = +e.target.value; history.replaceState(null, '', `?${at()}${location.hash}`); relink(); choose(run, true); $('read').textContent = ''; if (scene) shine(); };
+function route() { document.querySelector('[data-bug]').href = bugLink(`Map page ${location.hash}`); const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; if (scene) wipe(); $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }
 overview(); addEventListener('hashchange', route); route(); document.body.dataset.ready = 1;

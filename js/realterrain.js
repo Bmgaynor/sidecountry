@@ -2,7 +2,7 @@
 import { Terrain, CELL, smooth, clamp } from './terrain.js';
 import { compass } from './days.js';
 import { weather } from './weather.js';
-import { Thaw, cornDay, evening, sunOn, surface, wetness } from './corn.js';
+import { Thaw, dropTimes, sunOn, surface, wetness } from './corn.js';
 export class RealTerrain extends Terrain {
   // hour: when you drop in, on days where the sun matters. 0 is an ordinary morning
   constructor(meta, grid, day, trees, hour = 0) {
@@ -12,7 +12,7 @@ export class RealTerrain extends Terrain {
     this.length = meta.length; this.half = Math.floor((meta.half - 60) / CELL) * CELL; this.azimuth = meta.azimuth; this.zero = 0; this.zeroFt = 0;
     this.stand = trees ? stand(trees, meta) : EMPTY;
     this.kickers = []; this.pillows = []; this.chute = null; this.cliffs = []; this.calm = [35, 50]; this.rope = 0;
-    this.danger = { ...day.danger, k: day.k }; this.weather = weather(day); this.corn = cornDay(day, this.weather); this.late = this.weather.cloud <= 0.5 && !this.weather.fall ? evening(day.day) : 0;
+    this.danger = { ...day.danger, k: day.k }; this.weather = weather(day); const when = dropTimes(day, this.weather); this.corn = when.corn; this.late = when.late; this.times = when.list;
     this.hour = this.corn ? clamp(hour || 10, 6, 21) : hour && this.late ? this.late : 0; if (this.hour) this.sun = sunOn(day.day, this.hour, meta.azimuth);
     this.thaw = this.corn ? new Thaw(day, this.weather, meta.azimuth, this.hour) : null;
     const to = (day.windFrom + 180 - meta.azimuth) * Math.PI / 180;

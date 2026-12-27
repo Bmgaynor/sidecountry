@@ -1,6 +1,6 @@
 import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
-import { above, clock, verdict } from './tour.js';
+import { above, verdict } from './tour.js';
 import { KINDS, Terrain } from './terrain.js';
 import { spot } from './plan.js';
 import { safeSpots } from './safe.js';
@@ -17,7 +17,7 @@ import { IDLE, fresh, readPad } from './pad.js';
 import { Audio } from './audio.js';
 import { timber, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
-import { HOURS } from './corn.js';
+import { nearestTime } from './corn.js';
 import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
@@ -46,7 +46,8 @@ async function loadStevens() {
 const place = () => (st.on ? `${st.line}.${st.day}` : seed + (kind === 'classic' ? '' : '.' + kind));
 function build() { if (!st.on) return new Sim(seed, new Terrain(seed, kind)); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line], st.hour); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-const link = () => (st.on ? `?line=${st.line}&day=${st.day}${sim?.t.hour ? `&at=${+sim.t.hour.toFixed(1)}` : ''}` : `?seed=${seed}${tail(kind)}`);
+const at = () => (sim?.t.hour ? `&at=${+sim.t.hour.toFixed(1)}` : '');
+const link = () => (st.on ? `?line=${st.line}&day=${st.day}${at()}` : `?seed=${seed}${tail(kind)}`);
 
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
@@ -91,12 +92,12 @@ function showForecast(b) {
 function showRun(b) {
   const l = st.lines.find(q => q.id === st.line), r = st.runs[st.line], w = weighText(b.danger, r, b.windFrom); $('runDial').innerHTML = dial(r.faces, b.windFrom, 96);
   $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain, ${Math.round(timber(sim.t) * 20) * 5}% timber.`;
-  $('fitText').textContent = w.text; $('fitLump').innerHTML = lump(w.mood, 96); $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}#${st.home(st.line)}/${st.line}`;
+  $('fitText').textContent = w.text; $('fitLump').innerHTML = lump(w.mood, 96); $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}${at()}#${st.home(st.line)}/${st.line}`;
 }
-// On corn days the hour matters. On any clear day you can wait for the evening light
+// When to drop in, on days with a choice
 function when() {
-  const t = sim.t, list = t.corn ? HOURS.map(h => [h, clock(h)]) : [[0, 'Morning']]; $('when').hidden = !t.late; if (!t.late) return;
-  list.push([t.late, `${clock(Math.round(t.late * 4) / 4)}, last light`]); $('hour').replaceChildren(...list.map(([v, n]) => new Option(n, v))); $('hour').value = list.reduce((a, b) => (Math.abs(b[0] - t.hour) < Math.abs(a[0] - t.hour) ? b : a))[0];
+  const { times, hour } = sim.t; $('when').hidden = !times.length; if (!times.length) return;
+  $('hour').replaceChildren(...times.map(([v, n]) => new Option(n, v))); $('hour').value = nearestTime(times, hour);
 }
 function brief() {
   const f = sim.t.forecast();

@@ -5,6 +5,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T13:30:00Z",
+      "version": "0.28",
+      "title": "Sun and wind on the big map",
+      "done": [
+        "Pick a run from a day's brief and the 3D mountain is lit by that day's sun, with ridges throwing real shade",
+        "Change the time to drop in and watch the shadows move. The hour goes back to the game with you",
+        "New Loaded side button hatches the steep slopes the wind has been filling",
+        "Tap the snow to see if it is loaded, in shade, or how much sun it has had on a corn day",
+        "Clear slope colors from Settings now work here too"
+      ]
+    },
+    {
       "time": "2026-12-27T11:32:00Z",
       "version": "0.27",
       "title": "Two players",

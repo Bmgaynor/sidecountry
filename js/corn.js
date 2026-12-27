@@ -1,6 +1,7 @@
 // Spring corn and the sun. Pure. Snow that froze overnight thaws one slope at a time as the sun comes round: ice, then corn, then mush.
 // Built from the morning brief, the date and the clock, so a player with a compass and a watch can work it out too.
 import { clamp, smooth } from './terrain.js';
+import { clock } from './tour.js';
 const LAT = 47.75 * Math.PI / 180, LON = -121.09, RAD = Math.PI / 180;
 // US daylight time: second Sunday in March to the first Sunday in November
 const nth = (y, m, n) => { const d = new Date(Date.UTC(y, m, 1)).getUTCDay(); return Date.UTC(y, m, 1 + (7 - d) % 7 + (n - 1) * 7); };
@@ -24,6 +25,11 @@ export function cornDay(b, w) {
   const m = +b.day.slice(5, 7), cold = Math.min(b.lo, b.obs?.temp ?? 99); return m >= 3 && m <= 6 && cold <= 32 && b.new72 <= 2 && w.cloud <= 0.5 && !w.fall && b.hi >= 38;
 }
 export const HOURS = [8, 10, 12, 14];
+// The times you can drop in, as [hour, name]. On corn days the hour matters. On any clear day you can wait for the evening light. Empty when neither is on offer
+export function dropTimes(b, w) {
+  const corn = cornDay(b, w), late = w.cloud <= 0.5 && !w.fall ? evening(b.day) : 0; return { corn, late, list: !late ? [] : [...(corn ? HOURS.map(h => [h, clock(h)]) : [[0, 'Morning']]), [late, `${clock(Math.round(late * 4) / 4)}, last light`]] };
+}
+export const nearestTime = (list, hour) => list.reduce((a, b) => (Math.abs(b[0] - hour) < Math.abs(a[0] - hour) ? b : a))[0];
 // How soft the snow is on every way a slope can face, at one hour: below 0 frozen, 0 to 1.2 corn, beyond that mush.
 export class Thaw {
   constructor(b, w, azimuth, hour) {
