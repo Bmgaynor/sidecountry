@@ -44,9 +44,11 @@ const about = a => `Off ${a.road}. ${a.at && a.at !== a.name ? `Around ${a.at}. 
 let gl, scene, cam, mesh, M, run, turn = { az: 0, el: 26, r: 4300, to: null }, grid, side, tex = null, light, shade = null, heights, slopeOn = false, leeOn = false, runs = {}, want = 0, base = 0;
 const HT = (x, y) => { const f = (x + M.half) / 10, g = (M.half - y) / 10, i = Math.min(side - 2, Math.max(0, Math.floor(f))), j = Math.min(side - 2, Math.max(0, Math.floor(g))), a = Math.min(1, Math.max(0, f - i)), b = Math.min(1, Math.max(0, g - j)), h = (u, v) => grid[v * side + u] / 10; return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
 const slopeAt = (x, y, e = 12) => { const gx = (HT(x + e, y) - HT(x - e, y)) / (2 * e), gy = (HT(x, y + e) - HT(x, y - e)) / (2 * e); return { x: gx, z: -gy, slope: Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI, faces: compass(Math.atan2(-gx, -gy) * 180 / Math.PI) }; };
+// The mountain's own name is already in the title
+const short = i => { const s = line(i).name.replace(new RegExp(`^(${M.name.split(' ').join('|')}) `), ''); return s[0].toUpperCase() + s.slice(1); };
 async function mountain(id, pick) {
   M = data.mountains.find(m => m.id === id); $('all').hidden = true; $('one').hidden = false; document.title = `${M.name}: Sidecountry`; $('mName').textContent = M.name; $('mBlurb').textContent = M.blurb; $('read').textContent = '';
-  $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', line(i).name, 'btn'); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; })); $('tags').replaceChildren();
+  $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', short(i), 'btn'); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; })); $('tags').replaceChildren();
   runs = {}; run = null; choose(M.lines.includes(pick) ? pick : M.lines[0], true); if (!('ontouchstart' in window)) $('mName').scrollIntoView({ block: 'nearest' }); else scrollTo(0, 0);
   const mine = M; let img;
   try { [grid, img] = await Promise.all([get(`map/${id}.u16`, 'arrayBuffer').then(b => new Uint16Array(b)), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `../data/map/${id}.jpg`; })]); } catch { $('read').textContent = 'The mountain did not load. The runs below still work.'; return; }
@@ -59,7 +61,7 @@ async function mountain(id, pick) {
   for (const i of M.lines) {
     const c = new THREE.CatmullRomCurve3(data.runs[i].path.map(([x, y]) => new THREE.Vector3(x, HT(x, y) - base + 9, -y))), k = c.points.length * 3;
     const a = new THREE.Mesh(new THREE.TubeGeometry(c, k, 15, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })), b = new THREE.Mesh(new THREE.TubeGeometry(c, k, 9, 6), new THREE.MeshBasicMaterial({ color: '#14202e' })); b.position.y = 9; scene.add(a, b);
-    const t = el('button', line(i).name.replace(new RegExp(`^(${M.name.split(' ').join('|')}) `), '')); t.textContent = t.textContent[0].toUpperCase() + t.textContent.slice(1); t.type = 'button'; t.onclick = () => choose(i); $('tags').append(t); runs[i] = { a, b, c, tag: t };
+    const t = el('button', short(i)); t.type = 'button'; t.onclick = () => choose(i); $('tags').append(t); runs[i] = { a, b, c, tag: t };
   }
   choose(run, true); turn.az = turn.to ?? turn.az; size(); $('stage').dataset.ready = id;
 }

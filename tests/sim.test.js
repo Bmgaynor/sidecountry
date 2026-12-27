@@ -15,6 +15,7 @@ import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../j
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 import { Thaw, cornDay, dropTimes, evening, nearestTime, sun, sunOn, surface } from '../js/corn.js';
+import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from '../js/goals.js';
 import { leeward, lie, sunlit } from '../js/relief.js';
 import { weather, weatherText } from '../js/weather.js';
 import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
@@ -396,4 +397,20 @@ test('the big map: ridges throw shade away from the sun, and the loaded side mat
 test('drop-in times: five on a corn day, two on a clear one, none under cloud', () => {
   const b = { day: '2026-04-25', lo: 25, hi: 50, new72: 0 }, clear = { cloud: 0.2, fall: 0 }; assert.equal(dropTimes(b, clear).list.length, 5); assert.equal(dropTimes({ ...b, day: '2026-01-25' }, clear).list.length, 2); assert.equal(dropTimes(b, { cloud: 1, fall: 0.5 }).list.length, 0);
   const w = dropTimes({ ...b, day: '2026-01-25' }, clear); assert.equal(nearestTime(w.list, 0), 0); assert.equal(nearestTime(w.list, +w.late.toFixed(1)), w.late);
+});
+
+test('season goals pay for good calls, never for luck, and survive bad data', () => {
+  const day = { how: 'road', good: true, kind: 'storm', wood: 0.8, corn: ['south', 300], held: 0.9, mountain: 'yodelin' }, ids = o => earned(o).map(q => q[0]).join();
+  assert.equal(ids(day), 'storm,corn,line,round'); assert.equal(ids({ ...day, good: false }), '', 'a bad call earns nothing'); assert.equal(ids({ ...day, slides: 1 }), '', 'nor does skiing out of a slide');
+  for (const how of ['buried', 'caught']) assert.equal(ids({ ...day, how }), ''); assert.equal(ids({ ...day, kind: 'clear', wood: 0.2, corn: ['south', 40], held: 0.5 }), 'round');
+  assert.equal(ids({ how: 'turned', good: true, level: 3, first: true }), 'turned'); assert.equal(ids({ how: 'home', good: true, level: 4, first: true }), 'home'); assert.equal(ids({ how: 'home', good: true, level: 4, first: false }), '', 'not once you know how the day went'); assert.equal(ids({ how: 'home', good: null, level: 1, first: true }), '');
+  let have = {}; const corn = GOALS.find(g => g.id === 'corn'); for (const [k, moved] of [['south', 1], ['south', 0], ['east', 1], ['west', 1], ['north', 0]]) { const a = award(have, [['corn', k]], 'licht-s', '2026-04-25'); assert.equal(a.moved.length, moved, k); have = a.have; }
+  assert.ok(done(have, corn) && count(have, corn) === 3); assert.deepEqual(parseGoals(JSON.stringify(have)), have);
+  for (const s of [null, '', '[]', '{"corn":5}', '{"corn":{"south":"<b>"}}', '{"evil":{"a":"b|2026-01-01"}}', '{"corn":{"<i>":"x|2026-01-01"}}']) assert.deepEqual(parseGoals(s), {}); assert.equal(count(merge({ corn: { south: 'a|2026-04-25' } }, have), corn), 3);
+});
+test('each season goal can be reached: there is corn facing three ways, and timber on a storm day', () => {
+  const lines = JSON.parse(readFileSync(data('lines.json'))), days = JSON.parse(readFileSync(data('snotel-791.json'))).days, nws = JSON.parse(readFileSync(data('nws-stevens.json'))).days, ways = new Set();
+  const run = (id, day, hour) => { const t = new RealTerrain(lines.find(l => l.id === id), grid(id), read(days, day, 0, nws[day]), trees(id), hour), trail = []; for (let z = 0; z < t.length; z += 6) trail.push({ x: 0, z }); return [t, tally(t, trail)]; };
+  for (const id of ['licht-s', 'licht-ne', 'mcc-n', 'mcc-e', 'yodelin']) for (const hour of [10, 12, 14]) { const [, q] = run(id, '2026-04-25', hour); if (q.corn?.[1] >= 150) ways.add(q.corn[0]); } assert.ok(ways.size >= 3, [...ways].join());
+  const [t, q] = run('yodelin', '2025-12-26'); assert.equal(t.weather.kind, 'storm'); assert.ok(q.wood > 0.5 && !q.corn, `${q.wood}`);
 });

@@ -19,6 +19,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/partner.js` Robin, the ski partner: follows, waits, calls hazards from slope and wind side only. Silent during a slide, never caught or hurt. Pure.
 - `js/pit.js` the snowpack test: taps to break a column. Pure. Reads the slab in the ground at one spot, varies, and sometimes misses. A quiet result must never read as safe.
 - `js/gpx.js` reads a player's own GPX track, finds its run and turns the descent into a plan. Pure. The track stays in localStorage (`sidecountry.gpx`): never uploaded, never in backups.
+- `js/goals.js` season goals: marks earned by good calls only, kept in `sidecountry.goals`. Pure.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `map/` + `js/atlas.js` the Stevens to Snoqualmie map and the 3D pick-a-run mountains. `js/runs.js` ratings, aspect dial, danger-plus-terrain rule. Data in `data/map/`, built by `tools/build_overview.py` (network) and `tools/build_runs.py` (offline, rerun it after changing lines). Mountains: `tools/mountains.json`. Areas: `tools/areas.json`.

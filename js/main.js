@@ -20,6 +20,7 @@ import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
 import { nearestTime } from './corn.js';
 import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
+import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from './goals.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -31,12 +32,12 @@ let seed = /^\d{1,9}$/.test(query || '') ? +query : today();
 // Links from before there were kinds have none, and mean the classic one
 const kindOf = k => (Object.hasOwn(KINDS, k || '') ? k : 'classic'); let kind = kindOf(query ? new URLSearchParams(location.search).get('kind') : store.get('kind')); const tail = k => (kindOf(k) === 'classic' ? '' : `&kind=${k}`);
 // Stevens Pass is the game; a generated mountain is the practice hill
-const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '', hour: +params.get('at') || 0 };
+const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, peaks: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '', hour: +params.get('at') || 0 };
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
   const [lines, runs, snow, nws, obs] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} })), get('data/obs-stevens.json').catch(() => ({ days: {} }))]);
-  st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
+  st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.peaks = Object.fromEntries(runs.mountains.map(m => [m.id, m.name])); st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
   st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
@@ -234,10 +235,13 @@ function askWait() { if (!duo && state === 'play' && pal?.ask()) { toast(`${NAME
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('call').hidden = !t.real; if (!t.real) return;
+  const t = sim.t; $('call').hidden = !t.real; $('goal').hidden = true; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
-  const all = log().filter(e => !(e.day === st.day && e.line === st.line)); all.push({ day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }); store.set('log', JSON.stringify(all.slice(-200)));
+  const old = log(), first = !old.some(e => e.day === st.day), skied = how === 'road' ? tally(t, sim.trail) : {};
+  const won = award(parseGoals(store.get('goals')), earned({ how, good: v.good, slides: sim.slides, level: t.dayInfo.reveal.level, first, kind: t.weather.kind, ...skied, held: sim.held, mountain: st.home(st.line) }), st.line, st.day);
+  if (won.moved.length) { store.set('goals', JSON.stringify(won.have)); $('goal').hidden = false; $('goalText').replaceChildren(...won.moved.map(g => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = g.name; p.append(done(won.have, g) ? 'Season goal done: ' : `Season goal, ${count(won.have, g)} of ${g.need}: `, b); return p; })); }
+  const all = old.filter(e => !(e.day === st.day && e.line === st.line)); all.push({ day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }); store.set('log', JSON.stringify(all.slice(-200)));
 }
 function reveal() {
   const rv = sim.t.dayInfo?.reveal; $('reveal').hidden = !rv; if (!rv) return;
@@ -283,7 +287,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(runs|log|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(runs|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -291,8 +295,8 @@ function backup() {
 async function restore(f) {
   try {
     const o = JSON.parse(await f.text()); if (o.sidecountry !== 1) throw 0; const mine = runs(), all = JSON.parse(o.data.runs || '[]').filter(q => q && typeof q.score === 'number' && q.look && unpack(pack(q))), have = new Set(mine.map(q => q.when)), days = log(), key = e => e.day + e.line, had = new Set(days.map(key));
-    for (const [k, v] of Object.entries(o.data)) if (FILE.test(k) && typeof v === 'string' && !['runs', 'log'].includes(k) && (store.get(k) == null || k.startsWith('best.') && +v > +store.get(k))) store.set(k, v);
-    store.set('runs', JSON.stringify([...mine, ...all.filter(q => !have.has(q.when))].sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 200))); store.set('log', JSON.stringify([...days, ...JSON.parse(o.data.log || '[]').filter(e => e?.day && !had.has(key(e)))].slice(-200))); look = parse(store.get('skier')); r.makeSkier(look); showLog(); $('runSum').textContent = 'Backup loaded.';
+    for (const [k, v] of Object.entries(o.data)) if (FILE.test(k) && typeof v === 'string' && !['runs', 'log', 'goals'].includes(k) && (store.get(k) == null || k.startsWith('best.') && +v > +store.get(k))) store.set(k, v);
+    store.set('goals', JSON.stringify(merge(parseGoals(store.get('goals')), parseGoals(o.data.goals)))); store.set('runs', JSON.stringify([...mine, ...all.filter(q => !have.has(q.when))].sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 200))); store.set('log', JSON.stringify([...days, ...JSON.parse(o.data.log || '[]').filter(e => e?.day && !had.has(key(e)))].slice(-200))); look = parse(store.get('skier')); r.makeSkier(look); showLog(); $('runSum').textContent = 'Backup loaded.';
   } catch { $('runSum').textContent = 'That file is not a Sidecountry backup. Nothing was changed.'; }
 }
 // Days that end without skiing down
@@ -302,11 +306,18 @@ function endDay(how) {
   $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = $('flyover').hidden = $('bump').hidden = true; $('again').textContent = 'Try this day again';
   judge(how); reveal(); setState('over'); $('again').focus();
 }
+// Season goals: what is left, and the day each mark was earned
+function goalList() {
+  const have = parseGoals(store.get('goals')), n = GOALS.filter(g => done(have, g)).length, name = (g, k) => (g.id === 'corn' ? `${k[0].toUpperCase()}${k.slice(1)}` : g.id === 'round' ? st.peaks[k] || k : '');
+  $('goalSum').textContent = n === GOALS.length ? 'All done. Go back to a day you got wrong and have another go.' : `${n} of ${GOALS.length} done. They pay for good calls, not points.`;
+  $('goalList').replaceChildren(...GOALS.map(g => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), d = document.createElement('i'), got = Object.entries(have[g.id] || {}); li.dataset.done = done(have, g); b.textContent = g.name; s.textContent = g.text; d.className = 'pips'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${count(have, g)} of ${g.need}`); for (let i = 0; i < g.need; i++) { const e = document.createElement('i'); if (i < got.length) e.className = 'on'; d.append(e); }
+    li.append(b, d, s); if (got.length) { const w = document.createElement('small'); w.textContent = got.map(([k, v]) => [name(g, k), nice(v.split('|')[1])].filter(Boolean).join(' on ')).join('. ') + '.'; li.append(w); } return li; }));
+}
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
   $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
   $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); return li; }));
-  runList(); setState('log'); $('logBack').focus();
+  goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
 }
 function over(how) {
   saveRun(how); $('rewatch').hidden = $('flyover').hidden = !saved;
@@ -385,7 +396,7 @@ if (r) {
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
-  $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = showLog; $('logBack').onclick = title;
+  $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = $('goalGo').onclick = showLog; $('logBack').onclick = title;
   $('bWait').onclick = askWait; $('dress').onclick = closet; $('dressed').onclick = title; $('shuffle').onclick = () => wear({ ...surprise(), pack: look.pack, ride: look.ride }); r.makeSkier(look); map.pace = gear(look).up;
   $('go').onclick = () => { climb = null; rival = null; drop(); }; $('new').onclick = () => { rival = null; newZone(); }; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = () => { rival = null; newZone(); }; $('resume').onclick = () => pause(false); $('quit').onclick = () => { rival = null; title(); }; $('bPause').onclick = () => pause(true);
   map.save = (t, pts, ups) => { if (st.on && t.real) store.set('plan.' + t.meta.id, JSON.stringify([pts, ups].map(a => a.map(p => [Math.round(p.x), Math.round(p.z)])))); };

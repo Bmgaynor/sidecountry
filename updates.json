@@ -5,6 +5,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T14:10:00Z",
+      "version": "0.29",
+      "title": "Season goals",
+      "done": [
+        "Six small goals at the top of your season log, from corn facing three ways to a storm day in the timber",
+        "Every one needs a good call. Points, luck and close escapes don't count",
+        "Turning around or staying home counts too, if it's your first look at that day and it turned out dangerous",
+        "The end of a day tells you when a goal moves",
+        "Fixed: the season log now opens at the top instead of the bottom"
+      ]
+    },
+    {
       "time": "2026-12-27T13:30:00Z",
       "version": "0.28",
       "title": "Sun and wind on the big map",
@@ -13,7 +25,7 @@
         "Change the time to drop in and watch the shadows move. The hour goes back to the game with you",
         "New Loaded side button hatches the steep slopes the wind has been filling",
         "Tap the snow to see if it is loaded, in shade, or how much sun it has had on a corn day",
-        "Clear slope colors from Settings now work here too"
+        "Clear slope colors from Settings now work here too, and the run buttons sit right under the mountain"
       ]
     },
     {
