@@ -1,35 +1,19 @@
 name: Probe
 on: { push: { branches: ['probe/obs'] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: echo START; python tools/fetch_obs.py; python -c "
+          import json,collections;d=json.load(open('data/obs-stevens.json'))['days'];c=collections.defaultdict(collections.Counter)
+          for k,v in d.items():
+            for q in v['am']:c[k[:7]][q]+=1
+          for k in c:print(k,dict(c[k]))
+          for k in list(d)[90:110]:print(k,d[k])"
       - run: |
-          cat > p.py <<'P'
-          import json,urllib.request,math
-          def get(u):
-              try: return urllib.request.urlopen(urllib.request.Request(u,headers={'user-agent':'sidecountry-game (github.com/Bmgaynor/sidecountry)'}),timeout=120).read().decode('utf8','replace')
-              except Exception as e: return 'ERR %s'%e
-          print('START')
-          t=get('https://mesonet.agron.iastate.edu/geojson/network/WA_RWIS.geojson')
-          print([q['properties'] for q in json.loads(t)['features'] if 'TSTEV' in json.dumps(q)])
-          t=get('https://mesonet.agron.iastate.edu/cgi-bin/request/rwis.py?stations=TSTEV&vars=tmpf,drct,sknt,gust&what=dl&tz=UTC&delim=comma&gis=no&sts=2024-10-01T00:00Z&ets=2026-12-26T00:00Z')
-          print(len(t),t[:1200]); print(t[-600:])
-          import collections,re
-          c=collections.Counter(); dirs=collections.Counter(); ok=collections.Counter()
-          for l in t.splitlines()[1:]:
-              q=l.split(',')
-              m=re.search(r'(20\d\d-\d\d)',l)
-              if m: c[m[1]]+=1
-          print(sorted(c.items()))
-          import time
-          for d in ['2024-12-08','2025-01-04','2025-02-01','2025-12-10','2026-01-15','2026-03-12']:
-              t2=get(f"https://mesonet.agron.iastate.edu/json/raob.py?ts={d.replace('-','')}1200&station=KUIL")
-              try: print(d,[(x['pres'],x['hght'],x['drct'],x['sknt'],x['tmpc']) for x in json.loads(t2)['profiles'][0]['profile'] if x['pres'] in(925,850,700)])
-              except Exception as e: print(d,e,t2[:200])
-              time.sleep(1)
-          t=get('https://mesonet.agron.iastate.edu/cgi-bin/request/raob.py?station=KUIL&sts=2024-10-01T00:00:00Z&ets=2024-10-04T00:00:00Z'); print('BULK',t[:600])
-          print('MEYER',get('https://mesonet.agron.iastate.edu/cgi-bin/request/raob.py?help')[:3000])
-          P
-          python3 p.py
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data; git commit -m "Observations"; git push
