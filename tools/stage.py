@@ -3,7 +3,7 @@ import os, shutil, subprocess, sys, time
 from contextlib import asynccontextmanager
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.environ.get('OUT', '/tmp'); PORT = int(os.environ.get('PORT', 8765)); URL = f'http://localhost:{PORT}/'
-errs = []
+errs = []; os.makedirs(OUT, exist_ok=True)
 def check(ok, what):
     print(('  ok   ' if ok else '  FAIL ') + what, flush=True)
     if not ok: errs.append(what)
