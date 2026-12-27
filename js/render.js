@@ -336,7 +336,8 @@ export class Renderer {
       for (const [k, c] of this.chunks) if (c.userData.cz < pc + s0 - 1 || c.userData.cz > pc + s1 + 2 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
       this.placeTrees(pc, px);
     }
-    for (let i = all ? 1e9 : 4; i > 0 && this.queue.length; i--) { const [x, z] = this.queue.pop(); this.chunk(x, z); }
+    const stop = all ? Infinity : performance.now() + 2.5;   // at least one a frame, more if there is time
+    for (let i = all ? 1e9 : 4; i > 0 && this.queue.length; i = performance.now() > stop ? 0 : i - 1) { const [x, z] = this.queue.pop(); this.chunk(x, z); }
   }
   placeTrees(pc, px) {
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(), tilt = new T.Quaternion(), yaw = new T.Quaternion();
@@ -344,18 +345,18 @@ export class Renderer {
     for (let cz = Math.max(-5, pc + this.span[0]); cz <= pc + this.span[1] - (this.flying ? 0 : 1); cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
+      // Each tree is worked out once, then copied: this runs every 48 m, in the middle of a turn
       const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.h;
-      q.setFromEuler(e.set(0, k.rot, 0)); m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide));
+      if (!k.m) { q.setFromEuler(e.set(0, k.rot, 0)); k.m = new Float32Array(m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide)).elements); }
       const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && !this.flying && away > 340) continue;   // lost in the cloud anyway
-      if (away > 125) { if (nf < 11000) this.farMesh.setMatrixAt(nf++, m); continue; }
-      this.treeMesh.setMatrixAt(n, m);
+      if (away > 125) { if (nf < 11000) this.farMesh.instanceMatrix.array.set(k.m, nf++ * 16); continue; }
+      this.treeMesh.instanceMatrix.array.set(k.m, n * 16); if (k.s) { this.shadowMesh.instanceMatrix.array.set(k.s, n++ * 16); continue; }
       const len = k.h * 0.42 * long, sx = k.x + Math.sin(shYaw) * len * 0.8, sz = k.z + Math.cos(shYaw) * len * 0.8, g = this.t.grad(sx, sz);
       nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, shYaw); tilt.multiply(yaw);
-      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(real ? wide * 0.17 : k.h * 0.17, 1, len)); this.shadowMesh.setMatrixAt(n, m); n++;
+      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(real ? wide * 0.17 : k.h * 0.17, 1, len)); k.s = new Float32Array(m.elements); this.shadowMesh.instanceMatrix.array.set(k.s, n * 16); n++;
     }
-    this.farMesh.count = nf; this.farMesh.instanceMatrix.needsUpdate = true;
-    this.rockMesh.count = nr; this.rockMesh.instanceMatrix.needsUpdate = true;
-    this.treeMesh.count = this.shadowMesh.count = n; this.treeMesh.instanceMatrix.needsUpdate = this.shadowMesh.instanceMatrix.needsUpdate = true;
+    // Send only the part that is used: the full buffers are over 2 MB
+    for (const [q, c] of [[this.farMesh, nf], [this.rockMesh, nr], [this.treeMesh, n], [this.shadowMesh, n]]) { q.count = c; if (!c) continue; const a = q.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, c * 16); a.needsUpdate = true; }
   }
 
   spray(x, y, z, vx, vy, vz, spread) {
