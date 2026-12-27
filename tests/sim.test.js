@@ -165,6 +165,15 @@ test('a run packs into a link, plays back where it was skied, and bad links are 
   for (const bad of ['', 'x', '1.e30.AAAA', link.slice(0, 90), '2' + link.slice(1), '1.!!.??']) assert.equal(unpack(bad), null);
   const old = keep(Array.from({ length: 5 }, (_, i) => ({ place: 'a', how: 'road', score: i === 4 ? 99 : i })), { place: 'b', how: 'road', score: 1 }, 3); assert.equal(old.length, 3); assert.ok(old.some(q => q.score === 99));
 });
+test('a skid dumps speed, holds the course, keeps linked turns, and is rough on slab', () => {
+  const go = (skid, extra = {}) => { const s = new Sim(3); s.t.tile = () => []; for (let i = 0; i < 4 * 120; i++) s.step({}); s.grounded = true; const q = 14 / s.speed; s.v.x *= q; s.v.y *= q; s.v.z *= q; s.links = 6; s.lastTurn = s.time; const v0 = s.speed, h0 = s.heading; let far = 0; for (let i = 0; i < 1.2 * 120; i++) { s.step({ skid: skid(i), ...extra }); far = Math.max(far, Math.abs(s.yaw)); } return { s, v0, v1: s.speed, turn: Math.abs(s.heading - h0), far }; };
+  const none = go(() => false), tap = go(i => i < 6), held = go(() => true), brake = go(() => false, { brake: true }), mash = go(i => i % 4 < 2);
+  console.log('mph in 1.2 s: start', (none.v0 * 2.237) | 0, 'coast', (none.v1 * 2.237) | 0, 'tap', (tap.v1 * 2.237) | 0, 'held', (held.v1 * 2.237) | 0, 'brake', (brake.v1 * 2.237) | 0, 'mash', (mash.v1 * 2.237) | 0);
+  assert.ok(tap.v1 < none.v1 - 3 && tap.v1 > 5 && held.v1 < tap.v1 - 1.5); assert.ok(tap.far > 1.1 && tap.turn < 0.45); assert.equal(tap.s.links, 6); assert.equal(tap.s.skids, 1); assert.ok(mash.s.skids <= 2 && mash.v1 > held.v1 - 1); assert.ok(Math.abs(tap.s.yaw) < 0.1);
+  const side = steer => { const s = new Sim(3); s.t.tile = () => []; for (let i = 0; i < 300; i++) s.step({}); for (let i = 0; i < 20; i++) s.step({ steer }); s.step({ steer, skid: true }); return s.skidDir; }; assert.equal(side(1), 1); assert.equal(side(-1), -1);
+  const slab = skid => { const s = new Sim(3); s.t.tile = () => []; for (let i = 0; i < 300; i++) s.step({}); s.t.load = () => 0.5; s.stress = 0; for (let i = 0; i < 60; i++) s.step({ skid }); return s.stress; }; assert.ok(slab(true) > slab(false) * 1.4);
+  const air = new Sim(3); air.grounded = false; air.p.y += 40; air.v.z = 12; air.step({ skid: true }); assert.equal(air.kick, 0);
+});
 test('the version matches the latest update, and a wardrobe survives bad data', () => {
   assert.equal(VERSION, JSON.parse(readFileSync(new URL('../updates.json', import.meta.url))).updates[0].version);
   assert.deepEqual(parse('nonsense'), STOCK); assert.deepEqual(parse('{"hat":"fin","jacket":"<b>"}'), { ...STOCK, hat: 'fin' });

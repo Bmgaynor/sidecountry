@@ -6,6 +6,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T06:35:00Z",
+      "version": "0.10",
+      "title": "Speed checks",
+      "done": [
+        "New Skid button, above Pop: tap it to throw your skis sideways and dump some speed",
+        "Steer left or right as you tap to choose the side, or just tap and it swaps sides",
+        "Hold it for a longer skid",
+        "Linked turns carry on through a skid",
+        "Careful on wind slab: a hard skid stresses the slope more than a smooth turn"
+      ]
+    },
+    {
       "time": "2026-12-27T05:19:00Z",
       "version": "0.9",
       "title": "Send a friend your line",

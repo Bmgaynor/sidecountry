@@ -20,6 +20,7 @@ export class Sim {
     this.bury = 0; this.airbag = true; this.over = null;
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
+    this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
     this.ev = []; this.trail = []; this.marks = null;
   }
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
@@ -33,7 +34,21 @@ export class Sim {
   emit(type, data = {}) { this.ev.push({ type, ...data }); }
   add(points, label) { const n = Math.round(points * this.mult); this.score += n; if (label) this.emit('score', { n, label }); }
 
-  // input: steer -1 (left) .. 1 (right), brake, tuck, pop
+  // How far the skis point away from the way you are going, mid-skid
+  get yaw() { return -this.skidDir * this.kick * 1.3; }
+  // A speed check: kick the skis sideways for a moment, then let them swing back onto the same course.
+  // Kicks to the side you are steering, or swaps sides each time. Hold it for a longer one.
+  skidding(input, down) {
+    const press = input.skid && !this.skidHeld, dt = DT; this.skidHeld = !!input.skid; this.skidRest = Math.max(0, this.skidRest - dt);
+    if (press && this.grounded && !down && this.skidT <= 0 && this.skidRest <= 0 && this.speed > 4) {
+      const lean = input.steer || this.steer; this.skidDir = Math.abs(lean) > 0.12 ? Math.sign(lean) : -this.skidDir; this.skidT = 1.5; this.skidMin = 0.9; this.skids++; this.emit('skid', { dir: this.skidDir, speed: this.speed });
+    }
+    if (this.skidT > 0) { this.skidT -= dt; if (!input.skid && this.skidT < this.skidMin || !this.grounded || down || this.speed < 2) { this.skidT = 0; } if (this.skidT <= 0) this.skidRest = 0.35; }
+    this.kick += ((this.skidT > 0 ? 1 : 0) - this.kick) * Math.min(1, dt * (this.skidT > 0 ? 15 : 9)); if (this.kick < 0.004) this.kick = 0;
+    if (this.kick) this.lastTurn += dt * this.kick;   // a speed check never costs you your linked turns
+  }
+
+  // input: steer -1 (left) .. 1 (right), brake, tuck, pop, skid
   step(input) {
     if (this.over) return;
     const { p, v, t } = this, dt = DT;
@@ -41,6 +56,8 @@ export class Sim {
     const down = this.tumble > 0;
     const want = down ? 0 : clamp(input.steer || 0, -1, 1);
     this.steer += (want - this.steer) * Math.min(1, dt * 9);
+
+    this.skidding(input, down);
 
     const g = t.grad(p.x, p.z), inv = 1 / Math.sqrt(1 + g.x * g.x + g.z * g.z);
     const n = { x: -g.x * inv, y: inv, z: -g.z * inv };
@@ -85,7 +102,7 @@ export class Sim {
   ski(input, n, down) {
     const { v } = this, dt = DT, sp = this.speed;
     // Turn rate eases off with speed; released skis drift back to the fall line.
-    this.heading -= this.steer * (2.5 - Math.min(1.1, sp * 0.045)) * dt;
+    this.heading -= (this.steer * (1 - 0.55 * this.kick) * (2.5 - Math.min(1.1, sp * 0.045)) + this.skidDir * this.kick * 0.22) * dt;
     const fall = Math.atan2(n.x, n.z), off = Math.atan2(Math.sin(fall - this.heading), Math.cos(fall - this.heading));
     if (!down) this.heading += off * (1 - Math.abs(this.steer)) * 0.55 * dt;
     let fx = Math.sin(this.heading), fz = Math.cos(this.heading), fy = -(fx * n.x + fz * n.z) / n.y;
@@ -98,9 +115,10 @@ export class Sim {
     const powder = this.fresh ? 1 : 0.7;
     let drag = 0.35 * powder + (input.tuck ? 0.0052 : 0.0092) * f * f;
     if (input.brake) drag += 7.5;
+    drag += 13 * this.kick * Math.min(1, sp / 6);
     if (down) drag += 5;
     f = Math.abs(f) <= drag * dt ? 0 : f - Math.sign(f) * drag * dt;
-    if (f < 3.2 && !down && !input.brake) f += (f < 0.8 ? 3.4 : 2.1) * dt; // skate and pole across the flats
+    if (f < 3.2 && !down && !input.brake && !this.kick) f += (f < 0.8 ? 3.4 : 2.1) * dt; // skate and pole across the flats
     v.x = f * fx + sx * keep; v.y = f * fy + sy * keep; v.z = f * fz + sz * keep;
     // Linked turns
     if (!down && sp > 6 && Math.abs(this.steer) > 0.35) {
@@ -176,7 +194,7 @@ export class Sim {
     const load = this.grounded ? t.load(p.x, p.z) : 0;
     this.here = load;
     if (this.cool > 0) { this.stress = 0; return; }
-    this.stress += load > 0.12 ? load * (0.36 + 0.25 * Math.abs(this.steer)) * dt : -0.3 * dt;
+    this.stress += load > 0.12 ? load * (0.36 + 0.25 * Math.abs(this.steer) + 0.5 * this.kick) * dt : -0.3 * dt;
     this.stress = clamp(this.stress, 0, 1);
     if (this.stress > 0.42 && !this.warned) { this.warned = true; this.emit('whumpf'); }
     if (this.stress < 0.1) this.warned = false;

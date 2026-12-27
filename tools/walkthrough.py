@@ -39,6 +39,10 @@ async def main():
             await pg.click('#dress'); await pg.wait_for_timeout(300); await pg.click('[data-k="jacket.pink"]'); await pg.click('[data-k="hat.fin"]'); await pg.click('[data-k="skis.green"]'); await pg.wait_for_timeout(300); await pg.screenshot(path=f'{OUT}/walk_{size}_skier.png')
             await pg.click('[data-k="pack.none"]'); check(await pg.locator('[data-k^="packColor"]').count() == 0, 'no pack, no pack colors'); await pg.click('#dressed'); await pg.reload(); await pg.wait_for_function('window.__game')
             check(await pg.evaluate("[__game.look.jacket,__game.look.hat,__game.look.pack].join()") == 'pink,fin,none', 'the skier is remembered')
-            await pg.evaluate('window.__hold=true'); await pg.click('#go'); check(not await pg.evaluate('__game.sim.airbag'), 'no pack means no airbag'); await pg.click('#bPause'); check(await pg.locator('#paused [data-bug]').is_visible() and 'licht-ne' in await pg.locator('#paused [data-bug]').get_attribute('href'), 'pause screen can report a bug with the run filled in')
+            await pg.evaluate('window.__hold=true'); await pg.click('#go'); check(not await pg.evaluate('__game.sim.airbag'), 'no pack means no airbag'); await pg.evaluate("for(let i=0;i<300;i++)__game.sim.step({})")
+            if size == 'phone':
+                b = await pg.locator('#bSkid').bounding_box(); o = await pg.locator('#bPop').bounding_box(); check(b['y'] + b['height'] <= o['y'] and b['height'] >= 44, 'Skid sits above Pop, big enough for a thumb'); cdp = await pg.context.new_cdp_session(pg); await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': b['x'] + 40, 'y': b['y'] + 40}]}); await pg.evaluate('__game.tick(1/30)'); await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            else: await pg.keyboard.down('x'); await pg.evaluate('__game.tick(1/30)'); await pg.keyboard.up('x')
+            check(await pg.evaluate('__game.sim.skids') == 1, 'Skid kicks the skis sideways'); await pg.click('#bPause'); check(await pg.locator('#paused [data-bug]').is_visible() and 'licht-ne' in await pg.locator('#paused [data-bug]').get_attribute('href'), 'pause screen can report a bug with the run filled in')
     finish('walkthrough')
 asyncio.run(main())

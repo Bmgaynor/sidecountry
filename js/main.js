@@ -39,7 +39,7 @@ const link = () => (st.on ? `?line=${st.line}&day=${st.day}` : `?seed=${seed}`);
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
 const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false;
-const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false };
+const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false, skid: false };
 audio.mute(store.get('mute') === '1');
 
 function setState(s) { state = s; body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.dataset.state = s; for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
@@ -117,7 +117,7 @@ let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e
 
 function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
-  return { steer: (R ? 1 : 0) - (L ? 1 : 0), brake: keys.has('ArrowDown') || keys.has('KeyS') || (touch.l && touch.r), tuck: keys.has('ArrowUp') || keys.has('KeyW'), pop: keys.has('Space') || touch.pop };
+  return { steer: (R ? 1 : 0) - (L ? 1 : 0), brake: keys.has('ArrowDown') || keys.has('KeyS') || (touch.l && touch.r), tuck: keys.has('ArrowUp') || keys.has('KeyW'), pop: keys.has('Space') || touch.pop, skid: keys.has('KeyX') || keys.has('Slash') || touch.skid };
 }
 const lensOn = () => lensLock || touch.lens || keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
 
@@ -127,6 +127,7 @@ function events() {
     if (e.type === 'turn') { audio.blip(330 + Math.min(e.links, 16) * 28); if (e.links > 1 && e.links % 4 === 0) toast(`${e.links} linked turns`, 'good', 1100); }
     if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
+    if (e.type === 'skid') { r.shake = Math.max(r.shake, Math.min(0.22, e.speed * 0.012)); navigator.vibrate?.(25); }
     if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
     if (e.type === 'release') { audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
@@ -231,6 +232,7 @@ function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
   $('speed').textContent = Math.round(sim.speed * 2.237);
   if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = '';
+  if (sim.speed > 15.5 && !sim.replay && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : 'Too fast? Press X to skid.', 'info', 3000); }
   $('drop').style.transform = `translateY(${Math.max(0, Math.min(1, sim.p.z / sim.t.length)) * 100}%)`;
   $('stress').style.opacity = sim.stress > 0.06 ? 1 : 0; $('stressBar').style.transform = `scaleX(${sim.stress})`; $('stress').classList.toggle('hot', sim.stress > 0.42);
   const c = $('chase'), near = sim.nearest ?? 999; c.classList.toggle('on', near < 90);
@@ -266,8 +268,8 @@ if (r) {
   addEventListener('blur', () => { keys.clear(); pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   addEventListener('resize', () => r.resize());
-  const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { touch[k] = false; el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
-  hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bLens', 'lens');
+  const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
+  hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
   for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; if (!st.on) history.replaceState(null, '', '?seed=' + seed); title(); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };

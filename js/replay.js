@@ -14,7 +14,7 @@ export class Recorder {
   constructor() { this.pts = []; this.ev = []; }
   see(sim, end = false) {
     if (!end && sim.time * HZ < this.pts.length || this.pts.length >= MAX) return;
-    this.pts.push({ x: sim.p.x, z: sim.p.z, air: sim.grounded ? 0 : Math.max(0, sim.p.y - sim.t.height(sim.p.x, sim.p.z)), head: sim.heading });
+    this.pts.push({ x: sim.p.x, z: sim.p.z, air: sim.grounded ? 0 : Math.max(0, sim.p.y - sim.t.height(sim.p.x, sim.p.z)), head: sim.heading + (sim.grounded ? sim.yaw : 0) });
   }
   mark(type) { const i = EVENTS.indexOf(type); if (i >= 0 && this.ev.length < 60) this.ev.push([Math.max(0, this.pts.length - 1), i]); }
   // Three bytes a sample: step left, step down, then height off the snow and which way the skis point

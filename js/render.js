@@ -309,13 +309,13 @@ export class Renderer {
     const tilt = new T.Quaternion().setFromUnitVectors(up, nrm); if (!this.tilt) this.tilt = tilt.clone();
     if (s.grounded) this.tilt.slerp(tilt, Math.min(1, dt * 14));
     this.skier.position.set(p.x, p.y, p.z);
-    this.skier.quaternion.copy(this.tilt).multiply(new T.Quaternion().setFromAxisAngle(up, s.heading));
+    this.skier.quaternion.copy(this.tilt).multiply(new T.Quaternion().setFromAxisAngle(up, s.heading + s.yaw)); const kick = s.kick * s.skidDir;
     this.lean += (s.steer * clamp(sp / 16, 0.1, 1) - this.lean) * Math.min(1, dt * 10);
-    const tum = s.tumble > 0 ? s.tumble * 9 : 0, crouch = s.grounded ? (o.tuck ? 0.75 : 0.22 + Math.abs(this.lean) * 0.25) : 0.5;
-    this.leanG.rotation.set(tum, 0, this.lean * 0.62 + tum * 0.6); this.leanG.position.y = tum ? 0.4 : 0;
-    this.body.position.y = -crouch * 0.22; this.torso.rotation.set(0.32 + crouch * 0.75, -this.lean * 0.35, -this.lean * 0.3);
+    const tum = s.tumble > 0 ? s.tumble * 9 : 0, crouch = s.grounded ? (o.tuck ? 0.75 : 0.22 + Math.abs(this.lean) * 0.25 + s.kick * 0.5) : 0.5;
+    this.leanG.rotation.set(tum, 0, this.lean * 0.62 * (1 - s.kick) + kick * 0.5 + tum * 0.6); this.leanG.position.y = tum ? 0.4 : 0;
+    this.body.position.y = -crouch * 0.22; this.torso.rotation.set(0.32 + crouch * 0.75, -this.lean * 0.35 + kick * 0.75, -this.lean * 0.3 - kick * 0.25);
     this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
-    this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17); });
+    this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17 - s.kick * 0.045); });
     this.bag.visible = !!s.popped; this.poseGhost();
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
 
@@ -325,16 +325,16 @@ export class Renderer {
       const L = this.trackLast;
       if (!L || Math.hypot(p.x - L.x, p.z - L.z) > 0.7) {
         if (L && Math.hypot(p.x - L.x, p.z - L.z) < 5) for (const k of [-1, 1]) {
-          const w = 0.055 + Math.abs(this.lean) * 0.075, q = (this.trackI++ % (this.trackMax * 2)) * 12;
+          const w = 0.055 + Math.abs(this.lean) * 0.075 + s.kick * 0.5, q = (this.trackI++ % (this.trackMax * 2)) * 12;
           [[L.x, L.z, L.rx, L.rz, L.w], [p.x, p.z, rx, rz, w]].forEach(([x, z, a, b, ww], e) => [-1, 1].forEach((d, f) => {
             const X = x + a * (k * 0.2 + d * ww), Z = z + b * (k * 0.2 + d * ww); this.trackPos.set([X, t.height(X, Z) + 0.045, Z], q + (e * 2 + f) * 3);
           }));
         }
-        this.trackLast = { x: p.x, z: p.z, rx, rz, w: 0.055 + Math.abs(this.lean) * 0.075 }; this.trackGeo.attributes.position.needsUpdate = true;
+        this.trackLast = { x: p.x, z: p.z, rx, rz, w: 0.055 + Math.abs(this.lean) * 0.075 + s.kick * 0.5 }; this.trackGeo.attributes.position.needsUpdate = true;
       }
-      const amt = clamp((sp - 4) / 16, 0, 1) * (0.25 + Math.abs(this.lean) * 1.6 + (o.brake ? 1.4 : 0)) * (s.fresh ? 1 : 0.4);
+      const amt = clamp((sp - 4) / 16, 0, 1) * (0.25 + Math.abs(this.lean) * 1.6 + (o.brake ? 1.4 : 0) + s.kick * 3) * (s.fresh ? 1 : 0.4);
       this.sprayAcc = (this.sprayAcc || 0) + amt * dt * 230;
-      while (this.sprayAcc > 1) { this.sprayAcc--; const k = -this.lean * 3.4, b = Math.random() - 0.5; this.spray(p.x + fx * b, p.y + 0.12, p.z + fz * b, s.v.x * 0.55 + rx * k, s.v.y * 0.55 + 1.3 + amt * 1.7, s.v.z * 0.55 + rz * k, 1.9); }
+      while (this.sprayAcc > 1) { this.sprayAcc--; const k = -this.lean * 3.4, b = Math.random() - 0.5; this.spray(p.x + fx * b, p.y + 0.12, p.z + fz * b, s.v.x * (0.55 + s.kick * 0.55) + rx * (k + b * s.kick * 6), s.v.y * 0.55 + 1.3 + amt * 1.7, s.v.z * (0.55 + s.kick * 0.55) + rz * (k + b * s.kick * 6), 1.9); }
     } else if (!s.grounded) this.trackLast = null;
     if (!o.paused) for (let i = 0; i < this.pMax; i++) if (this.pl[i] > 0) {
       this.pl[i] -= dt; const j = i * 3; if (this.pl[i] <= 0) { this.pp[j + 1] = -9999; continue; }
