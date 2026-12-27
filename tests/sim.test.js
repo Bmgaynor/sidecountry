@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { BONUS, RADIUS, safeAt, safeSpots } from '../js/safe.js';
 import { Partner } from '../js/partner.js';
-import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
+import { dial, loadedShare, loadedSides, sunOnRun, versus, versusText, weigh } from '../js/runs.js';
 import { VERSION } from '../js/version.js';
 import { STOCK, parse } from '../js/skier.js';
 import { gear, gearText } from '../js/gear.js';
@@ -440,4 +440,13 @@ test('a second look survives an old log and a strange backup', () => {
   const t = new RealTerrain(JSON.parse(readFileSync(data('lines.json')))[0], grid('skyline'), read(JSON.parse(readFileSync(data('snotel-791.json'))).days, '2026-02-15'));
   for (const way of [undefined, null, 'x', [1], [1, 2], [0, 0, NaN, 5], [0, 0, 1e9, 5], Array(5000).fill(1), [0, 0, '5', 9], { length: 4 }]) { const o = lookBack(t, { title: 'Too close', how: 'road', way, up: way, slid: ['a', {}], m: 'lots' }); assert.equal(o.down.length + o.up.length + o.parts.length, 0); assert.equal(o.slid, null); assert.match(lookText(o), /before lines were kept/); }
   assert.deepEqual(thin([{ x: 1, z: 2 }]), [{ x: 1, z: 2 }]); assert.deepEqual(flat([]), []); assert.equal(thin([{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]).length, 2);
+});
+
+test('two runs compare on the same day, and the calmer mark follows angle and wind, never taste', () => {
+  const runs = json('map/runs.json').runs, lines = json('lines.json'), R = id => ({ ...runs[id], name: id, walk: lines.find(l => l.id === id).walk }), day = { danger: { level: 3, name: 'Considerable' }, windFrom: 270 }, get = (rows, n) => rows.find(r => r.name === n);
+  const rows = versus(R('skyline'), R('licht-s'), { day }); assert.equal(get(rows, 'Steepest').calm, 0); assert.equal(get(rows, 'Steepest').said.join(), '36°,44°'); for (const n of ['Drop', 'Walk in', 'In the trees']) assert.equal(get(rows, n).calm, -1); assert.equal(get(rows, 'For the day').said[1], 'Too much'); assert.equal(get(rows, 'Sun by then'), undefined);
+  const flip = versus(R('licht-s'), R('skyline'), { day }); rows.forEach((r, i) => { assert.equal(r.calm < 0 ? -1 : 1 - r.calm, flip[i].calm); assert.deepEqual([...r.said].reverse(), flip[i].said); });
+  assert.equal(get(versus(R('yodelin'), R('mcc-e'), { day }), 'On the loaded side').calm, 0, 'a west wind loads the east side'); assert.equal(get(versus(R('yodelin'), R('mcc-e'), { day: { ...day, windFrom: 90 } }), 'On the loaded side').calm, 1);
+  assert.match(versusText(R('yodelin'), R('mcc-e'), day), /^A real trade. mcc-e is gentler, but more/); assert.match(versusText(R('licht-s'), R('licht-sw'), day), /Staying home/); assert.match(versusText(R('skyline'), R('licht-s')), /^skyline is gentler\..*weigh the wind/);
+  const b = read(json('snotel-791.json').days, '2026-04-25', 0, json('nws-stevens.json').days['2026-04-25']), th = h => new Thaw(b, weather(b), 180, h); assert.ok(sunOnRun(R('licht-ne'), th(10)).hours > sunOnRun(R('yodelin'), th(10)).hours + 1, 'the east side gets the morning sun'); assert.match(versus(R('licht-ne'), R('yodelin'), { day: b, thaw: th(10), corn: true }).find(r => /snow/.test(r.name)).said[1], / h, (ice|corn|mush)$/);
 });

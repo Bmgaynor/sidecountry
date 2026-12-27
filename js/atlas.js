@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.min.js';
 import { COMPASS, compass, parseForecast, read } from './days.js';
 import { bugLink } from './version.js';
 import { lump } from './lump.js';
-import { dial, facing, RATING, weighText } from './runs.js';
+import { dial, facing, RATING, versus, versusText, weighText } from './runs.js';
 import { Thaw, dropTimes, nearestTime, sun } from './corn.js';
 import { weather } from './weather.js';
 import { leeward, lie, sunlit } from './relief.js';
@@ -130,15 +130,26 @@ function frame() {
 }
 function choose(id, quiet) {
   run = id; const r = data.runs[id], l = line(id); for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.run === id);
-  for (const i in runs) { const on = i === id; runs[i].b.material.color.set(on ? '#f4c430' : '#14202e'); runs[i].a.material.color.set(on ? '#14202e' : '#ffffff'); runs[i].tag.setAttribute('aria-pressed', on); }
+  for (const i in runs) { const on = i === id; runs[i].b.material.color.set(on ? '#f4c430' : i === other && other !== id ? '#d8432a' : '#14202e'); runs[i].a.material.color.set(on ? '#14202e' : '#ffffff'); runs[i].tag.setAttribute('aria-pressed', on); }
   turn.to = l.azimuth; $('read').textContent = ''; draw(); if (!quiet) history.replaceState(null, '', `#${M.id}/${id}`);
   const box = $('run'), top = el('div', null, 'top'), words = el('div'), dl = el('dl'); top.innerHTML = dial(r.faces, wind, 108); words.append(el('h3', l.name), el('p', l.note)); top.append(words);
   for (const [a, b] of [['Steepest', `${r.max}°`], ['Average', `${r.avg}°`], ['Drop', `${n(r.dropFt)} ft`], ['Top', `${n(r.topFt)} ft`], ['Terrain', RATING[r.rating]], ['Open snow', `${Math.round(r.open * 100)}%`]]) { const d = el('div'); d.append(el('dt', a), el('dd', b)); dl.append(d); }
   const go = el('a', 'Plan this run', 'btn main'); go.href = play(id); const parts = [top, dl]; if (today) { const w = weighText(today.danger, r, wind), p = el('div', null, 'fit'); p.innerHTML = lump(w.mood, 92); p.append(el('p', w.text)); p.dataset.fit = w.fit; parts.push(p); }
-  parts.push(el('p', `Faces ${facing(r.faces)}. Starts from ${l.car}.${today ? ' On the dial, the yellow rim is the loaded side and red is where this run crosses it.' : ''}`), go); parts[parts.length - 2].style.marginBottom = '16px'; box.replaceChildren(...parts);
+  parts.push(el('p', `Faces ${facing(r.faces)}. Starts from ${l.car}.${today ? ' On the dial, the yellow rim is the loaded side and red is where this run crosses it.' : ''}`), go); parts[parts.length - 2].style.marginBottom = '16px'; box.replaceChildren(...parts); compare();
+}
+// Two runs next to each other, from any mountains, on the same day and hour
+let other = '';
+function compare() {
+  if (other === run) other = ''; const s = $('other'); s.replaceChildren(new Option('Choose a run', ''), ...data.mountains.map(m => { const g = el('optgroup'); g.label = m.name; g.append(...m.lines.filter(i => i !== run).map(i => new Option(line(i).name, i))); return g; })); s.value = other; $('versusName').textContent = line(run).name;
+  const box = $('versusBox'); if (!other) { box.replaceChildren(); return; }
+  const pair = [run, other].map(i => ({ ...data.runs[i], name: line(i).name, walk: line(i).walk })), clear = today && sky.cloud <= 0.5 && !sky.fall, thaw = clear ? new Thaw(today, sky, 180, hour || 10) : null, t = el('table'), head = el('tr'), foot = el('tr'), body = el('tbody'); head.append(el('td')); foot.append(el('td'));
+  pair.forEach((p, k) => { const h = el('th'), d = el('div'), go = el('a', 'Plan it', 'btn'); h.scope = 'col'; h.className = k ? 'two' : 'one'; d.innerHTML = dial(p.faces, wind, 84); h.append(d, p.name); head.append(h); go.href = play([run, other][k]); go.setAttribute('aria-label', `Plan ${p.name}`); const c = el('td'); c.append(go); foot.append(c); });
+  for (const r of versus(...pair, { day: today, thaw, corn: times.corn })) { const tr = el('tr'), h = el('th', r.name); h.scope = 'row'; tr.append(h, ...r.said.map((v, k) => { const d = el('td', v); if (r.calm === k) { d.className = 'calm'; d.append(el('span', ' (calmer)', 'sr')); } return d; })); body.append(tr); }
+  const h = el('thead'), f = el('tfoot'); h.append(head); f.append(foot); t.append(h, body, f); box.replaceChildren(el('p', versusText(...pair, today), 'sum'), t, el('p', `Green is the calmer side of a row, not a green light.${thaw ? ` Sun is counted to ${clock(Math.round((hour || 10) * 4) / 4)}, ridges not included.` : ''}`, 'fine'));
 }
 $('slope').onclick = () => { slopeOn = !slopeOn; $('slope').setAttribute('aria-pressed', slopeOn); $('key').hidden = !slopeOn; repaint(); };
 $('lee').hidden = !today; $('lee').onclick = () => { leeOn = !leeOn; $('lee').setAttribute('aria-pressed', leeOn); $('leeKey').hidden = !leeOn; repaint(); }; if (today) $('leeKey').textContent = `30° to 50°, facing away from the ${compass(wind)} wind. Trees are not counted.`;
+$('other').onchange = e => { other = e.target.value; choose(run, true); };
 $('when').hidden = !times.list.length; $('hour').replaceChildren(...times.list.map(([v, t]) => new Option(t, v))); $('hour').value = hour;
 $('hour').onchange = e => { hour = +e.target.value; history.replaceState(null, '', `?${at()}${location.hash}`); relink(); choose(run, true); $('read').textContent = ''; if (scene) shine(); };
 function route() { document.querySelector('[data-bug]').href = bugLink(`Map page ${location.hash}`); const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; if (scene) wipe(); $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }

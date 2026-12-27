@@ -171,7 +171,7 @@ function duoStart() {
   duo = { two }; r.share = r2.share = 0.5; r2.dpr = Math.min(r2.dpr, 1.5); r.dpr = Math.min(r.dpr, 1.5); r.resize(); r2.resize(); r2.alt.value = r.alt.value; r2.makeSkier(SECOND); r.load(sim); r2.load(two); r.setGhost(two, SECOND, true); r2.setGhost(sim, look, true); setState('play');
 }
 function duoStop() { if (!duo) return; duo = null; body.classList.remove('duo'); $('view2').hidden = true; r.share = 1; r.dpr = Math.min(devicePixelRatio || 1, 2); r.resize(); r.setGhost(null); }
-let toast2T; function toast2(t, bad) { const e = $('toast2'); e.textContent = t; e.className = bad ? 'show bad' : 'show'; clearTimeout(toast2T); toast2T = setTimeout(() => { e.className = ''; }, 1700); }
+let toast2T; function toast2(t, bad) { const e = $('toast2'); e.textContent = t; e.className = bad ? 'show bad' : 'show'; clearTimeout(toast2T); toast2T = setTimeout(() => e.classList.remove('show'), 1700); }
 const hands = (l, rt, up, down, skid, pop, more = IDLE) => ({ steer: (held.has(rt) ? 1 : 0) - (held.has(l) ? 1 : 0) || more.steer, tuck: held.has(up) || more.tuck, brake: held.has(down) || more.brake, skid: held.has(skid) || more.skid, pop: held.has(pop) || more.pop });
 function duoTick(dt, forced) {
   const a = forced || hands('KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyQ', 'KeyE'), b = forced || hands('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Slash', 'ShiftRight', pad), on = state === 'play', { two } = duo;
@@ -198,7 +198,7 @@ function apply() { body.classList.toggle('alt', set.alt); body.classList.toggle(
   document.querySelector('.keyboard').replaceChildren(...[['left', ''], ['right', 'turn'], ['tuck', 'tuck'], ['brake', 'brake'], ['skid', 'skid'], ['pop', 'jump'], ['lens', 'slope lens'], ['map', 'map']].flatMap(([a, t]) => { const e = document.createElement('kbd'); e.textContent = { Left: '←', Right: '→', Up: '↑', Down: '↓', 'Left shift': 'Shift' }[k(a)] || k(a); return [e, ` ${t} `]; })); }
 function change(o) { set = { ...set, ...o }; store.set('settings', JSON.stringify(set)); apply(); }
 function settings() { setFrom = state; asking = null; apply(); $('keySay').textContent = 'Choose one, then press the key you want.'; setState('settings'); $('setBack').focus({ preventScroll: true }); $('settings').scrollTop = 0; }
-let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, ms); }
+let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), ms); }
 
 // A controller: stick to steer, left trigger brakes, right trigger tucks. In menus, A presses and the pad moves between buttons
 let pad = IDLE, padNap = 0;

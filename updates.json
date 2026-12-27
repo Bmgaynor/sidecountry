@@ -1,9 +1,21 @@
 {
   "next": [
-    "Compare two runs side by side on the big map",
+    "The idea list is empty. New ideas are on GitHub to sort",
     "More polish and speed on phones"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T14:47:00Z",
+      "version": "0.32",
+      "title": "Compare two runs",
+      "done": [
+        "On the big map, put any two runs side by side, even from different mountains",
+        "See which is steeper, which faces the loaded side, how treed they are, the drop and the walk in, all for the day you picked",
+        "On sunny days it counts the sun each run has had by the time you drop in. On corn days it says if that means ice, corn or mush",
+        "One plain line sums up the choice, and either run opens straight in the game",
+        "Fixed: warning messages no longer lose their red background as they fade"
+      ]
+    },
     {
       "time": "2026-12-27T14:38:00Z",
       "version": "0.31",

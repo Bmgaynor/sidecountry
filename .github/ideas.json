@@ -148,5 +148,15 @@
   "title": "Compare two runs side by side",
   "label": "idea",
   "body": "On the big map, put two runs next to each other for the same day: dial, steepness, loaded share, sun and timber. Makes picking the run a real choice."
+ },
+ {
+  "title": "Trip report: one picture of your day",
+  "label": "idea",
+  "body": "After a run, make a picture to save or send: the topo map with your line, the brief, what the day did and the verdict. Drawn in the browser, so nothing is uploaded. Always dated, and always marked as a game."
+ },
+ {
+  "title": "Two days in a row",
+  "label": "idea",
+  "body": "Plan a weekend: two real days back to back. What you noticed on Saturday (signs on the climb, a pit, a slide you saw) goes into Sunday's plan, and the end judges both calls together."
  }
 ]
