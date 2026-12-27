@@ -1,10 +1,16 @@
 {
+ "box": [
+  -121.16,
+  47.705,
+  -121.02,
+  47.82
+ ],
  "epsg": 32610,
  "x0": 638000,
- "y1": 5294855,
+ "y1": 5298190,
  "cell": 5,
- "w": 2058,
- "h": 1951,
+ "w": 2041,
+ "h": 2618,
  "unit": "decimetres, rows run north to south",
  "source": "USGS 3DEP, public domain"
 }
