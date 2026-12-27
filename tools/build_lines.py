@@ -1,0 +1,117 @@
+"""Runs in GitHub Actions. Builds each ski line in tools/line_defs.json from public data:
+ground and every tree from USGS 3DEP lidar (2022, public domain), an aerial photo and place names from The National Map.
+Local frame: +z runs from the top point to the bottom point, +x is the skier's left. See CLAUDE.md for places that are off limits."""
+import io, json, math, os, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import laspy, numpy as np, requests
+from PIL import Image
+from pyproj import Transformer
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
+EPT = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/WA_CentralWildfire_1_D22/'
+STEP, HALF, PRE, POST = 5, 560, 150, 460
+to_utm, merc_utm, utm_merc = (Transformer.from_crs(a, b, always_xy=True) for a, b in ((4326, 32610), (3857, 32610), (32610, 3857)))
+utm_ll = Transformer.from_crs(32610, 4326, always_xy=True)
+S = requests.Session(); S.mount('https://', requests.adapters.HTTPAdapter(pool_maxsize=32, max_retries=4))
+def get(u, t=60):
+    r = S.get(u, timeout=t); r.raise_for_status(); return r
+R = json.load(open('data/stevens-5m.json')); dem = np.fromfile('data/stevens-5m.u16', '<u2').reshape(R['h'], R['w']) / 10
+region = lambda e, n: map_coordinates(dem, [(R['y1'] - n) / R['cell'] - .5, (e - R['x0']) / R['cell'] - .5], order=1, mode='nearest')
+meta = get(EPT + 'ept.json').json(); B = meta['bounds']; cube = B[3] - B[0]; print('ept', meta['points'], 'span', meta['span'], 'cube', cube, meta['srs'].get('horizontal'), meta['srs'].get('vertical'), flush=True)
+hier = {}
+def load_hier(key): hier.update(get(EPT + f'ept-hierarchy/{key}.json').json())
+load_hier('0-0-0-0')
+
+def nodes(poly_box, depth):
+    x0, y0, x1, y1 = poly_box; out = []; todo = [(0, 0, 0, 0)]
+    while todo:
+        d, x, y, z = todo.pop(); k = f'{d}-{x}-{y}-{z}'; n = hier.get(k)
+        if n is None: continue
+        s = cube / 2 ** d; a, b = B[0] + x * s, B[1] + y * s
+        if a > x1 or a + s < x0 or b > y1 or b + s < y0: continue
+        if n == -1: load_hier(k); n = hier.get(k, 0)
+        if n > 0: out.append((k, d, a, b, s))
+        if d < depth: todo += [(d + 1, 2 * x + i, 2 * y + j, 2 * z + l) for i in (0, 1) for j in (0, 1) for l in (0, 1)]
+    return out
+
+def fetch(k):
+    for i in range(4):
+        try:
+            l = laspy.read(io.BytesIO(get(EPT + f'ept-data/{k}.laz').content)); return np.asarray(l.x), np.asarray(l.y), np.asarray(l.z), np.asarray(l.classification)
+        except Exception as e:
+            err = e; time.sleep(2 * i + 1)
+    print('lost', k, err, flush=True); return None
+
+names = []
+for layer in (5, 6, 7):
+    try:
+        q = get(f'https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer/{layer}/query?geometry=-121.16,47.705,-121.02,47.82&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=gaz_name&f=json&where=1%3D1').json()
+        for f in q['features']:
+            g = f['geometry']; p = g.get('points', [[g.get('x'), g.get('y')]]); p = p[-1] if layer == 6 else p[0]
+            if '(not official)' not in f['attributes']['gaz_name']: names.append((f['attributes']['gaz_name'], *p))
+    except Exception as e: print('names', layer, e)
+names = sorted(set(names)); print('names', len(names))
+
+tiles = {}
+def tile(x, y, Z=16):
+    if (x, y) not in tiles:
+        try: tiles[x, y] = np.asarray(Image.open(io.BytesIO(get(f'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{Z}/{y}/{x}', 40).content)).convert('RGB'))
+        except Exception as e: tiles[x, y] = None; print('tile', x, y, e)
+    return tiles[x, y]
+
+def tops(chm):
+    """Tree tops: highest first, each one claiming the ground its crown would cover."""
+    f = gaussian_filter(chm, .6); pk = np.argwhere((maximum_filter(f, 3) == f) & (chm > 3.5)); h = chm[pk[:, 0], pk[:, 1]]
+    keep, grid = [], {}
+    for i in np.argsort(-h):
+        r, c = pk[i]; R0 = 1.7 + .06 * h[i]; a, b = r // 5, c // 5
+        if any((r - p) ** 2 + (c - q) ** 2 < R0 * R0 for u in (-1, 0, 1) for v in (-1, 0, 1) for p, q in grid.get((a + u, b + v), ())): continue
+        grid.setdefault((a, b), []).append((r, c)); keep.append((r, c, h[i]))
+    return np.array(keep)
+
+os.makedirs('data/lines', exist_ok=True); out = []; only = sys.argv[1:]
+old = {l['id']: l for l in json.load(open('data/lines.json'))} if os.path.exists('data/lines.json') else {}
+for l in json.load(open('tools/line_defs.json')):
+    t0 = time.time(); a, b = (np.array(to_utm.transform(*l[k][::-1])) for k in ('top', 'bottom')); d = b - a; L = float(np.hypot(*d)); u = d / L
+    az = float(np.degrees(np.arctan2(u[0], u[1])) % 360); left = np.array([-u[1], u[0]])
+    want = dict(top=l['top'], bottom=l['bottom'], v=2)
+    if l['id'] in old and old[l['id']].get('built') == want and l['id'] not in only:
+        out.append({**old[l['id']], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}}); continue
+    corner = [a + left * x + u * z for x in (-HALF, HALF) for z in (-PRE, L + POST)]; mx, my = utm_merc.transform(*np.array(corner).T)
+    todo = [n for n in nodes((mx.min(), my.min(), mx.max(), my.max()), 24)]
+    # Keep nodes that touch the rotated strip, down to about 0.7 m point spacing
+    k0 = 1 / math.cos(math.radians(l['top'][0])); keep = []
+    for k, dep, x, y, s in todo:
+        if dep and cube / 2 ** (dep - 1) / meta['span'] < .7 * k0: continue
+        e, n = merc_utm.transform(x + s / 2, y + s / 2); q = np.array([e, n]) - a; r = s / k0 * .71
+        if abs(q @ left) < HALF + r and -PRE - r < q @ u < L + POST + r: keep.append(k)
+    print(l['id'], 'length', round(L), 'azimuth', round(az), 'nodes', len(keep), flush=True)
+    W, H = 2 * HALF, int(PRE + L + POST); top = np.full((H + 1, W + 1), -np.inf, 'f4'); gw, gh = W // STEP + 1, H // STEP + 1; gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); pts = 0
+    with ThreadPoolExecutor(20) as ex:
+        for p in ex.map(fetch, keep):
+            if p is None: continue
+            e, n = merc_utm.transform(p[0], p[1]); X = (e - a[0]) * left[0] + (n - a[1]) * left[1] + HALF; Z = (e - a[0]) * u[0] + (n - a[1]) * u[1] + PRE
+            ok = (X >= 0) & (X < W) & (Z >= 0) & (Z < H) & ~np.isin(p[3], (7, 13, 14, 15, 16, 17, 18)); X, Z, y, c = X[ok], Z[ok], p[2][ok], p[3][ok]; pts += len(X)
+            np.maximum.at(top, (Z.round().astype(int), X.round().astype(int)), y); g = np.isin(c, (2, 9)); i = ((Z[g] / STEP).round().astype(int), (X[g] / STEP).round().astype(int)); np.add.at(gs, i, y[g]); np.add.at(gn, i, 1)
+    zs, xs = np.mgrid[0:gh, 0:gw] * STEP; reg = region(a[0] + left[0] * (xs - HALF) + u[0] * (zs - PRE), a[1] + left[1] * (xs - HALF) + u[1] * (zs - PRE))
+    has = gn > 0; ground = np.where(has, gs / np.maximum(gn, 1), 0); off = np.median((ground - reg)[has]); assert abs(off) < 12, off
+    ix = distance_transform_edt(~has, return_distances=False, return_indices=True); diff = ground - reg; ground = np.where(has, ground, reg + diff[tuple(ix)])
+    zz, xx = np.mgrid[0:H + 1, 0:W + 1]; chm = top - map_coordinates(ground, [zz / STEP, xx / STEP], order=1, mode='nearest'); chm[~np.isfinite(chm)] = 0; chm = np.clip(chm, 0, None); chm[chm > 65] = 0
+    tr = tops(chm); print('  points', pts, 'ground cover %.2f' % has.mean(), 'offset %.2f' % off, 'trees', len(tr), 'median h', np.median(tr[:, 2]).round(1), 'max', tr[:, 2].max().round(1), 'canopy %.2f' % (chm > 3.5).mean(), flush=True)
+    np.round(ground * 10).astype('<u2').tofile(f"data/lines/{l['id']}.u16")
+    tr = tr[np.argsort(tr[:, 0])]; open(f"data/lines/{l['id']}.trees", 'wb').write((tr[:, 1] * 10).astype('<u2').tobytes() + (tr[:, 0] * 10).astype('<u2').tobytes() + np.clip(tr[:, 2] * 4, 0, 255).astype('u1').tobytes())
+    # Aerial photo at 2 m per pixel
+    zz, xx = np.mgrid[0:H:2, 0:W:2]; mx, my = utm_merc.transform(a[0] + left[0] * (xx - HALF) + u[0] * (zz - PRE), a[1] + left[1] * (xx - HALF) + u[1] * (zz - PRE)); E = 2 * math.pi * 6378137; px, py = (mx / E + .5) * 2 ** 16 * 256, (.5 - my / E) * 2 ** 16 * 256
+    img = np.zeros((*zz.shape, 3), 'u1'); tx, ty = (px // 256).astype(int), (py // 256).astype(int); good = True
+    for t in set(zip(tx.ravel(), ty.ravel())):
+        im = tile(*t); s = (tx == t[0]) & (ty == t[1])
+        if im is None: good = False; continue
+        img[s] = im[(py[s] % 256).astype(int), (px[s] % 256).astype(int)]
+    if good: Image.fromarray(img).save(f"data/lines/{l['id']}.jpg", quality=74)
+    near = []
+    for nm, lo, la in names:
+        q = np.array(to_utm.transform(lo, la)) - a; x, z = q @ left, q @ u
+        if abs(x) < HALF - 60 and -60 < z < L + 100: near.append([nm, round(x), round(z)])
+    j0, i0 = PRE // STEP, HALF // STEP; ft = lambda j: ground[j, i0] * 3.2808
+    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), photo=good, names=near, built=want))
+    print('  ', out[-1]['topFt'], 'ft drop', out[-1]['dropFt'], near, 'photo', good, '%.0fs' % (time.time() - t0), flush=True)
+json.dump(out, open('data/lines.json', 'w'), indent=1)

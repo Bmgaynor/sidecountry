@@ -1,6 +1,6 @@
 name: Terrain
 on:
-  push: { branches: [main], paths: ['tools/region.py', 'tools/build_lines.py', 'tools/line_defs.json'] }
+  push: { branches: [main, "probe/**"], paths: ['tools/region.py', 'tools/build_lines.py', 'tools/line_defs.json'] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: terrain
