@@ -4,6 +4,8 @@
   "name": "Skyline Ridge",
   "end": "Highway",
   "road": true,
+  "car": "Stevens Pass, north side lot",
+  "walk": 0,
   "note": "Mellow and close to the car. Steepest off the top.",
   "length": 1279,
   "azimuth": 160.4,
@@ -12,14 +14,41 @@
   "pre": 150,
   "w": 225,
   "h": 378,
-  "topFt": 5449,
-  "dropFt": 1362
+  "topFt": 5423,
+  "dropFt": 1333,
+  "trees": 29032,
+  "photo": true,
+  "names": [
+   [
+    "Skyline Lake",
+    -321,
+    106
+   ],
+   [
+    "Stevens Creek",
+    128,
+    1269
+   ]
+  ],
+  "built": {
+   "top": [
+    47.758655,
+    -121.094245
+   ],
+   "bottom": [
+    47.747723,
+    -121.088908
+   ],
+   "v": 2
+  }
  },
  {
   "id": "yodelin",
   "name": "Yodelin trees",
   "end": "Highway",
   "road": true,
+  "car": "Yodelin, 1.6 miles east of the pass",
+  "walk": 0,
   "note": "Short, treed and steeper than it looks from the ridge.",
   "length": 889,
   "azimuth": 287.0,
@@ -28,15 +57,31 @@
   "pre": 150,
   "w": 225,
   "h": 300,
-  "topFt": 5005,
-  "dropFt": 1308
+  "topFt": 4999,
+  "dropFt": 1305,
+  "trees": 34087,
+  "photo": true,
+  "names": [],
+  "built": {
+   "top": [
+    47.763198,
+    -121.064653
+   ],
+   "bottom": [
+    47.765727,
+    -121.075903
+   ],
+   "v": 2
+  }
  },
  {
   "id": "heather",
   "name": "Heather Ridge north bowl",
   "end": "Nason Creek",
   "road": false,
-  "note": "A steep headwall into a long basin. A climb to get home.",
+  "car": "Yodelin, up Nason Creek",
+  "walk": 2.0,
+  "note": "A steep headwall into a long basin.",
   "length": 1815,
   "azimuth": 22.7,
   "step": 5,
@@ -44,7 +89,102 @@
   "pre": 150,
   "w": 225,
   "h": 486,
-  "topFt": 5021,
-  "dropFt": 1313
+  "topFt": 5009,
+  "dropFt": 1301,
+  "trees": 34743,
+  "photo": true,
+  "names": [
+   [
+    "Skyline Lake",
+    -407,
+    5
+   ]
+  ],
+  "built": {
+   "top": [
+    47.758303,
+    -121.102865
+   ],
+   "bottom": [
+    47.773211,
+    -121.092979
+   ],
+   "v": 2
+  }
+ },
+ {
+  "id": "licht-ne",
+  "name": "Lichtenberg northeast bowl",
+  "end": "Lichtenwasser Lake",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 3.0,
+  "note": "The classic side. A big bowl down to the lake, with cliffs on both edges.",
+  "length": 1208,
+  "azimuth": 54.6,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 364,
+  "topFt": 5664,
+  "dropFt": 967,
+  "trees": 9563,
+  "photo": true,
+  "names": [
+   [
+    "Lichtenberg Mountain",
+    73,
+    -19
+   ],
+   [
+    "Lichtenwasser Lake",
+    -142,
+    1147
+   ]
+  ],
+  "built": {
+   "top": [
+    47.787657,
+    -121.090582
+   ],
+   "bottom": [
+    47.793733,
+    -121.077206
+   ],
+   "v": 2
+  }
+ },
+ {
+  "id": "licht-s",
+  "name": "Lichtenberg south face",
+  "end": "Nason Creek",
+  "road": false,
+  "car": "Yodelin, up Nason Creek",
+  "walk": 2.2,
+  "note": "Open, steep and exposed the whole way. Known for big slides.",
+  "length": 1078,
+  "azimuth": 171.2,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 338,
+  "topFt": 5728,
+  "dropFt": 2000,
+  "trees": 34570,
+  "photo": true,
+  "names": [],
+  "built": {
+   "top": [
+    47.784602,
+    -121.08809
+   ],
+   "bottom": [
+    47.774988,
+    -121.08624
+   ],
+   "v": 2
+  }
  }
 ]
