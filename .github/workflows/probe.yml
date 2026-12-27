@@ -8,12 +8,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: echo START; python tools/fetch_obs.py; python -c "
-          import json,collections;d=json.load(open('data/obs-stevens.json'))['days'];c=collections.defaultdict(collections.Counter)
-          for k,v in d.items():
-            for q in v['am']:c[k[:7]][q]+=1
-          for k in c:print(k,dict(c[k]))
-          for k in list(d)[90:110]:print(k,d[k])"
+      - run: |
+          echo START; python tools/fetch_obs.py
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data; git commit -m "Observations"; git push
