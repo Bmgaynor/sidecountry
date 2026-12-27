@@ -23,6 +23,7 @@ import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { IDLE, fresh, readPad } from '../js/pad.js';
 import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
+import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/second.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -421,4 +422,22 @@ test('slow frames blur the picture only when that makes them faster', () => {
   assert.equal(run(() => 16.7), 2, 'a quick phone stays sharp'); assert.equal(run(() => 33.3), 2, 'a phone held to 30 fps goes back to sharp');
   const slow = run(d => Math.max(16.7, d * d * 9)); assert.ok(slow < 2 && slow * slow * 9 <= 24, `a phone short of pixels power settles at ${slow}`); assert.equal(run(d => 20 + d * d * 8), 1, 'and one that is slower still stays low');
   assert.equal(run(() => 250), 2, 'coming back to the tab is not a slow frame');
+});
+
+test('a second look marks where the line crossed suspect slopes, from what the brief knew, and a line that keeps off them compares better', () => {
+  const lines = JSON.parse(readFileSync(data('lines.json'))), days = JSON.parse(readFileSync(data('snotel-791.json'))).days, nws = JSON.parse(readFileSync(data('nws-stevens.json'))).days; let seen = 0;
+  for (const l of lines) {
+    const t = new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26']), trees(l.id)), way = []; for (let z = 0; z < t.length; z += 6) way.push({ x: Math.sin(z / 90) * 60, z });
+    const small = thin(way), back = unflat(flat(way), t); assert.ok(small.length < way.length / 3 && small.length <= 90, `${small.length}`); assert.equal(back.length, small.length);
+    const a = exposure(t, way), b = exposure(t, back); assert.ok(Math.abs(a.metres - b.metres) <= Math.max(40, a.metres * 0.25), `${l.id} ${a.metres} ${b.metres}`);
+    const o = lookBack(t, { title: 'Too close', how: 'road', way: flat(way), slid: [10, 300] }); assert.equal(o.metres, b.metres); assert.deepEqual(o.slid, { x: 10, z: 300 });
+    if (!o.worst) continue; seen++; assert.ok(o.parts.length && o.worst.suspect); assert.match(lookText(o), /striped parts.*steepest was \d+°, facing \w+.*cross is where/);
+  }
+  assert.ok(seen >= 3, `${seen} runs have something to find`);
+  assert.match(better(200, 0), /^Much better.*660 ft.*this time none/); assert.match(better(200, 300), /^Worse/); assert.equal(better(0, 50), ''); assert.equal(better(undefined, 50), '');
+});
+test('a second look survives an old log and a strange backup', () => {
+  const t = new RealTerrain(JSON.parse(readFileSync(data('lines.json')))[0], grid('skyline'), read(JSON.parse(readFileSync(data('snotel-791.json'))).days, '2026-02-15'));
+  for (const way of [undefined, null, 'x', [1], [1, 2], [0, 0, NaN, 5], [0, 0, 1e9, 5], Array(5000).fill(1), [0, 0, '5', 9], { length: 4 }]) { const o = lookBack(t, { title: 'Too close', how: 'road', way, up: way, slid: ['a', {}], m: 'lots' }); assert.equal(o.down.length + o.up.length + o.parts.length, 0); assert.equal(o.slid, null); assert.match(lookText(o), /before lines were kept/); }
+  assert.deepEqual(thin([{ x: 1, z: 2 }]), [{ x: 1, z: 2 }]); assert.deepEqual(flat([]), []); assert.equal(thin([{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]).length, 2);
 });

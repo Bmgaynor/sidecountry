@@ -21,6 +21,7 @@ import { nearestTime } from './corn.js';
 import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from './goals.js';
+import { better, flat, lookBack } from './second.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -131,8 +132,17 @@ function bumped() { const s = sim, n = bumpBonus(s.time); climb = null; drop(); 
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
   if (duo || sim.sled || !['title', 'play', 'pause', 'over'].includes(state)) return;
-  mapFrom = state === 'play' ? 'pause' : state; setState('map');
-  map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null); $('mapEnd').focus({ preventScroll: true });
+  mapFrom = state === 'play' ? 'pause' : state; setState('map'); const old = past()?.look || null;
+  map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null, old); $('mapEnd').focus({ preventScroll: true });
+}
+// Second look: a day from the log that went badly, opened on the map with the line you took
+let again = null, missed = null; const past = () => (st.on && again?.line === st.line && again.day === st.day ? again : null);
+const canLook = e => e.good === false && st.list.includes(e.day) && st.lines.some(l => l.id === e.line);
+// Days logged before lines were kept may still have their run saved
+function lineOf(e) { if (e.way || e.up) return e; const q = runs().find(k => k.line === e.line && k.day === e.day), u = q && unpack(pack(q)); if (!u) return e; const s = u.pts[u.ev.find(k => k[1] === 2)?.[0]]; return { ...e, hour: u.hour || 0, way: flat(u.pts), slid: s ? [s.x, s.z] : null }; }
+async function secondLook(e, from) {
+  try { await st.fetch(e.line); } catch { $('logSum').textContent = 'That day did not load. Try again.'; return; } if (state !== from) return;
+  const o = lineOf(e); rival = null; st.on = true; st.line = e.line; st.day = e.day; st.hour = Number.isFinite(o.hour) ? o.hour : 0; again = o; title(); o.look = lookBack(sim.t, o); openMap();
 }
 function closeMap(go) {
   if (state !== 'map' || map.climbing) return;
@@ -222,7 +232,7 @@ function events() {
     if (e.type === 'bank') { audio.blip(880); r.bankSpot(sim.spots); toast(`Regrouped. ${e.n.toLocaleString()} banked`, 'good', 2000); navigator.vibrate?.(30); }
     if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
-    if (e.type === 'release') { audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
+    if (e.type === 'release') { sim.slid ||= { x: e.x, z: e.z }; audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
     if (e.type === 'airbag') { r.burst(160, 9); audio.thump(120, 0.5, 1); toast(e.lost ? `Airbag out. ${sim.airbag ? 'One left' : 'Last one'}.  −${e.lost}` : 'Airbag out', 'bad', 3000); }
     if (e.type === 'bank' || e.type === 'over' && e.how === 'road') robin();
     if (e.type === 'over') over(e.how);
@@ -235,13 +245,18 @@ function askWait() { if (!duo && state === 'play' && pal?.ask()) { toast(`${NAME
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('call').hidden = !t.real; $('goal').hidden = true; if (!t.real) return;
+  const t = sim.t; $('call').hidden = !t.real; $('goal').hidden = true; missed = null; $('oMap').textContent = 'Plan a line'; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
   const old = log(), first = !old.some(e => e.day === st.day), skied = how === 'road' ? tally(t, sim.trail) : {};
   const won = award(parseGoals(store.get('goals')), earned({ how, good: v.good, slides: sim.slides, level: t.dayInfo.reveal.level, first, kind: t.weather.kind, ...skied, held: sim.held, mountain: st.home(st.line) }), st.line, st.day);
   if (won.moved.length) { store.set('goals', JSON.stringify(won.have)); $('goal').hidden = false; $('goalText').replaceChildren(...won.moved.map(g => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = g.name; p.append(done(won.have, g) ? 'Season goal done: ' : `Season goal, ${count(won.have, g)} of ${g.need}: `, b); return p; })); }
-  const all = old.filter(e => !(e.day === st.day && e.line === st.line)); all.push({ day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }); store.set('log', JSON.stringify(all.slice(-200)));
+  const mine = e => e.day === st.day && e.line === st.line, was = old.find(mine), then = past()?.look, entry = { day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }; if (was?.good === false || was?.was) entry.was = was.good === false ? was.title : was.was;
+  const said = then && how === 'road' ? better(then.metres, m) : ''; $('callThen').hidden = !said; $('callThen').textContent = said;
+  // Keep the line only when there is something to learn from it
+  if (v.good === false) { const up = climb?.walked || climb?.samples || [], hit = how === 'caught' ? up[up.length - 1] : sim.slid; Object.assign(entry, { hour: t.hour || 0, way: how === 'caught' ? [] : flat(sim.trail), up: flat(up), ...(how !== 'caught' && { m: Math.round(m) }), ...(hit && { slid: [Math.round(hit.x), Math.round(hit.z)] }) }); }
+  missed = canLook(entry) ? entry : null; $('oMap').textContent = missed ? 'Take a second look' : 'Plan a line'; if (then) again = v.good === false ? { ...entry, look: lookBack(t, entry) } : null;
+  const all = old.filter(e => !mine(e)); all.push(entry); store.set('log', JSON.stringify(all.slice(-200)));
 }
 function reveal() {
   const rv = sim.t.dayInfo?.reveal; $('reveal').hidden = !rv; if (!rv) return;
@@ -316,7 +331,7 @@ function goalList() {
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
   $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
-  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); return li; }));
+  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
   goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
 }
 function over(how) {
@@ -391,7 +406,7 @@ if (r) {
   addEventListener('resize', () => { r.resize(); if (duo) r2.resize(); });
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
-  for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
+  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };

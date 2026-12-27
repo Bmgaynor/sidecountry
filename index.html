@@ -66,6 +66,7 @@
     <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines</i><i class="ring">Safe spot</i><svg id="north" viewBox="0 0 24 30" width="24" height="30" aria-label="North"><path d="M12 1l6 12h-4v8h-4v-8H6z" fill="currentColor"/><text x="12" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg></div>
     <p id="mapWind"></p>
     <p id="spot" role="status"></p>
+    <div id="past" hidden><h3 id="pastTitle"></h3><p id="pastText" role="status"></p><button id="pastGo" type="button">Plan a better line</button></div>
     <div id="trk" hidden><p id="trkText"></p><div class="mini"><button id="trkUse" type="button">Make it my line</button><button id="trkDrop" type="button">Remove track</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p></div>
@@ -80,7 +81,7 @@
 
 <div id="over" class="panel">
   <h2 id="endTitle"></h2><p id="endNote"></p>
-  <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p></div>
+  <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callThen" hidden></p></div>
   <div id="goal" role="status" hidden><div id="goalText"></div><button id="goalGo" type="button">See goals</button></div>
   <div class="final" id="final"><b id="endScore"></b><span id="endBest"></span></div>
   <div id="reveal" hidden><h3>What the day did</h3><p id="revealText"></p><small>Snow and temperature from the Stevens Pass SNOTEL station, wind from the National Weather Service. Danger is the game's estimate.</small></div>

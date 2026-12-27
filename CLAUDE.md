@@ -20,6 +20,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/pit.js` the snowpack test: taps to break a column. Pure. Reads the slab in the ground at one spot, varies, and sometimes misses. A quiet result must never read as safe.
 - `js/gpx.js` reads a player's own GPX track, finds its run and turns the descent into a plan. Pure. The track stays in localStorage (`sidecountry.gpx`): never uploaded, never in backups.
 - `js/goals.js` season goals: marks earned by good calls only, kept in `sidecountry.goals`. Pure.
+- `js/second.js` second look: the line from a day that went badly (kept in the log entry as `way`, `up`, `slid`, `hour`, `m`), its suspect stretches, and this time against last time. Pure, from what the map showed only, never from where the slab really was.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/pace.js` trades sharpness for speed on slow phones. Pure.
 - `js/render.js` Three.js view of a Sim. Ground is built a few rows a frame and trees are readied ahead (`stream`); keep long work out of a single frame. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.

@@ -1,9 +1,20 @@
 {
   "next": [
-    "The idea list is empty. New ideas are on GitHub to sort",
+    "Compare two runs side by side on the big map",
     "More polish and speed on phones"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T14:38:00Z",
+      "version": "0.31",
+      "title": "Second look",
+      "done": [
+        "Days that went badly now have a Second look button in your season log, and on the screen at the end of the day",
+        "The map shows the line you took, with caution stripes where it was on or under suspect slopes, and a cross where the slope let go",
+        "Draw a better line and the map tells you how it compares with last time. So does the end of the day",
+        "The log remembers what happened the first time, even after you get it right"
+      ]
+    },
     {
       "time": "2026-12-27T13:04:00Z",
       "version": "0.30",
