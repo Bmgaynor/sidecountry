@@ -1,5 +1,7 @@
 import test from 'node:test';
 import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
+import { VERSION } from '../js/version.js';
+import { STOCK, parse } from '../js/skier.js';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
@@ -151,6 +153,10 @@ test('a suggested track reaches the top, skins well and is not avalanche advice'
   }
   assert.ok(exposed > 0);
   const t = new RealTerrain(lines[0], grid('skyline'), read(days, '2025-12-26'), trees('skyline')), p = [upStart(t)]; assert.equal(addUp(t, p, 2, t.length - 3), false); assert.ok(addUp(t, p, 0, t.length - 200)); assert.ok(addUp(t, p, 20, 20)); assert.ok(reached(p));
+});
+test('the version matches the latest update, and a wardrobe survives bad data', () => {
+  assert.equal(VERSION, JSON.parse(readFileSync(new URL('../updates.json', import.meta.url))).updates[0].version);
+  assert.deepEqual(parse('nonsense'), STOCK); assert.deepEqual(parse('{"hat":"fin","jacket":"<b>"}'), { ...STOCK, hat: 'fin' });
 });
 test('a run is weighed against the day, and its measurements hold together', () => {
   assert.equal(weigh(1, 'complex'), 'care'); assert.equal(weigh(3, 'complex'), 'no'); assert.equal(weigh(2, 'simple'), 'fits'); assert.equal(weigh(5, 'simple'), 'no');

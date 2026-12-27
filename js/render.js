@@ -341,9 +341,13 @@ export class Renderer {
     this.deb.count = n; this.deb.instanceMatrix.needsUpdate = true; this.cloudGeo.attributes.position.needsUpdate = true;
 
     // Camera
+    if (this.puck) this.puck.visible = !!o.closet;
     if (o.closet) {
-      const tall = this.cam.aspect < 1, a = o.calm ? 0.6 : 0.5 + this.clock.value * 0.45, R = tall ? 4.6 : 4.2, b = tall ? 0 : -0.95, y = tall ? p.y - 0.35 : p.y + 0.9;
-      this.skier.rotation.set(0, a, 0); this.cam.position.set(p.x, p.y + 1.7, p.z + R); this.cam.fov = 45; this.cam.lookAt(p.x + b, y, p.z); this.blob.quaternion.identity(); this.first = true;
+      // Up in the clear air on a puck of snow, turning slowly
+      if (!this.puck) { this.puck = new T.Mesh(new T.CylinderGeometry(1.25, 1.1, 0.35, 28), new T.MeshLambertMaterial({ color: 0xf6f9ff })); this.scene.add(this.puck); }
+      const tall = this.cam.aspect < 1, a = o.calm ? 0.6 : 0.5 + this.clock.value * 0.45, R = tall ? 7.6 : 4.6, Y = p.y + 60;
+      this.skier.position.y = Y; this.skier.rotation.set(0, a, 0); this.body.position.y = 0; this.torso.rotation.set(0.12, 0, 0); this.puck.position.set(p.x, Y - 0.14, p.z); this.blob.position.set(p.x, Y + 0.05, p.z); this.blob.quaternion.identity(); this.blob.scale.setScalar(1);
+      this.cam.position.set(p.x, Y + 1.5, p.z + R); this.cam.fov = 45; this.cam.lookAt(p.x + (tall ? 0 : -1.25), tall ? Y - 0.55 : Y + 0.95, p.z); this.first = true;
     } else if (o.title) {
       const a = Math.PI + Math.sin(this.clock.value * 0.11) * 0.5, R = 15; const cx = p.x + Math.sin(a) * R, cz = p.z + Math.cos(a) * R;
       this.cam.position.set(cx, Math.max(t.height(cx, cz) + 3, p.y + 7), cz); this.cam.lookAt(p.x, p.y + 1, p.z + 14); this.cam.fov = this.baseFov; this.first = true;

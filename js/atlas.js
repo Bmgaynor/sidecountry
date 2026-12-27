@@ -1,6 +1,8 @@
 // The map page: Stevens to Snoqualmie from above, then one mountain in 3D to pick a run from.
 import * as THREE from '../vendor/three.min.js';
 import { COMPASS, compass, parseForecast, read } from './days.js';
+import { bugLink } from './version.js';
+import { lump } from './lump.js';
 import { dial, facing, RATING, weighText } from './runs.js';
 const $ = id => document.getElementById(id), n = v => Math.round(v).toLocaleString('en-US'), el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 const get = async (u, k = 'json') => { const r = await fetch('../data/' + u); if (!r.ok) throw new Error(u); return r[k](); };
@@ -11,7 +13,7 @@ if (day) try {
   const [s, w] = await Promise.all([get('snotel-791.json'), get('nws-stevens.json').catch(() => ({ days: {} }))]); let mine = 0; try { mine = +localStorage.getItem('sidecountry.rating.' + day) || 0; } catch { /* private mode */ }
   today = read(s.days, day, mine, w.days[day]); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
 } catch { today = null; }
-const wind = today ? today.windFrom : null, play = id => `../index.html?line=${id}${day ? `&day=${day}` : ''}`; $('home').href = `../index.html${day ? `?day=${day}` : ''}`;
+const wind = today ? today.windFrom : null, play = id => `../index.html?line=${id}${day ? `&day=${day}` : ''}`; for (const a of document.querySelectorAll('.nav a[href="../index.html"]')) a.href = `../index.html${day ? `?day=${day}` : ''}`;
 
 // From above
 function overview() {
@@ -25,7 +27,7 @@ function overview() {
     const b = at(el('button', null, `mark ${a.mountain ? 'play' : ''} ${a.side || ''}`), a.p); b.type = 'button'; b.append(el('span', a.name)); b.setAttribute('aria-pressed', false);
     b.onclick = () => { if (a.mountain) { location.hash = a.mountain; return; } for (const q of m.querySelectorAll('.mark')) q.setAttribute('aria-pressed', q === b); $('area').hidden = false; $('area').replaceChildren(el('h3', a.name), el('p', about(a))); }; m.append(b);
   }
-  const s = over.areas.find(a => a.id === 'yodelin'), box = $('scroll'); if (s) box.scrollLeft = s.p[0] * $('relief').offsetWidth - box.clientWidth / 2;
+  const s = over.areas.find(a => a.id === "stevens"), box = $("scroll"); if (s) box.scrollLeft = s.p[0] * $("relief").offsetWidth - box.clientWidth * 0.55;
   $('table').replaceChildren(...data.mountains.flatMap(k => k.lines.map(id => { const r = data.runs[id], a = el('a'); a.href = `#${k.id}/${id}`; a.innerHTML = dial(r.faces, wind, 66); a.append(el('b', line(id).name), el('span', `${r.max}° at its steepest, drops ${n(r.dropFt)} ft. ${RATING[r.rating]}.`)); return a; })));
   $('later').replaceChildren(...over.areas.filter(a => !a.mountain).map(a => { const li = el('li'); li.append(el('b', a.name), about(a)); return li; }));
 }
@@ -37,7 +39,7 @@ const HT = (x, y) => { const f = (x + M.half) / 10, g = (M.half - y) / 10, i = M
 const slopeAt = (x, y, e = 12) => { const gx = (HT(x + e, y) - HT(x - e, y)) / (2 * e), gy = (HT(x, y + e) - HT(x, y - e)) / (2 * e); return [Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI, compass(Math.atan2(-gx, -gy) * 180 / Math.PI)]; };
 async function mountain(id, pick) {
   M = data.mountains.find(m => m.id === id); $('all').hidden = true; $('one').hidden = false; document.title = `${M.name}: Sidecountry`; $('mName').textContent = M.name; $('mBlurb').textContent = M.blurb; $('read').textContent = '';
-  $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', line(i).name); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; })); $('tags').replaceChildren();
+  $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', line(i).name, 'btn'); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; })); $('tags').replaceChildren();
   runs = {}; run = null; choose(M.lines.includes(pick) ? pick : M.lines[0], true); if (!('ontouchstart' in window)) $('mName').scrollIntoView({ block: 'nearest' }); else scrollTo(0, 0);
   const mine = M; let img;
   try { [grid, img] = await Promise.all([get(`map/${id}.u16`, 'arrayBuffer').then(b => new Uint16Array(b)), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `../data/map/${id}.jpg`; })]); } catch { $('read').textContent = 'The mountain did not load. The runs below still work.'; return; }
@@ -104,10 +106,9 @@ function choose(id, quiet) {
   turn.to = l.azimuth; $('read').textContent = ''; draw(); if (!quiet) history.replaceState(null, '', `#${M.id}/${id}`);
   const box = $('run'), top = el('div', null, 'top'), words = el('div'), dl = el('dl'); top.innerHTML = dial(r.faces, wind, 108); words.append(el('h3', l.name), el('p', l.note)); top.append(words);
   for (const [a, b] of [['Steepest', `${r.max}°`], ['Average', `${r.avg}°`], ['Drop', `${n(r.dropFt)} ft`], ['Top', `${n(r.topFt)} ft`], ['Terrain', RATING[r.rating]], ['Open snow', `${Math.round(r.open * 100)}%`]]) { const d = el('div'); d.append(el('dt', a), el('dd', b)); dl.append(d); }
-  const go = el('a', 'Plan this run', 'go'); go.href = play(id); const parts = [top, dl]; if (today) { const w = weighText(today.danger, r, wind), p = el('p', w.text, 'fit'); p.dataset.fit = w.fit; parts.push(p); }
+  const go = el('a', 'Plan this run', 'btn main'); go.href = play(id); const parts = [top, dl]; if (today) { const w = weighText(today.danger, r, wind), p = el('div', null, 'fit'); p.innerHTML = lump(w.mood, 92); p.append(el('p', w.text)); p.dataset.fit = w.fit; parts.push(p); }
   parts.push(el('p', `Faces ${facing(r.faces)}. Starts from ${l.car}.${today ? ' On the dial, the yellow rim is the loaded side and red is where this run crosses it.' : ''}`), go); parts[parts.length - 2].style.marginBottom = '16px'; box.replaceChildren(...parts);
 }
 $('slope').onclick = () => { slopeOn = !slopeOn; $('slope').setAttribute('aria-pressed', slopeOn); $('key').hidden = !slopeOn; if (mesh) { if (slopeOn && !tex.slope) tex.slope = canvasTex(tex.img, true); mesh.material.map = slopeOn ? tex.slope : tex.snow; draw(); } };
-$('back').onclick = () => { location.hash = ''; };
-function route() { const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; scene = null; $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }
+function route() { document.querySelector('[data-bug]').href = bugLink(`Map page ${location.hash}`); const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; scene = null; $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }
 overview(); addEventListener('hashchange', route); route(); document.body.dataset.ready = 1;

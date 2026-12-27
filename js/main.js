@@ -4,6 +4,9 @@ import { above, verdict } from './tour.js';
 import { spot } from './plan.js';
 import { playable, sameDayLastYear, read, RATINGS } from './days.js';
 import { dial, RATING, weighText } from './runs.js';
+import { bugLink } from './version.js';
+import { lump } from './lump.js';
+import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { PlanMap } from './planmap.js';
@@ -38,7 +41,19 @@ const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock
 const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false };
 audio.mute(store.get('mute') === '1');
 
-function setState(s) { state = s; body.dataset.state = s; }
+function setState(s) { state = s; body.dataset.state = s; for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
+// The wardrobe
+let look = parse(store.get('skier'));
+function wear(o) { look = o; store.set('skier', JSON.stringify(o)); r.makeSkier(o); racks(); }
+function closet() { setState('closet'); racks(); }
+function racks() {
+  const group = (label, key, kids) => { const d = document.createElement('div'), h = document.createElement('h3'), g = document.createElement('div'); d.className = 'rack'; h.textContent = label; g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); g.append(...kids); d.append(h, g); return d; };
+  const pick = (key, v, name, hex) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = `${key}.${v}`; b.setAttribute('aria-pressed', look[key] === v); if (hex != null) { b.className = 'dot'; b.style.background = '#' + hex.toString(16).padStart(6, '0'); b.setAttribute('aria-label', name); } else b.textContent = name; b.onclick = () => { wear({ ...look, [key]: v }); $('racks').querySelector(`[data-k="${key}.${v}"]`)?.focus({ preventScroll: true }); }; return b; };
+  const names = (key, o) => Object.entries(o).map(([v, n]) => pick(key, v, n)), dots = (key, what) => Object.entries(SWATCH).map(([v, h]) => pick(key, v, `${v} ${what}`, h)), note = document.createElement('p'); note.textContent = PACK_NOTE[look.pack]; note.id = 'packNote';
+  const pack = group('Pack', 'pack', names('pack', PACKS)); pack.append(note); if (look.pack !== 'none') { const d = document.createElement('div'); d.append(...dots('packColor', 'pack')); pack.append(d); }
+  const hat = group('Hat', 'hat', names('hat', HATS)), hd = document.createElement('div'); hd.append(...dots('hatColor', 'hat')); hat.append(hd);
+  $('racks').replaceChildren(hat, group('Jacket', 'jacket', dots('jacket', 'jacket')), group('Pants', 'pants', dots('pants', 'pants')), pack, group('Skis', 'skis', dots('skis', 'skis')));
+}
 function title() { sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
@@ -56,7 +71,7 @@ function showForecast(b) {
 function showRun(b) {
   const l = st.lines.find(q => q.id === st.line), r = st.runs[st.line], w = weighText(b.danger, r, b.windFrom); $('runDial').innerHTML = dial(r.faces, b.windFrom, 96);
   $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain.`;
-  $('fit').textContent = w.text; $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}#${st.home(st.line)}/${st.line}`;
+  $('fitText').textContent = w.text; $('fitLump').innerHTML = lump(w.mood, 96); $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}#${st.home(st.line)}/${st.line}`;
 }
 function brief() {
   const f = sim.t.forecast();
@@ -81,7 +96,7 @@ function brief() {
   const b = store.get('best.' + place()); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
 function drop() {
-  audio.start(); sim = build(); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); r.load(sim); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
+  audio.start(); sim = build(); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); r.load(sim); sim.airbag = look.pack === 'airbag'; lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
 }
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
@@ -123,7 +138,7 @@ const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch {
 function judge(how) {
   const t = sim.t; $('call').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
-  const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; $('call').dataset.good = v.good;
+  const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
   const all = log().filter(e => !(e.day === st.day && e.line === st.line)); all.push({ day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }); store.set('log', JSON.stringify(all.slice(-200)));
 }
 function reveal() {
@@ -177,7 +192,7 @@ function tick(dt, forced) {
   const inp = forced || input();
   if (state === 'play') { acc += dt; while (acc >= DT) { sim.step(inp); acc -= DT; } events(); hud(); }
   audio.update(sim, state === 'play');
-  r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), title: state === 'title', paused: state !== 'play', calm });
+  r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), title: state === 'title', closet: state === 'closet', paused: state !== 'play', calm });
 }
 function pause(on) { if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') setState('play'); }
 
@@ -201,10 +216,11 @@ if (r) {
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; if (!st.on) history.replaceState(null, '', '?seed=' + seed); title(); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
   $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = showLog; $('logBack').onclick = title;
+  $('dress').onclick = closet; $('dressed').onclick = title; $('shuffle').onclick = () => wear(surprise()); r.makeSkier(look);
   $('go').onclick = () => { climb = null; drop(); }; $('new').onclick = newZone; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
   $('share').onclick = async () => { const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); window.__game = { get sim() { return sim; }, get state() { return state; }, r, tick, drop, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); window.__game = { closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, r, tick, drop, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

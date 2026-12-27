@@ -1,0 +1,75 @@
+# Help build Sidecountry
+
+Glad you're here. Sidecountry is a free browser game about planning a day of backcountry skiing. It uses real Stevens Pass terrain and real past days. Everything is plain files: no build step, no server, nothing to sign up for.
+
+## Get it running
+
+You need Git and [Node](https://nodejs.org/) 20 or newer.
+
+```sh
+git clone https://github.com/Bmgaynor/sidecountry.git
+cd sidecountry
+npm start        # then open the address it prints
+```
+
+Change a file, refresh the browser, and you'll see it. To try it on your phone, open the "network" address it prints while on the same wifi.
+
+## Send a change
+
+1. Pick something. [Issues](https://github.com/Bmgaynor/sidecountry/issues) labelled `now` come first, then `next`, then `bug`. Comment that you've got it, because an automatic builder works through the same list.
+2. Fork the repo, or make a branch if you've been added to it.
+3. Make one change per pull request. Small ones get merged fastest.
+4. Open the pull request. The tests run by themselves and attach pictures of every screen.
+5. Bradley merges it. The live site updates a minute or two later.
+
+Please don't push straight to `main`, because `main` is the live site.
+
+## Test it
+
+| Command | What it does |
+|---|---|
+| `npm test` | Physics, scoring, snow and forecast rules. About a minute. |
+| `npm run test:walk` | **Walkthrough.** Visits every page like a new player: clicks each toy, link and setting on a phone and a desktop. |
+| `npm run test:run` | **Run-through.** Plays a whole day on every run: map, plan, climb, ski, verdict, log. |
+| `npm run test:play` | Both of those, plus the older playtest of maps, forecasts and jumps. |
+
+The last three need Python 3, Chrome, and `pip install playwright pillow`. Pictures land in `/tmp`, or wherever `OUT` points. To test one run: `python3 tools/runthrough.py yodelin`.
+
+New feature? Add a check to the walkthrough or the run-through. If a player can click it, a test should click it too.
+
+## Where things are
+
+| Place | What's there |
+|---|---|
+| `index.html`, `style.css`, `js/main.js` | The game's screens and buttons |
+| `js/sim.js`, `js/terrain.js` | Physics, snow, avalanches. No drawing in here. |
+| `js/render.js` | Everything 3D |
+| `js/planmap.js`, `js/plan.js`, `js/tour.js` | The topo map, the climb, and judging the call |
+| `js/days.js` | Turns a past day into a morning brief |
+| `map/`, `js/atlas.js`, `js/runs.js` | The big map, the 3D mountains, ratings and the aspect dial |
+| `how-to/`, `js/howto.js` | How to play, and Lump's snow school |
+| `js/lump.js`, `js/skier.js` | Lump the mountain, and what the skier wears |
+| `look.css` | Colors, type and buttons for the whole site |
+| `tools/`, `.github/workflows/` | Terrain and snow data, tests |
+| `CLAUDE.md` | The full rules, also read by the automatic builder |
+
+### Add a run
+
+Add its top and bottom points to `tools/line_defs.json`, and its id to a mountain in `tools/mountains.json`. Once that's merged, GitHub fetches the lidar and measures the run by itself.
+
+## House rules
+
+These keep the game honest, legal and safe to share.
+
+- **Reading terrain is the game.** Someone who reads wind and slope angle must do better than someone who guesses. A test checks this.
+- **The brief never knows the future.** Only what was known that morning.
+- **It's a game, not avalanche training.** Real terrain always shows "Game only. Not for trip planning." and a link to NWAC.
+- **Burial is serious.** No jokes, no gore, and Lump stays off that screen.
+- **Our own work only.** No guidebook text, photos, drawn routes or run lists. No logos. Don't copy or fetch NWAC data; link to it.
+- **Places we leave alone.** No Tunnel Creek, no recreations of real accidents, no in-bounds ski runs.
+- **Plain, short words.** Fun and a little kooky is good. Clean always wins.
+- **It has to work on a phone,** with thumbs, at a smooth frame rate, for free.
+
+## Found a bug?
+
+Tap **Report a bug** in the game, or [open one here](https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml). Bradley sorts new issues with labels, and unsorted ones wait for him.

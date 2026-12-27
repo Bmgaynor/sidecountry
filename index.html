@@ -6,9 +6,9 @@
 <title>Sidecountry: a backcountry ski game</title>
 <meta name="claude:search" content="A 3D backcountry ski game. Pick a day from last winter at Stevens Pass, read the morning brief, plan a line on a topo map and ski real terrain, link powder turns, read wind slab and slope angle with a lens, and escape avalanches to reach the road.">
 <meta name="description" content="Plan and ski real Stevens Pass terrain on real days from last winter. A free backcountry ski game for your browser.">
-<meta name="theme-color" content="#14202e">
+<meta name="theme-color" content="#2f5fc4">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2314202e'/><path d='M3 26 13 8l5 8 3-4 8 14z' fill='%23f4c430'/></svg>">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css"><link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="vendor/three.min.js">
 </head>
 <body data-state="loading">
@@ -33,7 +33,7 @@
 <button id="bPause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/></svg></button>
 
 <main id="title" class="panel">
-  <h1>Side&shy;country</h1>
+  <h1>Sidecountry</h1>
   <section class="card" aria-label="Morning brief">
     <div class="row"><button id="dayPrev" type="button" aria-label="Day before">‹</button><strong id="day"></strong><button id="dayNext" type="button" aria-label="Day after">›</button></div>
     <p class="rate"><span id="danger">Moderate</span> <small id="rateNote">game estimate, not a real forecast</small></p>
@@ -43,12 +43,12 @@
     <details id="nws" hidden><summary id="nwsHead"></summary><div id="nwsText"></div><small>National Weather Service, Seattle. A past forecast, from the Iowa Environmental Mesonet archive.</small></details>
     <div class="mine"><label for="mine">Know that day's avalanche rating? Set it</label><select id="mine"><option value="0">Game estimate</option></select></div>
   </section>
-  <section id="run" class="card" aria-label="Your run"><div class="runTop"><span id="runDial"></span><div><h3 id="runName"></h3><p id="runFacts"></p></div></div><p id="fit"></p><a id="pick" href="map/index.html">Pick another run</a></section>
+  <section id="run" class="card" aria-label="Your run"><div class="runTop"><span id="runDial"></span><div><h3 id="runName"></h3><p id="runFacts"></p></div></div><div id="fit"><span id="fitLump"></span><p id="fitText"></p></div><a id="pick" class="btn" href="map/index.html">Pick another run</a></section>
   <p id="note"></p><p id="best" class="dim"></p>
-  <div class="acts"><button id="plan" class="main" type="button">Plan a line</button><button id="go" type="button">Just ski it</button><button id="home" type="button">Stay home</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
+  <div class="acts"><button id="plan" class="main" type="button">Plan a line</button><button id="go" type="button">Just ski it</button><button id="home" type="button">Stay home</button><button id="dress" type="button">Your skier</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
   <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Hold Slope lens to see angles and wind slab.</p>
-  <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><button id="log" type="button">Season log</button><a href="map/index.html">Map</a><a href="log/index.html">What's new</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
+  <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><button id="log" type="button">Season log</button><a href="how-to/index.html">How to play</a><a href="map/index.html">Map</a><a href="log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
 </main>
 
 <section id="map" aria-label="Map">
@@ -64,17 +64,18 @@
   </div>
 </section>
 
-<div id="paused" class="panel"><h2>Paused</h2><div class="acts"><button id="resume" class="main" type="button">Keep skiing</button><button id="pMap" type="button">Check the map</button><button id="quit" type="button">Back to the gate</button></div></div>
+<div id="paused" class="panel"><h2>Paused</h2><div class="acts"><button id="resume" class="main" type="button">Keep skiing</button><button id="pMap" type="button">Check the map</button><button id="quit" type="button">Back to the gate</button></div><p class="foot"><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a></p></div>
 
 <div id="over" class="panel">
   <h2 id="endTitle"></h2><p id="endNote"></p>
-  <div id="call" hidden><h3 id="callTitle"></h3><p id="callText"></p></div>
+  <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p></div>
   <div class="final" id="final"><b id="endScore"></b><span id="endBest"></span></div>
   <div id="reveal" hidden><h3>What the day did</h3><p id="revealText"></p><small>Recorded at the Stevens Pass SNOTEL station. Danger is the game's estimate.</small></div>
   <dl id="stats"></dl>
   <div class="acts"><button id="again" class="main" type="button">Lap it</button><button id="oMap" type="button">Plan a line</button><button id="other" type="button">Another day</button><button id="share" type="button">Share</button></div>
 </div>
 <section id="season" class="panel" aria-label="Season log"><h2>Season log</h2><p id="logSum"></p><ul id="logList"></ul><div class="acts"><button id="logBack" class="main" type="button">Back</button></div></section>
+<section id="closet" class="panel" aria-label="Your skier"><h2>Your skier</h2><div id="racks"></div><div class="acts"><button id="dressed" class="main" type="button">Looking good</button><button id="shuffle" type="button">Surprise me</button></div></section>
 <div id="nogl" class="panel" hidden><h2>No 3D graphics here</h2><p>This game needs WebGL. Try a current version of Chrome, Safari, Firefox or Edge.</p></div>
 <script type="module" src="js/main.js"></script>
 </body>

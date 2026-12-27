@@ -1,0 +1,23 @@
+name: Report a bug
+description: Something broke, looks wrong, or feels unfair
+title: "Bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: One or two sentences is plenty. Drag in a screenshot if you have one., placeholder: I tapped Way up and the map went blank. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: How do we make it happen again?, placeholder: "1. Open Yodelin backside\n2. Tap Way up\n3. Tap Suggest a track" }
+  - type: input
+    id: where
+    attributes: { label: Where were you?, description: The game fills this in with your run and day. }
+  - type: input
+    id: device
+    attributes: { label: Phone or computer, and browser, description: The game fills this in too. }
+  - type: input
+    id: version
+    attributes: { label: Game version }
+  - type: markdown
+    attributes: { value: "Issues are public, so leave out anything private. A real avalanche concern does not belong here: use [nwac.us](https://nwac.us/)." }

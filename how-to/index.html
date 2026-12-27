@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How to play: Sidecountry</title><meta name="description" content="How to play Sidecountry: read the morning brief, pick a run, plan the climb and the descent, and find out how good your call was. Plus backcountry basics from a talking mountain."><meta name="theme-color" content="#2f5fc4">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../look.css"><link rel="stylesheet" href="how.css"></head><body class="site">
+<header class="hero"><div class="wrap with"><nav class="nav" aria-label="Site"><a href="../index.html">Sidecountry</a><a href="../map/index.html">Map</a><a href="../how-to/index.html" aria-current="page">How to play</a><a href="../log/index.html">What's new</a><a class="play" href="../index.html">Play</a></nav>
+<h1>Meet Lump. He's a mountain.</h1><p class="lead">He has opinions about your plans, and he's usually right. Let him show you around.</p><span data-lump="happy" data-size="230"></span></div></header>
+
+<main class="wrap">
+<section id="day-out"><h2>One day out, start to finish</h2>
+<p class="intro">Every day in the game really happened at Stevens Pass. You see only what skiers could know that morning. Then you find out what the day did.</p>
+<ol class="steps">
+<li><div><h3>Read the morning brief</h3><p>Snow on the ground, what fell overnight, the wind, and the real National Weather Service forecast from that morning. Flip through days with the arrows, or hit Random day.</p></div><img src="img/brief.jpg" alt="The morning brief for December 26, 2025" width="390" height="520" loading="lazy"></li>
+<li><div><h3>Pick a run off the mountain</h3><p>Open the map, choose a mountain and spin it around. Tap a run for its steepest angle, its drop and the way it faces. Tap bare snow to read the slope right there. Then see what Lump thinks of it.</p></div><img src="img/pick.jpg" alt="Lichtenberg Mountain in 3D with three runs drawn on it" width="390" height="520" loading="lazy"></li>
+<li><div><h3>Plan the way up and the way down</h3><p>On the topo map, <b>Way up</b> draws your skin track and <b>Way down</b> draws your line. <b>Suggest a track</b> finds an easy climb, but it knows nothing about avalanches. Checking what hangs above it is your job.</p></div><img src="img/plan.jpg" alt="A skin track drawn on the slope angle map" width="390" height="520" loading="lazy"></li>
+<li><div><h3>Climb, look around, decide</h3><p>The snow talks on the way up: hollow sounds, shooting cracks. At each loaded slope you choose to keep going or turn around. Turning around is a real way to win.</p></div><img src="img/choice.jpg" alt="A decision on the climb: keep going or turn around" width="390" height="520" loading="lazy"></li>
+<li><div><h3>Ski it</h3><p>Link turns in fresh snow to build your score, pop off rolls, and stick to your line for a bonus. Hold <b>Slope lens</b> to see angles and wind slab. If the slope lets go, ride out to the side.</p></div><img src="img/ski.jpg" alt="Skiing with the slope lens on" width="390" height="520" loading="lazy"></li>
+<li><div><h3>Find out if it was a good call</h3><p>The game shows what the weather station recorded, then judges your decision, not your luck. A clean run through bad terrain still gets called out. It all goes in your season log.</p></div><img src="img/reveal.jpg" alt="The end of the day, with what the weather did" width="390" height="520" loading="lazy"></li>
+</ol></section>
+
+<section id="controls"><h2>Controls</h2><div class="two">
+<div class="sheet"><h3>On a phone</h3><dl><dt>Hold left or right</dt><dd>Turn</dd><dt>Hold both sides</dt><dd>Brake</dd><dt>Pop</dt><dd>Jump</dd><dt>Slope lens</dt><dd>See angles and slab</dd><dt>Map button</dt><dd>Stop and check the map</dd></dl></div>
+<div class="sheet"><h3>On a keyboard</h3><dl><dt>Left, right</dt><dd>Turn</dd><dt>Up, down</dt><dd>Tuck, brake</dd><dt>Space</dt><dd>Jump</dd><dt>Shift</dt><dd>Slope lens</dd><dt>M, P, R</dt><dd>Map, pause, restart</dd></dl></div></div></section>
+
+<section id="features"><h2>Everything in the backpack</h2><ul class="bits">
+<li><b>Real days.</b> More than a hundred mornings from past winters, with the forecast as it was issued.</li>
+<li><b>Real mountains.</b> Ground and trees measured by laser from a plane.</li>
+<li><b>Runs on three mountains.</b> Stevens Pass north side, Yodelin and Lichtenberg.</li>
+<li><b>The big map.</b> Stevens to Snoqualmie from above, with what's playable and what's coming.</li>
+<li><b>Aspect dial.</b> Which way a run faces, with the day's loaded side marked in yellow.</li>
+<li><b>Slope color and photo maps.</b> Switch between angles and an aerial photo while you plan.</li>
+<li><b>Your own rating.</b> If you know that day's avalanche rating, set it and the mountain changes.</li>
+<li><b>Stay home.</b> Some days it's the best move on the board.</li>
+<li><b>Your skier.</b> Pick colors, a hat, skis and a pack. Only the airbag pack has an airbag.</li>
+<li><b>Season log.</b> Every call you made, good and bad. It stays on your device.</li>
+<li><b>Practice mountain.</b> A made-up hill with cliffs and jumps, new every day.</li>
+<li><b>Share.</b> Send a friend the same day on the same run.</li></ul></section>
+
+<section id="school"><h2>Lump's snow school</h2><p class="intro">Four things that make the game easier. They're real ideas from real backcountry skiing, but this is a game and not a course.</p>
+
+<div class="lab" id="angle"><div class="words"><h3>Steepness runs the show</h3><p>Most slab avalanches start on slopes between 30° and 45°. That's black diamond territory, which is also the fun stuff. Drag the slider.</p><input id="deg" type="range" min="10" max="60" value="24" aria-label="Slope angle in degrees"><p class="say" id="degSay" role="status"></p></div><div id="hill" aria-hidden="true"></div></div>
+
+<div class="lab" id="windy"><div class="words"><h3>Wind moves snow to the other side</h3><p>Wind scours one side of a ridge and piles that snow on the other. The pile is called wind slab, and it can sit there waiting for a skier. The sheltered side is the lee side, or the loaded side.</p><button class="btn" id="flip" type="button">Flip the wind</button><p class="say" id="windSay" role="status"></p></div><div id="ridge" aria-hidden="true"></div></div>
+
+<div class="lab" id="signs"><div class="words"><h3>When the snow talks, listen</h3><p>These are the big warning signs. Tap one.</p><div class="chips" role="group" aria-label="Warning signs"></div><p class="say" id="signSay" role="status"></p></div><span data-lump="wow" data-size="210" id="signLump"></span></div>
+
+<div class="lab" id="above"><div class="words"><h3>Look up, not just down</h3><p>You can stand on flat ground and still be in the way of a steep slope above you. In the game, the climb is where this gets people. Keep your track off the bottom of loaded slopes, and cross exposed spots one at a time.</p></div><div id="look" aria-hidden="true"></div></div>
+</section>
+
+<section id="quiz"><h2>Lump's pop quiz</h2><div class="cards"></div></section>
+
+<section id="real"><div class="sheet real"><h2>Want to do this for real?</h2><p>Playing this game does not make you ready for avalanche terrain. A class does. Everyone in your group needs a beacon, a shovel and a probe, and practice using them.</p>
+<p class="links"><a class="btn main" href="https://nwac.us/avalanche-awareness-classes/" target="_blank" rel="noopener">Find a class at NWAC</a><a class="btn" href="https://kbyg.org/" target="_blank" rel="noopener">Know Before You Go</a><a class="btn" href="https://nwac.us/" target="_blank" rel="noopener">Today's forecast</a></p></div></section>
+
+<section id="help"><h2>Something broken?</h2><p class="intro">Tap <b>Report a bug</b> at the bottom of any page or on the pause screen. It opens a short form on GitHub with your run, day and device filled in. You need a free GitHub account to send it.</p><p class="links"><a class="btn" data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml">Report a bug</a><a class="btn" href="https://github.com/Bmgaynor/sidecountry/issues/new?template=idea.yml">Suggest an idea</a></p></section>
+</main>
+<footer class="foot2 wrap"><p class="links"><a href="../index.html">Play</a><a href="../map/index.html">Map</a><a href="../how-to/index.html">How to play</a><a href="../log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml">Report a bug</a><a href="https://github.com/Bmgaynor/sidecountry/blob/main/CONTRIBUTING.md">Help build it</a></p>
+<p><strong>Game only. Not for trip planning.</strong> <a href="https://nwac.us/" target="_blank" rel="noopener">Today's real forecast: NWAC</a></p><p>Snow basics follow <a href="https://avalanche.ca/glossary/terms/slope-angle">Avalanche Canada</a> and the <a href="https://avalanche.state.co.us/basic-avalanche-safety-info">Colorado Avalanche Information Center</a>.</p></footer>
+<script type="module" src="../js/howto.js"></script></body></html>

@@ -1,0 +1,11 @@
+name: Suggest an idea
+description: A run, a feature, or something kooky
+title: "Idea: "
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What should we build?, placeholder: Let me ski with a dog. }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: What would it make better?, description: Planning is the heart of the game. Ideas that make planning richer or more fun go to the front. }

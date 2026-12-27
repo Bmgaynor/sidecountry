@@ -16,7 +16,7 @@ export function weighText(danger, run, windFrom) {
   const w = weigh(danger.level, run.rating), share = loadedShare(run.faces, windFrom), pct = Math.round(share * 10) * 10;
   const side = pct >= 90 ? 'Nearly all of it faces the loaded side' : pct >= 20 ? `About ${pct}% of it faces the loaded side` : 'It mostly faces away from the loaded side';
   const what = { fits: 'A reasonable match for the day', care: 'Worth a careful plan', no: 'Too much terrain for this danger. Pick something simpler, or stay home' }[w];
-  return { fit: w, text: `${RATING[run.rating]} terrain on a ${danger.name} day. ${what}. ${side}.` };
+  return { fit: w, mood: { fits: 'happy', care: 'side', no: 'nope' }[w], text: `${RATING[run.rating]} terrain on a ${danger.name} day. ${what}. ${side}.` };
 }
 export function dial(faces, windFrom = null, size = 92) {
   const load = windFrom == null ? [] : loadedSides(windFrom), R = 34, p = (r, d) => { const a = (d - 90) * Math.PI / 180; return `${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`; };

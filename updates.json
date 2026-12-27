@@ -1,10 +1,25 @@
 {
   "next": [
-    "More of what was observed each day last winter",
-    "Open your own GPX track on the map",
-    "A ski partner who follows and calls hazards"
+    "Race a friend's ghost with just a link",
+    "Save every line and score, with a backup file",
+    "More of what was observed each day last winter"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T05:09:00Z",
+      "version": "0.8",
+      "title": "Meet Lump, pick a mountain",
+      "done": [
+        "A map of Washington's east side, Stevens to Snoqualmie. Pick a mountain, spin it in 3D and choose your run",
+        "Two new runs: the Yodelin backside and Lichtenberg's southwest face",
+        "Every run now has its steepest angle, a terrain rating and a dial showing which way it faces and what the wind loaded",
+        "Lump, a mountain with opinions, tells you how your run fits the day",
+        "A how-to page with every feature, and Lump's snow school",
+        "Choose your skier: hat, jacket, pants, pack and skis",
+        "A new look for the whole site",
+        "Report a bug from any screen, and a guide for anyone who wants to help build the game"
+      ]
+    },
     {
       "time": "2026-12-27T03:31:00Z",
       "version": "0.7",

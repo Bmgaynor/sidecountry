@@ -1,1 +1,1 @@
-{"name":"sidecountry","private":true,"type":"module","scripts":{"test":"node --test","start":"npx serve ."}}
+{"name":"sidecountry","private":true,"type":"module","scripts":{"start":"npx serve .","test":"node --test","test:walk":"python3 tools/walkthrough.py","test:run":"python3 tools/runthrough.py","test:play":"python3 tools/walkthrough.py && python3 tools/runthrough.py && python3 tools/playtest.py"}}

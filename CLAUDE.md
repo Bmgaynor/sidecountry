@@ -10,23 +10,29 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/tour.js` the climb, its warning signs, and `verdict()`, which judges the decision and never the luck. Pure.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
+- `map/` + `js/atlas.js` the Stevens to Snoqualmie map and the 3D pick-a-run mountains. `js/runs.js` ratings, aspect dial, danger-plus-terrain rule. Data in `data/map/`, built by `tools/build_overview.py` (network) and `tools/build_runs.py` (offline, rerun it after changing lines). Mountains: `tools/mountains.json`. Areas: `tools/areas.json`.
+- `how-to/` + `js/howto.js` how to play. Every player-facing feature is listed there; add new ones. `SHOTS=1 python3 tools/runthrough.py` refreshes its pictures.
+- `look.css` shared colours, type, buttons. `js/lump.js` Lump. `js/skier.js` wardrobe. `js/version.js` version and bug link (must match the newest entry in `updates.json`).
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
 - `updates.json` feeds the progress page. `GOAL.md` says where this is heading.
 - GitHub issues drive the work. Labels set the order (see `GOAL.md`). Finish one with `Closes #N` in the commit message.
+- Friends contribute by pull request (`CONTRIBUTING.md`). Only Bradley merges. Issues from other people wait until Bradley labels them.
 - To propose ideas, append to `.github/ideas.json` with label `idea`; a workflow opens the issues.
 
 ## Design rules
 - Reading terrain is the game. Whoever reads wind and slope angle must do better than whoever does not; `npm test` asserts it.
 - +z is downhill and +x is the skier's LEFT.
 - Must play well on a phone with touch, and stay at 60 fps on a mid-range one.
-- Text is plain and short. Two accents: rope yellow and patrol red. Barlow Condensed.
+- Text is plain and short. Two accents: rope yellow and patrol red. Bagel Fat One for headings and main buttons, Barlow Condensed for everything else.
+- The feel is fun and kooky, but clean and polished. Lump the mountain is the voice of it: he reacts to plans, with dry jokes. Lump and jokes never appear when someone is caught or buried.
+- Teach real backcountry ideas where it's fun, from public safety sources (Avalanche Canada, CAIC, NWAC pages), and always point to a real class.
 - Never present the game as avalanche training. Handle burial soberly: no gore, no jokes.
 - Original art and sound only. Real Stevens Pass place names and public data are fine; no logos, no copied photos, guidebook text or site designs.
 - The MVP is the Stevens Pass zone. Real terrain must always carry "Game only. Not for trip planning." plus a link to the current NWAC forecast. Past conditions are always labelled with their date.
 
 ## Before every push
 1. `npm test`
-2. `python3 tools/playtest.py` (needs Playwright and Chrome), then look at the screenshots.
+2. `npm run test:play` (walkthrough, run-through, playtest; needs Playwright and Chrome), then look at the screenshots.
 3. Never push if either fails. Revert instead.
 
 ## Stevens Pass rules
@@ -37,5 +43,6 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - Forecasts are National Weather Service text (public domain) as issued before 7 AM that day, shown unaltered with the issue time and credit. Do not take NWAC forecasts from the Wayback Machine or any mirror.
 - A player may enter their own rating for a day (`read(days, day, mine, nws)`). It stays on their device.
 - Always check lidar coverage in the build log (`lidar cover`). Blank areas are missing data, not open slopes. `estimated` trees come from the aerial photo and must be labelled in the game.
+- Run angles are measured on our lidar, never copied from a guidebook. Do not reproduce a guidebook's run list, names or numbers.
 - Say what is invented: wind on days when the forecast gives no direction, and every sign met on the climb.
 - The suggested skin track knows nothing about avalanches, on purpose. Never present it as safe.
