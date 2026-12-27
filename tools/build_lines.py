@@ -1,7 +1,7 @@
 """Runs in GitHub Actions. Builds each ski line in tools/line_defs.json from public data:
 ground and every tree from USGS 3DEP lidar (2022, public domain), an aerial photo and place names from The National Map.
 Local frame: +z runs from the top point to the bottom point, +x is the skier's left. See CLAUDE.md for places that are off limits."""
-import io, json, math, os, sys, time
+import gzip, io, json, math, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import laspy, numpy as np, requests
 from PIL import Image
@@ -80,6 +80,19 @@ def stretch(d, has):
         rows.append(i[q]); cols.append(j[q]); vals.append(-np.ones(q.sum())); rhs[i[~q]] += d[r[ok], c[ok]][~q]
     A = csr_matrix((np.concatenate(vals + [deg]), (np.concatenate(rows + [np.arange(m)]), np.concatenate(cols + [np.arange(m)]))), (m, m)); out[~has] = spsolve(A, rhs); return out
 
+FINE, UNIT = 2, .02
+def fine(ground, X, Z, y, W, H):
+    """The small shapes the 5 m grid averages away: rolls, gullies, ledges. Each 2 m cell is moved off the 5 m surface by what the lidar
+    says there. Where no pulse reached the ground (thick trees) it eases back to the 5 m surface, so nothing is invented."""
+    w, h = W // FINE + 1, H // FINE + 1; coarse = lambda z, x: map_coordinates(ground, [z / STEP, x / STEP], order=1, mode='nearest')
+    i = ((Z / FINE).round().astype(int), (X / FINE).round().astype(int)); s, n = np.zeros((h, w)), np.zeros((h, w)); np.add.at(s, i, y - coarse(Z, X)); np.add.at(n, i, 1); n = np.minimum(n, 4) / 4 / np.maximum(n, 1) * (n > 0) * n
+    r = np.where(n > 0, s / np.maximum(np.bincount(i[0] * w + i[1], minlength=w * h).reshape(h, w), 1), 0); near = gaussian_filter(n, 1.5); wide = gaussian_filter(r * n, 1.5) / np.maximum(near, 1e-6) * np.minimum(1, near / .15)
+    zz, xx = np.mgrid[0:h, 0:w] * FINE; g = coarse(zz.astype(float), xx.astype(float)) + n * r + (1 - n) * wide; base = float(np.floor(g.min())); q = np.round((g - base) / UNIT); assert q.max() < 65536
+    print('   fine', w, h, 'measured %.2f' % (n > 0).mean(), 'rms change %.2f' % np.std(g - coarse(zz.astype(float), xx.astype(float))), flush=True); return q.astype('<u2'), dict(step=FINE, w=w, h=h, base=base, unit=UNIT)
+def pack(q):
+    """Differences across, then down, low bytes then high bytes, zipped. js/fine.js undoes it."""
+    d = np.diff(q, axis=1, prepend=np.zeros((q.shape[0], 1), 'u2')).astype('u2'); d = np.diff(d, axis=0, prepend=np.zeros((1, q.shape[1]), 'u2')).astype('<u2'); b = d.tobytes(); return gzip.compress(b[::2] + b[1::2], 9, mtime=0)
+
 os.makedirs('data/lines', exist_ok=True); out = []; only = sys.argv[1:]
 old = {l['id']: l for l in json.load(open('data/lines.json'))} if os.path.exists('data/lines.json') else {}
 for l in json.load(open('tools/line_defs.json')):
@@ -92,7 +105,7 @@ for l in json.load(open('tools/line_defs.json')):
     corner = [a + left * x + u * z for x in (-HALF, HALF) for z in (-PRE, L + POST)]; mx, my = utm_merc.transform(*np.array(corner).T)
     k0 = 1 / math.cos(math.radians(l['top'][0])); W, H = 2 * HALF, int((PRE + L + POST) // STEP) * STEP; gw, gh = W // STEP + 1, H // STEP + 1
     print(l['id'], 'length', round(L), 'azimuth', round(az), flush=True)
-    top = np.full((H + 1, W + 1), -np.inf, 'f4'); ground = np.full((gh, gw), np.nan); seen = np.zeros((gh // 4 + 1, gw // 4 + 1), bool); pts = 0
+    top = np.full((H + 1, W + 1), -np.inf, 'f4'); ground = np.full((gh, gw), np.nan); seen = np.zeros((gh // 4 + 1, gw // 4 + 1), bool); pts = 0; shots = []
     zs, xs = np.mgrid[0:gh, 0:gw] * STEP; reg = region(a[0] + left[0] * (xs - HALF) + u[0] * (zs - PRE), a[1] + left[1] * (xs - HALF) + u[1] * (zs - PRE))
     for sv in surveys:
         if seen.all(): break
@@ -101,21 +114,23 @@ for l in json.load(open('tools/line_defs.json')):
             if dep and sv.cube / 2 ** (dep - 1) / sv.span < .7 * k0: continue            # about 0.7 m point spacing is enough
             e, n = merc_utm.transform(x + s / 2, y + s / 2); q = np.array([e, n]) - a; r = s / k0 * .71
             if abs(q @ left) < HALF + r and -PRE - r < q @ u < L + POST + r: keep.append(k)
-        t1 = np.full_like(top, -np.inf); gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); hit = np.zeros_like(seen, int)
+        mine = []; t1 = np.full_like(top, -np.inf); gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); hit = np.zeros_like(seen, int)
         with ThreadPoolExecutor(20) as ex:
             for p in ex.map(sv.fetch, keep):
                 if p is None: continue
                 e, n = merc_utm.transform(p[0], p[1]); X = (e - a[0]) * left[0] + (n - a[1]) * left[1] + HALF; Z = (e - a[0]) * u[0] + (n - a[1]) * u[1] + PRE
                 ok = (X >= 0) & (X < W) & (Z >= 0) & (Z < H) & ~np.isin(p[3], (7, 13, 14, 15, 16, 17, 18)); X, Z, y, c = X[ok], Z[ok], p[2][ok], p[3][ok]; pts += len(X)
                 np.maximum.at(t1, (Z.round().astype(int), X.round().astype(int)), y); np.add.at(hit, ((Z / 20).astype(int), (X / 20).astype(int)), 1)
-                g = np.isin(c, (2, 9)); i = ((Z[g] / STEP).round().astype(int), (X[g] / STEP).round().astype(int)); np.add.at(gs, i, y[g]); np.add.at(gn, i, 1)
+                g = np.isin(c, (2, 9)); mine.append((X[g], Z[g], y[g])); i = ((Z[g] / STEP).round().astype(int), (X[g] / STEP).round().astype(int)); np.add.at(gs, i, y[g]); np.add.at(gn, i, 1)
         new = (hit > 40) & ~seen; big = np.kron(new, np.ones((20, 20), bool))[:H + 1, :W + 1]; big = np.pad(big, ((0, H + 1 - big.shape[0]), (0, W + 1 - big.shape[1])), 'edge'); top = np.where(big, t1, top)
         cell = np.kron(new, np.ones((4, 4), bool))[:gh, :gw]; has = (gn > 0) & cell; ground = np.where(has, gs / np.maximum(gn, 1), ground); seen |= new
+        if mine: mx_, mz_, my_ = (np.concatenate(v) for v in zip(*mine)); ok = new[(mz_ / 20).astype(int), (mx_ / 20).astype(int)]; shots.append((mx_[ok], mz_[ok], my_[ok]))
         if has.any(): off = np.median((ground - reg)[has]); print('  ', sv.name, 'nodes', len(keep), 'adds %.2f' % new.mean(), 'offset %.2f' % off, flush=True); assert abs(off) < 12
     has = ~np.isnan(ground); ground = np.where(has, ground, reg + stretch(np.where(has, ground - reg, 0), has)); inside = seen[:H // 20, :W // 20]; cover = float(inside.mean())
     zz, xx = np.mgrid[0:H + 1, 0:W + 1]; chm = top - map_coordinates(ground, [zz / STEP, xx / STEP], order=1, mode='nearest'); chm[~np.isfinite(chm)] = 0; chm = np.clip(chm, 0, None); chm[chm > 65] = 0
     tr = tops(chm); print('  points', pts, 'lidar cover %.3f' % cover, 'trees', len(tr), 'median h', np.median(tr[:, 2]).round(1), 'max', tr[:, 2].max().round(1), 'canopy %.2f' % (chm > 3.5).mean(), flush=True)
     np.round(ground * 10).astype('<u2').tofile(f"data/lines/{l['id']}.u16")
+    fq, fm = fine(ground, *(np.concatenate(v) for v in zip(*shots)), W, H); blob = pack(fq); open(f"data/lines/{l['id']}.fine", 'wb').write(blob); print('   fine file', len(blob), flush=True)
     # Aerial photo at 2 m per pixel
     zz, xx = np.mgrid[0:H:2, 0:W:2]; mx, my = utm_merc.transform(a[0] + left[0] * (xx - HALF) + u[0] * (zz - PRE), a[1] + left[1] * (xx - HALF) + u[1] * (zz - PRE)); E = 2 * math.pi * 6378137; px, py = (mx / E + .5) * 2 ** 16 * 256, (.5 - my / E) * 2 ** 16 * 256
     img = np.zeros((*zz.shape, 3), 'u1'); tx, ty = (px // 256).astype(int), (py // 256).astype(int); good = True
@@ -143,6 +158,6 @@ for l in json.load(open('tools/line_defs.json')):
         q = np.array(to_utm.transform(lo, la)) - a; x, z = q @ left, q @ u
         if abs(x) < HALF - 60 and -60 < z < L + 100: near.append([nm, round(x), round(z)])
     j0, i0 = PRE // STEP, HALF // STEP; ft = lambda j: ground[j, i0] * 3.2808
-    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), cover=round(cover, 3), estimated=est, photo=good, names=near, built=want))
+    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), cover=round(cover, 3), estimated=est, photo=good, names=near, fine=fm, built=want))
     print('  ', out[-1]['topFt'], 'ft drop', out[-1]['dropFt'], near, 'photo', good, '%.0fs' % (time.time() - t0), flush=True)
 json.dump(out, open('data/lines.json', 'w'), indent=1)
