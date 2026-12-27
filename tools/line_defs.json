@@ -117,5 +117,56 @@
   "car": "Yodelin, up Nason Creek",
   "walk": 2.4,
   "note": "A broad face above Lake Valhalla. Steep at the top, then it eases."
+ },
+ {
+  "id": "mcc-s",
+  "name": "McCausland south side",
+  "top": [
+   47.79683,
+   -121.1036
+  ],
+  "bottom": [
+   47.7909,
+   -121.1009
+  ],
+  "end": "Lake Valhalla",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 3.7,
+  "note": "Short and steep, straight down to a frozen lake. The sun gets here early."
+ },
+ {
+  "id": "mcc-n",
+  "name": "McCausland north bowl",
+  "top": [
+   47.79683,
+   -121.1036
+  ],
+  "bottom": [
+   47.8075,
+   -121.1005
+  ],
+  "end": "Valley floor",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 3.5,
+  "note": "Shady and long. A steep bowl off the summit that eases into rolling benches."
+ },
+ {
+  "id": "mcc-e",
+  "name": "McCausland east side",
+  "top": [
+   47.79683,
+   -121.1036
+  ],
+  "bottom": [
+   47.797,
+   -121.089
+  ],
+  "end": "Smithbrook",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 2.8,
+  "note": "Rolls and benches through scattered trees. The easiest way off the top, with small cliffs to dodge."
  }
 ]
