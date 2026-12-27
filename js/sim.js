@@ -237,7 +237,7 @@ export class Sim {
     if (this.passed.some(q => q.k === k)) return; const side = (dx * v.z - dz * v.x) / sp, now = this.time; this.passed = this.passed.filter(q => now - q.t < 0.45);
     const o = this.passed.find(q => q.side * side < 0 && !q.used && Math.abs(q.side) + Math.abs(side) < GAP); this.passed.push({ k, side, t: now, used: !!o }); if (!o || now - this.gapT < 0.4) return;
     o.used = true; const wide = Math.abs(o.side) + Math.abs(side); this.row = now - this.gapT < 4 ? this.row + 1 : 1; this.gapT = now; this.gaps++;
-    this.add((50 + (GAP - wide) * 40) * Math.min(1.6, sp / 11) * Math.min(2, this.row), this.row > 1 ? `${this.row} tree gaps` : 'Tree gap');
+    this.add((50 + Math.min(2.2, GAP - wide) * 40) * Math.min(1.6, sp / 11) * Math.min(2, this.row), this.row > 1 ? `${this.row} tree gaps` : 'Tree gap');
   }
 
   track(dt) {

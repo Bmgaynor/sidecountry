@@ -2,13 +2,15 @@
 import { CELL, GATE_HALF, LANE } from './terrain.js';
 
 import { SURFACE } from './corn.js';
+import { BANDS } from './settings.js';
 import { FT, GATE, datum, spot, analyse, addPoint, band } from './plan.js';
 import { RADIUS, safeSpots } from './safe.js';
 import { place, trackText, wayDown } from './gpx.js';
 import { TAPS, dig, force, pitSpot, pitText } from './pit.js';
 import { addUp, analyseUp, clock, events, reached, suggest, upStart } from './tour.js';
-const $ = id => document.getElementById(id), BAND = ['', '#fadb40', '#f58c21', '#db2924', '#5c296b'], INK = '#14202e';
+const $ = id => document.getElementById(id), INK = '#14202e';
 
+let BAND = BANDS.stock; export const setBands = alt => { BAND = alt ? BANDS.alt : BANDS.stock; };
 export class PlanMap {
   constructor() {
     this.base = $('mapBase'); this.top = $('mapTop'); this.pts = [{ ...GATE }]; this.ups = []; this.mode = 'look'; this.shade = true; this.photo = false; this.job = 0;

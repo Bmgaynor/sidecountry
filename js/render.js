@@ -15,7 +15,7 @@ export class Renderer {
     this.cam = new T.PerspectiveCamera(62, 1, 0.3, 2400);
     this.hemi = new T.HemisphereLight(0xcfe0ff, 0xb4c4e6, 2.0); this.scene.add(this.hemi);
     const sun = this.sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
-    this.lens = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.thaw = { value: 0 };
+    this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.thaw = { value: 0 };
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0;
@@ -67,11 +67,11 @@ export class Renderer {
   materials() {
     const m = this.snowMat = new T.MeshLambertMaterial({ color: 0xf1f5ff });
     m.onBeforeCompile = s => {
-      s.uniforms.uLens = this.lens; s.uniforms.uGroom = this.groom; s.uniforms.uFlat = this.flat; s.uniforms.uThaw = this.thaw;
+      s.uniforms.uLens = this.lens; s.uniforms.uAlt = this.alt; s.uniforms.uGroom = this.groom; s.uniforms.uFlat = this.flat; s.uniforms.uThaw = this.thaw;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 info; varying vec3 vInfo; varying vec3 vW;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=info; vW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vInfo; varying vec3 vW; uniform float uLens, uGroom, uFlat, uThaw;
+        varying vec3 vInfo; varying vec3 vW; uniform float uLens, uGroom, uFlat, uThaw, uAlt;
         float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -91,6 +91,9 @@ export class Renderer {
         if(uLens>.001){ float a=vInfo.x; vec3 c=vec3(.93,.95,.98);
           c=mix(c,vec3(.98,.86,.25),smoothstep(26.6,27.4,a)); c=mix(c,vec3(.96,.55,.13),smoothstep(29.6,30.4,a));
           c=mix(c,vec3(.86,.16,.14),smoothstep(34.6,35.4,a)); c=mix(c,vec3(.36,.16,.42),smoothstep(44.6,45.4,a));
+          if(uAlt>.5){ c=vec3(.93,.95,.98); vec2 g=vW.xz*.55, d=abs(fract(g)-.5); float close=1.-smoothstep(60.,140.,dist);
+            c=mix(c,vec3(1.,.79,.22),smoothstep(26.6,27.4,a)); c=mix(c,vec3(.12,.45,.78),smoothstep(29.6,30.4,a)); c=mix(c,vec3(.015,.115,.52),smoothstep(34.6,35.4,a)); c=mix(c,vec3(.01,.006,.036),smoothstep(44.6,45.4,a));
+            float bars=step(.36,d.y)*step(30.,a)*(1.-step(35.,a)), dots=step(length(d),.2)*step(35.,a)*(1.-step(45.,a)), cross_=max(step(.42,d.x),step(.42,d.y))*step(45.,a); c=mix(c,vec3(.93,.95,.98),max(bars*.75,max(dots,cross_*.8))*close); }
           float hatch=step(.62,fract((vW.x+vW.z)*.42)); c=mix(c,vec3(.05,.04,.10),hatch*smoothstep(.12,.3,load)*.85);
           float e=vW.y/10., w=fwidth(e); float line=1.-smoothstep(w*.8,w*1.8,abs(fract(e-.5)-.5));
           c*=1.-.35*line*(1.-smoothstep(150.,300.,dist)); diffuseColor.rgb=mix(diffuseColor.rgb,c,uLens*.86); }`);

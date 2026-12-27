@@ -18,7 +18,8 @@ import { Audio } from './audio.js';
 import { timber, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
 import { HOURS } from './corn.js';
-import { PlanMap } from './planmap.js';
+import { PlanMap, setBands } from './planmap.js';
+import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -149,6 +150,13 @@ function newDay(n) { st.hour = 0; const i = st.list.indexOf(st.day) + n; if (st.
 function newZone() { if (st.on) { st.hour = 0; st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', link()); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
 
+// Settings: colors, size and keys
+let set = parseSettings(store.get('settings')), setFrom = 'title', asking = null;
+function apply() { body.classList.toggle('alt', set.alt); body.classList.toggle('big', set.big); setBands(set.alt); if (r) r.alt.value = set.alt ? 1 : 0; $('oAlt').setAttribute('aria-checked', set.alt); $('oBig').setAttribute('aria-checked', set.big); const c = Object.entries(ACTIONS), k = q => keyName(set.keys[q]);
+  $('keyList').replaceChildren(...c.map(([a, [name]]) => { const b = document.createElement('button'), e = document.createElement('b'), s = document.createElement('span'); b.type = 'button'; b.dataset.act = a; s.textContent = name; e.textContent = asking === a ? 'Press a key' : k(a); b.className = asking === a ? 'wait' : ''; b.append(s, e); b.onclick = () => { asking = a; apply(); $('keyList').querySelector(`[data-act=${a}]`).focus(); }; return b; }));
+  document.querySelector('.keyboard').replaceChildren(...[['left', ''], ['right', 'turn'], ['tuck', 'tuck'], ['brake', 'brake'], ['skid', 'skid'], ['pop', 'jump'], ['lens', 'slope lens'], ['map', 'map']].flatMap(([a, t]) => { const e = document.createElement('kbd'); e.textContent = { Left: '←', Right: '→', Up: '↑', Down: '↓', 'Left shift': 'Shift' }[k(a)] || k(a); return [e, ` ${t} `]; })); }
+function change(o) { set = { ...set, ...o }; store.set('settings', JSON.stringify(set)); apply(); }
+function settings() { setFrom = state; asking = null; apply(); $('keySay').textContent = 'Choose one, then press the key you want.'; setState('settings'); $('setBack').focus({ preventScroll: true }); $('settings').scrollTop = 0; }
 let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, ms); }
 
 // A controller: stick to steer, left trigger brakes, right trigger tucks. In menus, A presses and the pad moves between buttons
@@ -157,9 +165,9 @@ function pads(dt) {
   const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
   if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
   if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', guest: 'guest', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', settings: 'settings', guest: 'guest', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
-  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet') title(); }
+  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet') title(); else if (state === 'settings') setState(setFrom); }
 }
 function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
@@ -245,7 +253,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(runs|log|skier|kind|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(runs|log|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -323,16 +331,19 @@ function pause(on) { if (on && state === 'play') { setState('pause'); $('resume'
 
 if (r) {
   addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey) return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && state === 'play') e.preventDefault();
-    if (e.repeat) return; keys.add(e.code);
+    if (asking && state === 'settings') { e.preventDefault(); const a = asking, b = e.code === 'Escape' ? set.keys : bind(set.keys, a, e.code); asking = null; $('keySay').textContent = e.code === 'Escape' ? 'No change.' : b === set.keys ? 'That key cannot be used. Try another.' : `${ACTIONS[a][0]} is now ${keyName(b[a])}.`; change({ keys: b }); $('keyList').querySelector(`[data-act=${a}]`).focus(); return; }
+    if (e.metaKey || e.ctrlKey && !Object.values(set.keys).includes(e.code) || state === 'settings' && e.code !== 'Escape') return; const code = translate(set.keys, e.code);
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Slash', 'Quote', 'Backspace'].includes(e.code) && state === 'play') e.preventDefault();
+    if (e.repeat) return; keys.add(code);
+    if (state === 'settings') { setState(setFrom); return; }
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else closeMap(false); }
-    else if (e.code === 'Escape' || e.code === 'KeyP') pause(state === 'play');
-    if (e.code === 'KeyF') askWait();
-    if (e.code === 'KeyM' && !map.hole) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
-    if (e.code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
+    else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
+    if (code === 'KeyF') askWait();
+    if (code === 'KeyM' && !map.hole) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
+    if (code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
   });
-  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('keyup', e => { keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
+  apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
   addEventListener('hashchange', () => { if (location.hash.startsWith('#watch=')) location.reload(); });
   addEventListener('blur', () => { keys.clear(); pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });

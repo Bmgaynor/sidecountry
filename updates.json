@@ -1,9 +1,20 @@
 {
   "next": [
-    "Accessibility: colour-blind lens, remappable keys, larger display",
-    "Split run: two players on one screen"
+    "Split run: two players on one screen",
+    "Polish and speed on phones"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:25:00Z",
+      "version": "0.26",
+      "title": "Settings",
+      "done": [
+        "New Settings screen, at the bottom of the start screen and in the pause menu",
+        "Clear slope colors: yellow to dark blue, with a pattern for each step on the slope lens. Easier if red and green look alike to you",
+        "Larger text and buttons",
+        "Choose your own keys. If two actions want the same key, they trade"
+      ]
+    },
     {
       "time": "2026-12-27T11:24:00Z",
       "version": "0.25",

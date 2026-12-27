@@ -18,6 +18,7 @@ import { Thaw, cornDay, evening, sun, sunOn, surface } from '../js/corn.js';
 import { weather, weatherText } from '../js/weather.js';
 import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { IDLE, fresh, readPad } from '../js/pad.js';
+import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
@@ -368,4 +369,9 @@ test('a controller steers smoothly, ignores drift, and odd devices are left alon
   assert.equal(readPad([]), IDLE); assert.equal(readPad(null), IDLE); assert.equal(readPad([null, { axes: [], buttons: [] }]), IDLE);
   assert.equal(readPad([p([0.1, 0])]).steer, 0); assert.equal(readPad([p([1, 0])]).steer, 1); assert.equal(readPad([p([-1, 0])]).steer, -1); const half = readPad([null, p([0.5, 0])]).steer; assert.ok(half > 0.2 && half < 0.6); assert.equal(readPad([p([NaN, 0])]).steer, 0);
   const q = readPad([p([0, 0], [0, 6, 7, 14])]); assert.ok(q.brake && q.tuck && q.pop && q.steer === -1); const hit = fresh(q, readPad([p([0, 0], [6])])); assert.ok(hit('tuck') && !hit('brake'));
+});
+test('keys can be changed or traded, and settings survive bad data', () => {
+  let k = bind(STOCK_KEYS, 'left', 'KeyJ'); assert.equal(translate(k, 'KeyJ'), 'ArrowLeft'); assert.equal(translate(k, 'KeyA'), 'KeyA'); k = bind(k, 'right', 'KeyX'); assert.equal(k.skid, 'ArrowRight'); assert.equal(translate(k, 'KeyX'), 'ArrowRight'); assert.equal(translate(k, 'ArrowRight'), 'KeyX');
+  assert.equal(bind(k, 'left', 'Escape'), k); assert.equal(bind(k, 'nope', 'KeyQ'), k); assert.deepEqual(parseSettings('{oops'), cleanSettings()); assert.deepEqual(cleanSettings({ keys: { left: 'KeyX' } }).keys, STOCK_KEYS, 'two actions on one key is not a setup'); assert.equal(cleanSettings({ keys: { left: '<b>' } }).keys.left, 'ArrowLeft'); assert.equal(keyName('ShiftLeft'), 'Left shift');
+  const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0), a = BANDS.alt.slice(1).map(lum); for (let i = 1; i < a.length; i++) assert.ok(a[i] < a[i - 1] - 35, 'each step is clearly darker than the last');
 });
