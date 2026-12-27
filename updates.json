@@ -1,10 +1,21 @@
 {
   "next": [
-    "A ski partner who follows and calls hazards",
     "More Stevens Pass lines",
-    "Open your own GPX track on the map"
+    "Open your own GPX track on the map",
+    "A snowpack test before you drop in"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T07:55:00Z",
+      "version": "0.13",
+      "title": "Meet Robin",
+      "done": [
+        "Robin, a ski partner, follows your track and pulls up beside you when you stop",
+        "Robin calls out what looks loaded: left, right or straight ahead",
+        "Ask Robin to wait, ski to the next safe spot or the bottom, and get a bonus for going one at a time",
+        "Rather go alone? Switch it off under Your skier"
+      ]
+    },
     {
       "time": "2026-12-27T07:45:00Z",
       "version": "0.12",

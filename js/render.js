@@ -162,11 +162,11 @@ export class Renderer {
   }
 
   // Another skier on the hill: the same body in see-through blue, posed simply
-  setGhost(sim, look) {
+  setGhost(sim, look, solid = false) {
     if (this.ghost) { this.scene.remove(this.ghost); this.ghost.traverse(m => m.geometry?.dispose()); } this.ghost = null; this.ghostSim = sim; if (!sim) return;
     const keep = {}, parts = ['skier', 'leanG', 'body', 'skis', 'thighs', 'torso', 'arms', 'bag']; for (const k of parts) keep[k] = this[k];
     this.skier = null; this.makeSkier(look); const g = this.ghost = this.skier, mat = this.ghostMat ??= new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.55, emissive: 0x2f5fc4, emissiveIntensity: 0.45, depthWrite: false });
-    g.traverse(m => { if (m.isMesh && m !== this.bag) m.material = mat; }); this.ghostLean = this.leanG; this.torso.rotation.x = 0.5; for (const a of this.arms) a.rotation.x = -0.4; Object.assign(this, keep);
+    if (!solid) g.traverse(m => { if (m.isMesh && m !== this.bag) m.material = mat; }); this.ghostLean = this.leanG; this.torso.rotation.x = 0.5; for (const a of this.arms) a.rotation.x = -0.4; Object.assign(this, keep);
   }
   poseGhost() {
     const s = this.ghostSim, g = this.ghost; if (!g) return; const n = this.t.grad(s.p.x, s.p.z); g.position.set(s.p.x, s.p.y, s.p.z);

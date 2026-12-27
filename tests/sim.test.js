@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { BONUS, RADIUS, safeAt, safeSpots } from '../js/safe.js';
+import { Partner } from '../js/partner.js';
 import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
 import { VERSION } from '../js/version.js';
 import { STOCK, parse } from '../js/skier.js';
@@ -220,4 +221,14 @@ test('safe spots are gentle, clear above, and stopping in one banks the score', 
   assert.equal(at(false).bank, 0, 'skiing through is not stopping'); assert.equal(at(true, false).bank, 0);
   // An airbag only costs what was not banked
   a.score = a.bank + 1000; const held = a.bank; a.bury = 1; a.airbag = true; a.p.y = t.height(a.p.x, a.p.z); a.snow = Array.from({ length: 6 }, () => ({ x: a.p.x, z: a.p.z, vx: 6, vz: 6, r: 2, k: 1, life: 1 })); a.debris(1 / 120); assert.equal(Math.round(a.score), Math.round(held + 600)); assert.ok(RADIUS > 8);
+});
+test('a partner follows, waits when asked, calls the loaded side and keeps quiet in a slide', () => {
+  const l = lines.find(q => q.id === 'licht-ne'), day = '2025-12-26', t = new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id)), s = new Sim(t.seed, t), p = new Partner(s), said = []; let inp = {}, worst = 0;
+  for (let i = 0; i < 40 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, true); s.step(inp); if (i % 2) { p.step(1 / 60); const m = p.say(1 / 60); if (m) said.push(m); worst = Math.max(worst, p.far); } }
+  assert.ok(worst < 75 && p.at > 100, `within reach, ${worst | 0} m at most`); assert.ok(said.length < 6, 'does not nag');
+  s.v = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 1200; i++) { s.step({ brake: true }); if (i % 2) p.step(1 / 60); } assert.ok(p.canAsk, `pulls up beside you, ${p.far}`); assert.ok(p.ask()); const at = { ...p.p };
+  assert.equal(p.call(), false, 'no credit for not moving'); s.p.z += 90; for (let i = 0; i < 60; i++) p.step(1 / 60); assert.ok(Math.hypot(p.p.x - at.x, p.p.z - at.z) < 0.5, 'stays put'); assert.ok(p.call()); assert.equal(p.solo, 1);
+  // Left and right are the skier's own, checked against the map
+  const q = new Partner(s); let seen = 0; for (let z = 100; z < l.length - 100; z += 20) for (const x of [-120, -60, 0, 60, 120]) { q.sim = { p: { x, z }, heading: 0, speed: 9, nearest: 999 }; q.quiet = q.look = 0; const m = q.say(0.1); if (!m) continue; seen++; const side = k => [30, 45, 60].filter(d => spot(t, x + Math.sin(k) * d, z + Math.cos(k) * d).suspect).length >= 2; if (/^Loaded left/.test(m)) assert.ok(side(0.6) && !side(-0.6)); if (/^Loaded right/.test(m)) assert.ok(side(-0.6) && !side(0.6)); }
+  assert.ok(seen > 3); q.sim = { ...q.sim, nearest: 50 }; q.quiet = q.look = 0; assert.equal(q.say(0.1), '');
 });
