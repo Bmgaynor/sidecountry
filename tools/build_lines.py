@@ -85,7 +85,7 @@ for l in json.load(open('tools/line_defs.json')):
         e, n = merc_utm.transform(x + s / 2, y + s / 2); q = np.array([e, n]) - a; r = s / k0 * .71
         if abs(q @ left) < HALF + r and -PRE - r < q @ u < L + POST + r: keep.append(k)
     print(l['id'], 'length', round(L), 'azimuth', round(az), 'nodes', len(keep), flush=True)
-    W, H = 2 * HALF, int(PRE + L + POST); top = np.full((H + 1, W + 1), -np.inf, 'f4'); gw, gh = W // STEP + 1, H // STEP + 1; gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); pts = 0
+    W, H = 2 * HALF, int((PRE + L + POST) // STEP) * STEP; top = np.full((H + 1, W + 1), -np.inf, 'f4'); gw, gh = W // STEP + 1, H // STEP + 1; gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); pts = 0
     with ThreadPoolExecutor(20) as ex:
         for p in ex.map(fetch, keep):
             if p is None: continue
