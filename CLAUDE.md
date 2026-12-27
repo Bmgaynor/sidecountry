@@ -21,7 +21,8 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/gpx.js` reads a player's own GPX track, finds its run and turns the descent into a plan. Pure. The track stays in localStorage (`sidecountry.gpx`): never uploaded, never in backups.
 - `js/goals.js` season goals: marks earned by good calls only, kept in `sidecountry.goals`. Pure.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
-- `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
+- `js/pace.js` trades sharpness for speed on slow phones. Pure.
+- `js/render.js` Three.js view of a Sim. Ground is built a few rows a frame and trees are readied ahead (`stream`); keep long work out of a single frame. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `map/` + `js/atlas.js` the Stevens to Snoqualmie map and the 3D pick-a-run mountains. `js/runs.js` ratings, aspect dial, danger-plus-terrain rule. Data in `data/map/`, built by `tools/build_overview.py` (network) and `tools/build_runs.py` (offline, rerun it after changing lines). Mountains: `tools/mountains.json`. Areas: `tools/areas.json`.
 - `js/relief.js` ridge shadows and wind sides on the 3D mountains' height grids. Pure, from the brief, date and clock only.
 - `how-to/` + `js/howto.js` how to play. Every player-facing feature is listed there; add new ones. `SHOTS=1 python3 tools/runthrough.py` refreshes its pictures.

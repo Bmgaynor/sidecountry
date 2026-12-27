@@ -5,6 +5,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T14:30:00Z",
+      "version": "0.30",
+      "title": "Smoother on phones",
+      "done": [
+        "Fewer hitches while you ski. The ground and trees ahead are now readied a little at a time",
+        "Phones that hold the browser to 30 frames a second to save battery no longer get a blurry picture"
+      ]
+    },
+    {
       "time": "2026-12-27T14:10:00Z",
       "version": "0.29",
       "title": "Season goals",

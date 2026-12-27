@@ -3,6 +3,7 @@ import { STOCK, SWATCH } from './skier.js';
 import { RADIUS } from './safe.js';
 import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
 import { CLEAR } from './weather.js';
+import { Pace } from './pace.js';
 
 const TILE = 48, N = TILE / CELL;
 const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize(), PALE = new T.Color(0xe2e7f0), VIOLET = new T.Color(0xb9b0e6);
@@ -18,7 +19,7 @@ export class Renderer {
     this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.thaw = { value: 0 };
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.resize();
   }
 
@@ -28,10 +29,7 @@ export class Renderer {
     this.cam.aspect = w / h; this.baseFov = w < h ? 74 : 60; this.cam.updateProjectionMatrix();
   }
   // Drop resolution on slow devices rather than dropping frames.
-  adapt(ms) {
-    this.slow = this.slow * 0.97 + ms * 0.03;
-    if (this.slow > 24 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.slow = 16; this.resize(); }
-  }
+  adapt(ms) { if (this.pace?.dpr !== this.dpr) this.pace = new Pace(this.dpr); if (this.pace.see(ms)) { this.dpr = this.pace.dpr; this.resize(); } }
 
   sky() {
     const mat = new T.ShaderMaterial({
@@ -325,45 +323,50 @@ export class Renderer {
     return G;
   }
 
-  chunk(cx, cz) {
-    const t = this.t, S = N + 1, pos = new Float32Array(S * S * 3), nor = new Float32Array(S * S * 3), info = new Float32Array(S * S * 3), idx = [];
-    for (let j = 0, k = 0; j < S; j++) for (let i = 0; i < S; i++, k++) {
-      const ix = cx * N + i, iz = cz * N + j, x = ix * CELL, z = iz * CELL;
-      const gx = (t.node(ix + 1, iz) - t.node(ix - 1, iz)) / (2 * CELL), gz = (t.node(ix, iz + 1) - t.node(ix, iz - 1)) / (2 * CELL), l = 1 / Math.sqrt(1 + gx * gx + gz * gz);
-      pos.set([x, t.node(ix, iz), z], k * 3); nor.set([-gx * l, l, -gz * l], k * 3); info.set([t.pillowAt(x, z) ? Math.min(46, t.slopeOf({ x: gx, z: gz })) : t.slopeOf({ x: gx, z: gz }), t.load(x, z, { x: gx, z: gz }), t.thaw ? t.soft(x, z, { x: gx, z: gz }) : 9], k * 3);
-      if (i < N && j < N) idx.push(k, k + S, k + 1, k + 1, k + S, k + S + 1);
+  // One tile of ground. Built a few rows at a time, so a slow phone never stops to make a whole one in the middle of a turn
+  chunk(cx, cz) { const S = N + 1; return { cx, cz, j: 0, pos: new Float32Array(S * S * 3), nor: new Float32Array(S * S * 3), info: new Float32Array(S * S * 3) }; }
+  row(w) {
+    const t = this.t, S = N + 1, { cx, cz, j, pos, nor, info } = w;
+    for (let i = 0, k = j * S; i < S; i++, k++) {
+      const ix = cx * N + i, iz = cz * N + j, x = ix * CELL, z = iz * CELL, g = { x: (t.node(ix + 1, iz) - t.node(ix - 1, iz)) / (2 * CELL), z: (t.node(ix, iz + 1) - t.node(ix, iz - 1)) / (2 * CELL) }, l = 1 / Math.sqrt(1 + g.x * g.x + g.z * g.z), a = t.slopeOf(g), o = k * 3;
+      pos[o] = x; pos[o + 1] = t.node(ix, iz); pos[o + 2] = z; nor[o] = -g.x * l; nor[o + 1] = l; nor[o + 2] = -g.z * l; info[o] = t.pillowAt(x, z) ? Math.min(46, a) : a; info[o + 1] = t.load(x, z, g); info[o + 2] = t.thaw ? t.soft(x, z, g) : 9;
     }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('info', new T.BufferAttribute(info, 3)); g.setIndex(idx);
-    const m = new T.Mesh(g, this.snowMat); this.scene.add(m); this.chunks.set(cx + ',' + cz, m); m.userData = { cx, cz };
+    if (++w.j < S) return false; const idx = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const k = b * S + a; idx.push(k, k + S, k + 1, k + 1, k + S, k + S + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('info', new T.BufferAttribute(info, 3)); g.setIndex(idx);
+    const m = new T.Mesh(g, this.snowMat); this.scene.add(m); this.chunks.set(cx + ',' + cz, m); m.userData = { cx, cz }; return true;
   }
   stream(all) {
-    const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE), [s0, s1] = this.span;
+    const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE), [s0, s1] = this.span, now = performance.now(); if (all) this.work = null;
     if (all || pc !== this.lastC || px !== this.lastX) {
-      this.lastC = pc; this.lastX = px; this.queue = [];
-      for (let cz = Math.max(-5, pc + s0); cz <= pc + s1; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz)) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
+      const dir = pc >= this.lastC || all ? 1 : -1; this.lastC = pc; this.lastX = px; this.queue = []; const at = this.work && this.work.cx + ',' + this.work.cz;
+      for (let cz = Math.max(-5, pc + s0); cz <= pc + s1; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz) && cx + ',' + cz !== at) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
       this.queue.sort((a, b) => b[2] - a[2]);
       for (const [k, c] of this.chunks) if (c.userData.cz < pc + s0 - 1 || c.userData.cz > pc + s1 + 2 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
-      this.placeTrees(pc, px);
+      this.placeTrees(pc, px); this.soon = []; const far = dir > 0 ? pc + s1 - (this.flying ? 0 : 1) + 1 : pc + s0 - 1; for (let cx = -6; cx <= 6; cx++) this.soon.push([px + cx, far, !this.t.real]); if (this.t.real) for (let cx = -3; cx <= 3; cx++) this.soon.push([px + cx, pc + 3 * dir, true]);
     }
-    const stop = all ? Infinity : performance.now() + 2.5;   // at least one a frame, more if there is time
-    for (let i = all ? 1e9 : 4; i > 0 && this.queue.length; i = performance.now() > stop ? 0 : i - 1) { const [x, z] = this.queue.pop(); this.chunk(x, z); }
+    const stop = all ? Infinity : now + 2.5;   // at least five rows a frame, more if there is time
+    for (let i = 0; (i < 5 || performance.now() < stop) && (this.work || this.queue.length); i++) { this.work ??= this.chunk(...this.queue.pop()); if (this.row(this.work)) this.work = null; }
+    // Nothing left to build: get the next trees ready, so crossing into the next tile only has to copy them
+    while (!all && !this.work && this.soon?.length && performance.now() < stop) { const [cx, cz, near] = this.soon.pop(); if (Math.abs(cx) > 11 || cz < -5) continue; for (const k of this.t.tile(cx, cz)) if (!k.rock) { this.dress(k); if (near) this.cast(k); } }
+  }
+  // Each tree's place, and its shadow's, worked out once and kept
+  dress(k) {
+    if (k.m) return k.m; const { m, q, e, P, S } = this.tmp ??= { m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), P: new T.Vector3(), S: new T.Vector3(), up: new T.Vector3(0, 1, 0), nrm: new T.Vector3(), tilt: new T.Quaternion(), yaw: new T.Quaternion() }, wide = this.t.real ? (0.95 + k.h * 0.055) / 0.23 : k.wide || k.h;
+    q.setFromEuler(e.set(0, k.rot, 0)); return (k.m = new Float32Array(m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide)).elements));
+  }
+  cast(k) {
+    if (k.s) return k.s; this.dress(k); const { m, P, S, up, nrm, tilt, yaw } = this.tmp, wide = this.t.real ? (0.95 + k.h * 0.055) / 0.23 : k.wide || k.h, a = Math.atan2(-this.sunDir.x, -this.sunDir.z), long = this.t.sun ? clamp(0.62 / Math.tan(Math.asin(this.sunDir.y)), 0.5, 3) : 1;
+    const len = k.h * 0.42 * long, x = k.x + Math.sin(a) * len * 0.8, z = k.z + Math.cos(a) * len * 0.8, g = this.t.grad(x, z); nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, a); tilt.multiply(yaw);
+    return (k.s = new Float32Array(m.compose(P.set(x, this.t.height(x, z) + 0.12, z), tilt, S.set(wide * 0.17, 1, len)).elements));
   }
   placeTrees(pc, px) {
-    const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(), tilt = new T.Quaternion(), yaw = new T.Quaternion();
-    const shYaw = Math.atan2(-this.sunDir.x, -this.sunDir.z), long = this.t.sun ? clamp(0.62 / Math.tan(Math.asin(this.sunDir.y)), 0.5, 3) : 1; let n = 0, nr = 0, nf = 0; const real = this.t.real, me = this.sim.p;
+    const m = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), real = this.t.real, me = this.sim.p; let n = 0, nr = 0, nf = 0;
     for (let cz = Math.max(-5, pc + this.span[0]); cz <= pc + this.span[1] - (this.flying ? 0 : 1); cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
-      // Each tree is worked out once, then copied: this runs every 48 m, in the middle of a turn
-      const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.wide || k.h;
-      if (!k.m) { q.setFromEuler(e.set(0, k.rot, 0)); k.m = new Float32Array(m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide)).elements); }
       const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && !this.flying && away > 340) continue;   // lost in the cloud anyway
-      if (away > 125) { if (nf < 11000) this.farMesh.instanceMatrix.array.set(k.m, nf++ * 16); continue; }
-      this.treeMesh.instanceMatrix.array.set(k.m, n * 16); if (k.s) { this.shadowMesh.instanceMatrix.array.set(k.s, n++ * 16); continue; }
-      const len = k.h * 0.42 * long, sx = k.x + Math.sin(shYaw) * len * 0.8, sz = k.z + Math.cos(shYaw) * len * 0.8, g = this.t.grad(sx, sz);
-      nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, shYaw); tilt.multiply(yaw);
-      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(wide * 0.17, 1, len)); k.s = new Float32Array(m.elements); this.shadowMesh.instanceMatrix.array.set(k.s, n * 16); n++;
+      if (away > 125) { if (nf < 11000) this.farMesh.instanceMatrix.array.set(this.dress(k), nf++ * 16); continue; }
+      this.treeMesh.instanceMatrix.array.set(this.dress(k), n * 16); this.shadowMesh.instanceMatrix.array.set(this.cast(k), n++ * 16);
     }
     // Send only the part that is used: the full buffers are over 2 MB
     for (const [q, c] of [[this.farMesh, nf], [this.rockMesh, nr], [this.treeMesh, n], [this.shadowMesh, n]]) { q.count = c; if (!c) continue; const a = q.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, c * 16); a.needsUpdate = true; }

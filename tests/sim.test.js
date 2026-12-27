@@ -16,6 +16,7 @@ import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '..
 import { spot, analyse, addPoint } from '../js/plan.js';
 import { Thaw, cornDay, dropTimes, evening, nearestTime, sun, sunOn, surface } from '../js/corn.js';
 import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from '../js/goals.js';
+import { Pace } from '../js/pace.js';
 import { leeward, lie, sunlit } from '../js/relief.js';
 import { weather, weatherText } from '../js/weather.js';
 import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
@@ -413,4 +414,11 @@ test('each season goal can be reached: there is corn facing three ways, and timb
   const run = (id, day, hour) => { const t = new RealTerrain(lines.find(l => l.id === id), grid(id), read(days, day, 0, nws[day]), trees(id), hour), trail = []; for (let z = 0; z < t.length; z += 6) trail.push({ x: 0, z }); return [t, tally(t, trail)]; };
   for (const id of ['licht-s', 'licht-ne', 'mcc-n', 'mcc-e', 'yodelin']) for (const hour of [10, 12, 14]) { const [, q] = run(id, '2026-04-25', hour); if (q.corn?.[1] >= 150) ways.add(q.corn[0]); } assert.ok(ways.size >= 3, [...ways].join());
   const [t, q] = run('yodelin', '2025-12-26'); assert.equal(t.weather.kind, 'storm'); assert.ok(q.wood > 0.5 && !q.corn, `${q.wood}`);
+});
+
+test('slow frames blur the picture only when that makes them faster', () => {
+  const run = (cost, secs = 20) => { const p = new Pace(2); for (let t = 0; t < secs * 60; t++) p.see(cost(p.dpr)); return p.dpr; };
+  assert.equal(run(() => 16.7), 2, 'a quick phone stays sharp'); assert.equal(run(() => 33.3), 2, 'a phone held to 30 fps goes back to sharp');
+  const slow = run(d => Math.max(16.7, d * d * 9)); assert.ok(slow < 2 && slow * slow * 9 <= 24, `a phone short of pixels power settles at ${slow}`); assert.equal(run(d => 20 + d * d * 8), 1, 'and one that is slower still stays low');
+  assert.equal(run(() => 250), 2, 'coming back to the tab is not a slow frame');
 });
