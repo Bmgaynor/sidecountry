@@ -228,15 +228,15 @@ export class Renderer {
   }
   // Flat light: no shadows, no far side of the valley. In the trees there is something dark to judge the snow against
   daylight(dt) {
-    const p = this.sim.p, w = this.w, near = this.t.cover ? smooth(0.08, 0.38, this.t.cover(p.x, p.z)) : 0; this.open += (w.flat * (1 - 0.6 * near) - this.open) * Math.min(1, dt * 1.2); const o = this.open;
-    this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)); const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
+    const p = this.sim.p, w = this.flying ? { ...this.w, flat: this.w.flat * 0.35 } : this.w, near = this.t.cover ? smooth(0.08, 0.38, this.t.cover(p.x, p.z)) : 0; this.open += (w.flat * (1 - 0.6 * near) - this.open) * Math.min(1, dt * 1.2); const o = this.open;
+    this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)) + (this.flying ? 260 : 0); const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
     this.shadowMat.opacity = 0.38 * (1 - w.cloud * 0.35) * (1 - o * 0.85);
     const u = this.flakes.material.uniforms; u.t.value = this.clock.value % 3600; u.px.value = this.gl.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
   }
 
   // Build everything that depends on the seed
   load(sim) {
-    this.sim = sim; this.t = sim.t; this.setWeather(sim.t.weather || CLEAR); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
+    this.sim = sim; this.t = sim.t; if (!sim.replay) this.flying = false; this.setWeather(sim.t.weather || CLEAR); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
     for (const c of this.chunks?.values() || []) { this.scene.remove(c); c.geometry.dispose(); }
     this.chunks = new Map(); this.queue = [];
     this.trackPos.fill(0); this.trackGeo.attributes.position.needsUpdate = true; this.trackLast = null;
@@ -261,8 +261,22 @@ export class Renderer {
       }
       this.scene.add(G);
     }
+    if (this.line) { this.scene.remove(this.line, this.pin); this.line.geometry.dispose(); this.line = null; }
+    if (sim.replay) this.drawLine(sim.run.pts);
     this.stream(true);
   }
+  // Your whole line as a ribbon on the snow, for looking at from above. It is drawn as the skier gets there
+  drawLine(pts) {
+    const t = this.t, P = [], q = []; pts.forEach((p, i) => { const n = pts[i + 1]; if (!n) { q.push([p.x, p.z, i]); return; } const k = Math.max(1, Math.ceil(Math.hypot(n.x - p.x, n.z - p.z) / 2)); for (let j = 0; j < k; j++) q.push([p.x + (n.x - p.x) * j / k, p.z + (n.z - p.z) * j / k, i + j / k]); });
+    const at = [], idx = []; q.forEach(([x, z, i], n) => { const a = q[Math.max(0, n - 1)], b = q[Math.min(q.length - 1, n + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, w = 0.75; for (const s of [-1, 1]) { const X = x + dz / l * w * s, Z = z - dx / l * w * s; P.push(X, t.height(X, Z) + 0.7, Z); } at.push(i); if (n) idx.push(n * 2 - 2, n * 2 - 1, n * 2, n * 2 - 1, n * 2 + 1, n * 2); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(idx); this.lineAt = at;
+    this.line = new T.Mesh(g, this.lineMat ??= new T.MeshBasicMaterial({ color: 0xd8432a, side: T.DoubleSide, fog: false })); this.line.frustumCulled = false;
+    const under = new T.Mesh(g, this.underMat ??= new T.MeshBasicMaterial({ color: 0xd8432a, side: T.DoubleSide, fog: false, transparent: true, opacity: 0.34, depthTest: false, depthWrite: false })); under.frustumCulled = false; under.renderOrder = 4; this.line.add(under);   // shows faintly through the trees
+    const c = new T.ConeGeometry(2, 5, 4); c.rotateX(Math.PI); this.pin = new T.Mesh(c, this.pinMat ??= new T.MeshBasicMaterial({ color: 0xf4c430, fog: false })); this.scene.add(this.line, this.pin);
+  }
+  // Looking back up at the slope needs the ground above you, not below
+  setFly(on) { if (this.flying === !!on) return; this.flying = !!on; this.first = true; if (this.sim) this.stream(true); }
+  get span() { return this.flying ? [-9, 5] : [-2, 9]; }
   // Banked spots turn white
   bankSpot(spots) { spots.forEach((s, i) => { if (s.done) for (const o of [0, 1]) this.rings?.children[i * 2 + o].material.color.set(0xffffff); }); }
   makeProps() {
@@ -314,12 +328,12 @@ export class Renderer {
     const m = new T.Mesh(g, this.snowMat); this.scene.add(m); this.chunks.set(cx + ',' + cz, m); m.userData = { cx, cz };
   }
   stream(all) {
-    const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE);
+    const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE), [s0, s1] = this.span;
     if (all || pc !== this.lastC || px !== this.lastX) {
       this.lastC = pc; this.lastX = px; this.queue = [];
-      for (let cz = pc - 2; cz <= pc + 9; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz)) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
+      for (let cz = Math.max(-5, pc + s0); cz <= pc + s1; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz)) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
       this.queue.sort((a, b) => b[2] - a[2]);
-      for (const [k, c] of this.chunks) if (c.userData.cz < pc - 3 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
+      for (const [k, c] of this.chunks) if (c.userData.cz < pc + s0 - 1 || c.userData.cz > pc + s1 + 2 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
       this.placeTrees(pc, px);
     }
     for (let i = all ? 1e9 : 4; i > 0 && this.queue.length; i--) { const [x, z] = this.queue.pop(); this.chunk(x, z); }
@@ -327,12 +341,12 @@ export class Renderer {
   placeTrees(pc, px) {
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(), tilt = new T.Quaternion(), yaw = new T.Quaternion();
     const shYaw = Math.atan2(-this.sunDir.x, -this.sunDir.z), long = this.t.sun ? clamp(0.62 / Math.tan(Math.asin(this.sunDir.y)), 0.5, 3) : 1; let n = 0, nr = 0, nf = 0; const real = this.t.real, me = this.sim.p;
-    for (let cz = pc - 2; cz <= pc + 8; cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
+    for (let cz = Math.max(-5, pc + this.span[0]); cz <= pc + this.span[1] - (this.flying ? 0 : 1); cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
       const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.h;
       q.setFromEuler(e.set(0, k.rot, 0)); m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide));
-      const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && away > 340) continue;   // lost in the cloud anyway
+      const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && !this.flying && away > 340) continue;   // lost in the cloud anyway
       if (away > 125) { if (nf < 11000) this.farMesh.setMatrixAt(nf++, m); continue; }
       this.treeMesh.setMatrixAt(n, m);
       const len = k.h * 0.42 * long, sx = k.x + Math.sin(shYaw) * len * 0.8, sz = k.z + Math.cos(shYaw) * len * 0.8, g = this.t.grad(sx, sz);
@@ -412,6 +426,9 @@ export class Renderer {
       const tall = this.cam.aspect < 1, a = o.calm ? 0.6 : 0.5 + this.clock.value * 0.45, R = tall ? 7.6 : 4.6, Y = p.y + 60;
       this.skier.position.y = Y; this.skier.rotation.set(0, a, 0); this.body.position.y = 0; this.torso.rotation.set(0.12, 0, 0); this.puck.position.set(p.x, Y - 0.14, p.z); this.blob.position.set(p.x, Y + 0.05, p.z); this.blob.quaternion.identity(); this.blob.scale.setScalar(1);
       this.cam.position.set(p.x, Y + 1.5, p.z + R); this.cam.fov = 45; this.cam.lookAt(p.x + (tall ? 0 : -1.25), tall ? Y - 0.55 : Y + 0.95, p.z); this.first = true;
+    } else if (o.fly) {
+      const a = o.calm ? 0.25 : Math.sin(this.clock.value * 0.16) * 0.75, R = 120, k = this.first ? 1 : Math.min(1, dt * 2.6), f = this.eye ??= new T.Vector3(); f.lerp(P.set(p.x, p.y, p.z), k); this.first = false;
+      const cx = f.x + Math.sin(a) * R, cz = f.z + Math.cos(a) * R, up = this.cam.aspect < 1 ? 62 : 46; this.cam.position.set(cx, Math.max(f.y + up, t.height(cx, cz) + 40), cz); this.cam.lookAt(f.x, f.y - 4, f.z); this.cam.fov = this.cam.aspect < 1 ? 62 : 48;
     } else if (o.title) {
       const a = Math.PI + Math.sin(this.clock.value * 0.11) * 0.5, R = 15; const cx = p.x + Math.sin(a) * R, cz = p.z + Math.cos(a) * R;
       this.cam.position.set(cx, Math.max(t.height(cx, cz) + 3, p.y + 7), cz); this.cam.lookAt(p.x, p.y + 1, p.z + 14); this.cam.fov = this.baseFov; this.first = true;
@@ -430,6 +447,9 @@ export class Renderer {
       this.cam.lookAt(p.x + Math.sin(this.camYaw) * 9, p.y - 1.6, p.z + Math.cos(this.camYaw) * 9);
       this.cam.rotateZ(-this.lean * (o.calm ? 0 : 0.045));
       this.cam.fov += (this.baseFov + clamp(sp - 8, 0, 22) * 0.55 - this.cam.fov) * Math.min(1, dt * 3);
+    }
+    if (this.line) {
+      this.line.visible = this.pin.visible = !!o.fly; if (o.fly) { let n = this.lineN = s.at < this.lineWas ? 0 : this.lineN || 0; while (n < this.lineAt.length - 1 && this.lineAt[n] < s.at) n++; this.lineN = n; this.lineWas = s.at; this.line.geometry.setDrawRange(0, n * 6); this.pin.position.set(p.x, p.y + 7 + (o.calm || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8), p.z); }
     }
     this.cam.updateProjectionMatrix();
     this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);

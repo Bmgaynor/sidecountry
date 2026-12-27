@@ -199,9 +199,11 @@ async function shareRun(q, btn) {
 async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.line = q.line; st.day = q.day; } else { st.on = false; seed = q.seed; } body.classList.toggle('real', st.on); }
 function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day], st.obs[q.day]), st.trees[q.line], run.hour); }
 let show = null, sent = location.hash.match(/^#watch=(.+)$/);
-async function watch(q, run) {
+// From above: the same recording at four times the speed, seen from out over the valley
+let fly = false; function fromAbove(on) { fly = on; r.setFly(on); $('watchCam').textContent = on ? 'Follow' : 'From above'; $('watchCam').setAttribute('aria-pressed', on); }
+async function watch(q, run, high = false) {
   await goTo(q); show = { q, run }; audio.start(); ghost = null; pal = null; rec = null; sim = new Replay(terrainFor(q, run), run); if (run.plan.length > 1) sim.setPlan(run.plan);
-  r.setGhost(null); r.makeSkier(run.look); dressed = false; r.load(sim); lensLock = false; $('watchText').textContent = `${run.name ? run.name + ' on ' : ''}${whereText(q)}`; setState('play');
+  r.setGhost(null); r.makeSkier(run.look); dressed = false; r.load(sim); fromAbove(high); lensLock = false; $('watchText').textContent = `${run.name ? run.name + ' on ' : ''}${whereText(q)}`; setState('play');
 }
 async function race(q, run) { await goTo(q); st.hour = run.hour || 0; rival = run; drop(); toast(`Racing ${run.name || 'the ghost'}. Get down in one piece.`, 'info', 2600); }
 function guest(q, run, done) {
@@ -213,7 +215,7 @@ function runList() {
   const all = runs(); $('who').value = store.get('who') || ''; $('runSum').textContent = all.length ? `${all.length} saved. Your best on each run is always kept.` : 'Ski a run and it is saved here, ready to watch, race or share.';
   $('runList').replaceChildren(...all.slice(0, 60).map(q => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), d = document.createElement('div'), run = unpack(pack(q)); b.textContent = whereText(q); s.textContent = `${q.score.toLocaleString()} points, ${q.how === 'road' ? secs(q.time) : 'buried'}. Skied ${new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(q.when))}.`; d.className = 'mini';
     const btn = (t, f) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.onclick = () => f(e); d.append(e); };
-    if (run && (!q.line || st.lines.some(l => l.id === q.line))) { btn('Watch', () => watch(q, run)); btn('Race it', () => race(q, run)); btn('Share', e => shareRun(q, e)); } btn('Delete', e => { if (e.dataset.sure) { store.set('runs', JSON.stringify(runs().filter(x => x.when !== q.when))); runList(); } else { e.dataset.sure = 1; e.textContent = 'Really delete?'; } }); li.append(b, s, d); return li; }));
+    if (run && (!q.line || st.lines.some(l => l.id === q.line))) { btn('Watch', () => watch(q, run)); btn('Fly over', () => watch(q, run, true)); btn('Race it', () => race(q, run)); btn('Share', e => shareRun(q, e)); } btn('Delete', e => { if (e.dataset.sure) { store.set('runs', JSON.stringify(runs().filter(x => x.when !== q.when))); runList(); } else { e.dataset.sure = 1; e.textContent = 'Really delete?'; } }); li.append(b, s, d); return li; }));
 }
 // A shared link, opened. Checked before anything is drawn.
 function opened() {
@@ -236,7 +238,7 @@ async function restore(f) {
 function endDay(how) {
   if (state === 'title') { climb = null; sim = build(); }
   $('endTitle').textContent = how === 'home' ? 'You stayed home' : how === 'turned' ? 'You turned around' : 'Caught on the way up';
-  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = true; $('again').textContent = 'Try this day again';
+  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = $('flyover').hidden = true; $('again').textContent = 'Try this day again';
   judge(how); reveal(); setState('over'); $('again').focus();
 }
 function showLog() {
@@ -246,7 +248,7 @@ function showLog() {
   runList(); setState('log'); $('logBack').focus();
 }
 function over(how) {
-  saveRun(how); $('rewatch').hidden = !saved;
+  saveRun(how); $('rewatch').hidden = $('flyover').hidden = !saved;
   $('final').hidden = $('stats').hidden = $('share').hidden = false; $('again').textContent = 'Lap it';
   const prev = +(store.get('best.' + place()) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + place(), sim.score);
   const faces = sim.t.forecast();
@@ -288,9 +290,9 @@ function loop(now) {
 }
 function tick(dt, forced) {
   const inp = forced || input();
-  if (state === 'play') { acc += dt; while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (pal && !sim.over) { const d = Math.min(0.1, dt); pal.step(d); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
+  if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (pal && !sim.over) { const d = Math.min(0.1, dt); pal.step(d); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
-  r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), title: state === 'title', closet: state === 'closet', paused: state !== 'play', calm });
+  r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), fly: fly && !!sim.replay, title: state === 'title', closet: state === 'closet', paused: state !== 'play', calm });
 }
 function pause(on) { if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') setState('play'); }
 
@@ -324,7 +326,7 @@ if (r) {
   try { map.track = checkTrack(JSON.parse(store.get('gpx'))); } catch { map.track = null; }
   $('mGpx').onclick = () => $('gpxFile').click(); $('gpxFile').onchange = e => { if (e.target.files[0]) openGpx(e.target.files[0]); e.target.value = ''; }; $('trkDrop').onclick = () => { store.set('gpx', ''); map.setTrack(null); map.draw(); };
   map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
-  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
+  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();

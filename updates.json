@@ -1,10 +1,20 @@
 {
   "next": [
-    "A replay camera that flies over your tracks",
     "Gear choices with real trade-offs",
-    "Pillow lines and tree-gap bonuses"
+    "Pillow lines and tree-gap bonuses",
+    "Couloirs: narrow, steep and committing"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T10:38:00Z",
+      "version": "0.19",
+      "title": "Fly over your line",
+      "done": [
+        "After a run, tap Fly over it to see your line drawn down the mountain from out over the valley",
+        "It plays at four times the speed. Switch between Follow and From above any time you watch a line",
+        "Works on every saved line, and on lines friends send you"
+      ]
+    },
     {
       "time": "2026-12-27T10:33:00Z",
       "version": "0.18",
