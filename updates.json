@@ -1,9 +1,22 @@
 {
   "next": [
-    "Two days in a row: plan a whole weekend",
-    "More polish and speed on phones"
+    "More polish and speed on phones",
+    "Whatever Bradley picks from the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T17:11:00Z",
+      "version": "0.34",
+      "title": "Two days in a row",
+      "done": [
+        "Tap Two days in a row on the start screen to plan a trip: two real days, back to back, on any run you like",
+        "Cracks on the climb, pits, whumpfs and slides from the first day are waiting in the second morning's plan, and flagged on the map if you go back to the same run",
+        "The first day's wind slab is weaker by morning but still there. When the wind moves overnight, two sides of the mountain are suspect",
+        "The end judges both calls together, and the season log remembers it",
+        "You can pick another run on the big map, or close the game, and come back to the trip where you left it",
+        "Fixed: the trip report no longer says it is ready before the picture shows"
+      ]
+    },
     {
       "time": "2026-12-27T15:10:00Z",
       "version": "0.33",

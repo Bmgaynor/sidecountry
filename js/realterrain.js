@@ -1,13 +1,14 @@
 // A real slope: a strip of USGS elevation data, with that day's wind and snow on top. Ground and trees come from lidar.
-import { Terrain, CELL, smooth, clamp } from './terrain.js';
+import { Terrain, CELL, smooth, clamp, rng } from './terrain.js';
 import { compass } from './days.js';
 import { weather } from './weather.js';
 import { Thaw, dropTimes, sunOn, surface, wetness } from './corn.js';
+const seedOf = (meta, day) => { let s = +day.replaceAll('-', ''); for (const c of meta.id) s = Math.imul(s, 31) + c.charCodeAt(0); return s >>> 0; };
 export class RealTerrain extends Terrain {
   // hour: when you drop in, on days where the sun matters. 0 is an ordinary morning
-  constructor(meta, grid, day, trees, hour = 0) {
-    let s = +day.day.replaceAll('-', ''); for (const c of meta.id) s = Math.imul(s, 31) + c.charCodeAt(0);
-    super(s >>> 0);
+  // old: slab left from the day before, on the second of two days in a row (weekend.js). Null on an ordinary day
+  constructor(meta, grid, day, trees, hour = 0, old = null) {
+    super(seedOf(meta, day.day));
     this.real = true; this.meta = meta; this.grid = grid; this.dayInfo = day;
     this.length = meta.length; this.half = Math.floor((meta.half - 60) / CELL) * CELL; this.azimuth = meta.azimuth; this.zero = 0; this.zeroFt = 0;
     this.stand = trees ? stand(trees, meta) : EMPTY;
@@ -17,7 +18,12 @@ export class RealTerrain extends Terrain {
     this.thaw = this.corn ? new Thaw(day, this.weather, meta.azimuth, this.hour) : null;
     const to = (day.windFrom + 180 - meta.azimuth) * Math.PI / 180;
     this.wind = { x: -Math.sin(to), z: Math.cos(to), side: Math.sin(to) > 0 ? -1 : 1 };
+    this.old = old; if (old) { const a = (old.windFrom + 180 - meta.azimuth) * Math.PI / 180; this.oldS = Math.floor(rng(seedOf(meta, old.day))() * 1e6); this.oldWind = { x: -Math.sin(a), z: Math.cos(a) }; }
   }
+  // 0..1: how squarely a slope faces away from yesterday's wind
+  stale(g) { return this.old ? smooth(0.22, 0.6, (-g.x * this.oldWind.x - g.z * this.oldWind.z) / (Math.hypot(g.x, g.z) || 1)) : 0; }
+  // Yesterday's slab sits where yesterday left it, thin patches and all
+  prime(g, x, z) { const now = super.prime(g, x, z), o = this.old && this.stale(g); return o ? Math.max(now, o * this.old.k * this.patch(x, z, this.oldS)) : now; }
   forecast() { return { danger: this.danger, windFrom: compass(this.dayInfo.windFrom), faces: compass(this.dayInfo.windFrom + 180), loadedSide: this.wind.side < 0 ? 'right' : 'left' }; }
   // Cubic B-spline over the 5 m grid: smooth enough to ski, true to the shape of the hill
   raw(x, z) {

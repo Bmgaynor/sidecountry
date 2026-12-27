@@ -5,15 +5,15 @@ const FT = 3.2808;
 
 // Follow the fall line uphill from a point: is there a slope above that could reach you?
 export function above(t, x, z, reach = 170) {
-  let worst = { load: 0, suspect: false }, steep = 0;
+  let worst = { load: 0, suspect: false, old: false }, steep = 0;
   for (let d = 0; d < reach; d += 12) {
     const g = t.grad(x, z), m = Math.hypot(g.x, g.z); if (m < 0.12) break;
     if (d) { x += g.x / m * 12; z += g.z / m * 12; }
     if (Math.abs(x) > t.half - 10 || z < -60) break;
     const s = spot(t, x, z), load = t.load(x, z); if (s.slope >= 30) steep += 12;
-    if (s.suspect) worst.suspect = true; if (load > worst.load) worst = { ...worst, load, x, z };
+    if (s.suspect) worst.suspect = true; if (s.old) worst.old = true; if (load > worst.load) worst = { ...worst, load, x, z };
   }
-  return { ...worst, exposed: worst.suspect && steep >= 24 };
+  return { ...worst, old: worst.old && steep >= 24, exposed: worst.suspect && steep >= 24 };
 }
 export const upStart = t => ({ x: 0, z: t.length });
 export function addUp(t, pts, x, z) {

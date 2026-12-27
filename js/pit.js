@@ -13,9 +13,10 @@ export function pitSpot(t) {
   }
   return best;
 }
+const touchy = k => Math.min(1, (k / 1.4) ** 1.5);
 export function dig(t, x, z) {
   // Half the slab right here, half how touchy the day is on this side of the hill, so a thin patch does not hide a dangerous day
-  const here = t.load(x, z), g = t.grad(x, z), day = here || t.slopeOf(g) >= 27 && z > Math.max(t.calm[0], t.rope || 0) ? t.lee(g) * Math.min(1, (t.danger.k / 1.4) ** 1.5) : 0, load = here * 0.45 + day * 0.55, r = rng(Math.imul(Math.round(x / 8) + 911, 73856093) ^ Math.imul(Math.round(z / 8) + 77, 19349663) ^ t.seed); r(); const a = r(), miss = r();
+  const here = t.load(x, z), g = t.grad(x, z), day = here || t.slopeOf(g) >= 27 && z > Math.max(t.calm[0], t.rope || 0) ? Math.max(t.lee(g) * touchy(t.danger.k), t.old ? t.stale(g) * touchy(t.old.k) : 0) : 0, load = here * 0.45 + day * 0.55, r = rng(Math.imul(Math.round(x / 8) + 911, 73856093) ^ Math.imul(Math.round(z / 8) + 77, 19349663) ^ t.seed); r(); const a = r(), miss = r();
   let taps = null; if (load > 0.12) taps = miss < 0.1 ? null : Math.max(2, Math.min(TAPS, Math.round(31 - 28 * load + (a - 0.5) * 8))); else if (miss < 0.2) taps = 22 + Math.floor(a * 9);
   return { x, z, taps, clean: load > 0.55, ...pick(spot(t, x, z), t) };
 }

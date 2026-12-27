@@ -11,8 +11,8 @@ export function spot(t, x, z) {
   // +x is the skier's left, so a bearing runs the other way round
   const slope = t.slopeOf(g), aspect = compass(t.azimuth + Math.atan2(g.x, -g.z) * 180 / Math.PI);
   // Judged from the forecast alone (angle and wind side), so it can be wrong either way, like a real plan
-  const cover = t.cover ? t.cover(x, z) : 0, steep = slope >= 30 && slope <= 50 && cover < 0.55, soft = t.thaw ? t.thaw.at(g, cover) : 0, wet = steep && soft > 1.2, suspect = steep && t.lee(g) > 0.4 || wet;
-  return { x, z, cover, slope, aspect, suspect, wet, sun: t.thaw ? t.thaw.sunHours(g) : null, ft: elevation(t, x, z) };
+  const cover = t.cover ? t.cover(x, z) : 0, steep = slope >= 30 && slope <= 50 && cover < 0.55, soft = t.thaw ? t.thaw.at(g, cover) : 0, wet = steep && soft > 1.2, old = steep && !!t.old && t.stale(g) > 0.4, suspect = steep && t.lee(g) > 0.4 || wet || old;
+  return { x, z, cover, slope, aspect, suspect, wet, old, sun: t.thaw ? t.thaw.sunHours(g) : null, ft: elevation(t, x, z) };
 }
 export const band = s => (s < 27 ? 0 : s < 30 ? 1 : s < 35 ? 2 : s < 45 ? 3 : 4);
 

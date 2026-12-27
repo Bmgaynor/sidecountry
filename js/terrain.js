@@ -167,11 +167,12 @@ export class Terrain {
     const deg = Math.atan(m) * 180 / Math.PI;
     const angle = smooth(29, 35, deg) * (1 - smooth(46, 54, deg));
     if (!angle) return 0;
-    const lee = this.lee(g);
-    return clamp(angle * lee * this.patch(x, z) * this.danger.k, 0, 1);
+    return clamp(angle * this.prime(g, x, z), 0, 1);
   }
+  // How much slab the wind has left here, before counting the angle
+  prime(g, x, z) { const lee = this.lee(g); return lee && lee * this.patch(x, z) * this.danger.k; }
   // Slab is patchy, even on a slope that is all one angle
-  patch(x, z) { return smooth(-0.45, 0.25, noise(x / 75, z / 85, this.s + 11)); }
+  patch(x, z, s = this.s) { return smooth(-0.45, 0.25, noise(x / 75, z / 85, s + 11)); }
   treeDensity(x, z, n) {
     if (this.kind === 'forest') return clamp(0.16 + n * 0.3, 0.05, 0.3);
     if (this.kind === 'volcano') return clamp(n * 0.5 + (z / LENGTH - 0.78) * 1.4, 0.002, 0.4);
