@@ -13,7 +13,7 @@
   {"id": "teanaway", "name": "Teanaway", "at": "Miller Peak", "road": "North Fork Teanaway Road"},
   {"id": "hawkins", "name": "Salmon la Sac", "at": "Hawkins Mountain", "road": "SR 903"},
   {"id": "jolly", "name": "Jolly Mountain", "at": "Jolly Mountain", "road": "SR 903"},
-  {"id": "blewett", "name": "Blewett Pass", "at": "Old Blewett Pass", "road": "US 97"},
+  {"id": "blewett", "name": "Blewett Pass", "at": "Old Blewett Pass", "side": "left", "road": "US 97"},
   {"id": "rampart", "name": "Rampart Ridge", "at": "Rampart Ridge", "road": "I-90"},
   {"id": "amabilis", "name": "Amabilis Mountain", "at": "Amabilis Mountain", "road": "I-90"},
   {"id": "kendall", "name": "Snoqualmie Pass", "at": "Kendall Peak", "road": "I-90"}
