@@ -110,7 +110,7 @@ export class Renderer {
     this.treeCap = 9000;
     // The branches of a tree between the lens and the skier dissolve, a whole tree at a time. Its trunk stays
     const bark = () => { const q = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); q.onBeforeCompile = s => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = position.y < .15 ? 0. : 1. - smoothstep(6., 8.6, distance(instanceMatrix[3].xz, cameraPosition.xz));');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = position.y < .15 ? 0. : 1. - smoothstep(6.6, 9.4, distance(instanceMatrix[3].xz, cameraPosition.xz));');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > .001 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < vGone) discard;');
     }; return q; };
     this.treeMesh = new T.InstancedMesh(tree, bark(), this.treeCap);
