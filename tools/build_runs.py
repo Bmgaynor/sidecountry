@@ -17,11 +17,12 @@ def winter(m, ce, cn):
         b = open(f"data/lines/{l['id']}.trees", 'rb').read(); k = l['trees']; tx, tz = (np.frombuffer(b, '<u2', k, o) / 10. for o in (0, 2 * k)); th = np.frombuffer(b, 'u1', k, 4 * k) / 4; e = a + left * (tx - l['half'])[:, None] + u * (tz - l['pre'])[:, None]
         c = ((e[:, 0] - ce + H) / px).astype(int); r = ((cn + H - e[:, 1]) / px).astype(int); ok = (c > 0) & (c < N - 1) & (r > 0) & (r < N - 1); c, r, t = c[ok], r[ok], np.clip(th[ok] / 22, .35, 1); ok = inside[r, c]; c, r, t = c[ok], r[ok], t[ok]
         np.maximum.at(dot, (r, c), t); np.maximum.at(dot, (r + 1, c), t * .6); np.maximum.at(dot, (r, c + 1), t * .6); known |= inside
-    lum = P @ [.3, .59, .11]; sm = lambda s: np.stack([gaussian_filter(P[..., i], s) for i in range(3)], -1); a, b = sm(1.5), sm(5); hue = (b - b.mean(-1, keepdims=True)) / (b.mean(-1, keepdims=True) + .05); G = np.gradient(zoom(g, N / n, order=1)[:N, :N], px); steep = np.hypot(*G)
+    lum = P @ [.3, .59, .11]; sm = lambda s: np.stack([gaussian_filter(P[..., i], s) for i in range(3)], -1); a, b = sm(1.5), sm(5); hue = (b - b.mean(-1, keepdims=True)) / (b.mean(-1, keepdims=True) + .05); G = np.gradient(zoom(g, N / n, order=1)[:N, :N], px); steep = gaussian_filter(np.hypot(*G), 2)
     F = np.concatenate([a, a ** 2, b, b ** 2, hue, hue ** 2, steep[..., None], np.ones((N, N, 1))], -1); want = np.clip(gaussian_filter(dot, 3) * 2.2, 0, 1); w = np.linalg.lstsq(F[known][::9], want[known][::9], rcond=None)[0]; guess = np.clip(F @ w, 0, 1); print(m['id'], 'known %.2f' % known.mean(), 'fit r2 %.2f' % np.corrcoef(guess[known], want[known])[0, 1] ** 2)
-    rnd = np.random.default_rng(3).random((N, N)); far = np.where(rnd < guess * .5, .75, 0); tree = np.clip(np.where(known, dot, gaussian_filter(far, .5) * 1.5), 0, 1)[..., None]; lab, q = label(steep < .012); size = np.bincount(lab.ravel()); lake = np.isin(lab, np.flatnonzero(size * px * px > 15000)) & (lab > 0); tree[lake] = 0
-    snow = np.broadcast_to(np.array([240., 245, 252]), P.shape).copy(); snow[gaussian_filter(lake.astype('f4'), 1) > .5] = [196, 216, 240]; wood = np.array([52, 80, 78.])
-    Image.fromarray((snow * (1 - tree * .88) + wood * tree * .88).astype('u1')).save(f"data/map/{m['id']}.jpg", quality=80)
+    thick = np.where(known, want, guess); thick = np.clip(gaussian_filter(thick, 1.5), 0, 1)
+    rnd = np.random.default_rng(3).random((N, N)); far = np.where(rnd < guess * .5, .75, 0); tree = np.clip(np.where(known, dot, gaussian_filter(far, .5) * 1.5) * .75 + thick ** 1.3 * .55, 0, 1)[..., None]; lab, q = label(steep < .03); size = np.bincount(lab.ravel()); lake = np.isin(lab, np.flatnonzero(size * px * px > 15000)) & (lab > 0); tree[lake] = 0
+    snow = np.broadcast_to(np.array([240., 245, 252]), P.shape).copy(); snow[gaussian_filter(lake.astype('f4'), 1) > .5] = [196, 216, 240]; wood = np.array([34, 62, 64.])
+    Image.fromarray((snow * (1 - tree * .92) + wood * tree * .92).astype('u1')).save(f"data/map/{m['id']}.jpg", quality=80)
 L = {l['id']: l for l in json.load(open('data/lines.json'))}; out = dict(mountains=json.load(open('tools/mountains.json')), runs={})
 for m in out['mountains']:
     m['lines'] = [i for i in m['lines'] if i in L]; ce, cn = T.transform(*m['center'][::-1])
