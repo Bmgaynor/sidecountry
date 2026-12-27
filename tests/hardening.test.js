@@ -340,3 +340,36 @@ test('checkTrack and parseGpx enforce lat/lon bounds and 6000-point cap', () => 
   assert.equal(parsedDense.segs[0][5999][0], +(47 + 11999 * 5e-5).toFixed(5));
   assert.ok(checkTrack(parsedDense), 'thinned dense track must pass checkTrack');
 });
+
+test('parseGpx handles self-closing <name /> and <extensions>, and avoids ReDoS on malformed XML', () => {
+  // Self-closing <name /> must not swallow through a nested <extensions><author><name>
+  const selfClosing = parseGpx(`<gpx><trk><name /><extensions><author><name>Wrong</name></author></extensions><trkseg>
+    <trkpt lat="47.75865" lon="-121.09425"/>
+    <trkpt lat="47.75965" lon="-121.09525"/>
+  </trkseg></trk></gpx>`);
+  assert.equal(selfClosing.name, 'Your track');
+
+  // <extensions> before <trkseg> must not leak nested <name> into track name
+  const extOnly = parseGpx(`<gpx><trk><extensions><author><name>Wrong</name></author></extensions><trkseg>
+    <trkpt lat="47.75865" lon="-121.09425"/>
+    <trkpt lat="47.75965" lon="-121.09525"/>
+  </trkseg></trk></gpx>`);
+  assert.equal(extOnly.name, 'Your track');
+
+  // Self-closing <name /> followed by a real <name> still reads the real name
+  const afterSelfClose = parseGpx(`<gpx><trk><name /><name>Real Track</name><trkseg>
+    <trkpt lat="47.75865" lon="-121.09425"/>
+    <trkpt lat="47.75965" lon="-121.09525"/>
+  </trkseg></trk></gpx>`);
+  assert.equal(afterSelfClose.name, 'Real Track');
+
+  // Pathological inputs that would trigger quadratic backtracking must complete in linear time
+  const t0 = performance.now();
+  assert.equal(parseGpx(`<gpx><trk><trkseg><trkpt lat="${'0'.repeat(30000)}x" lon="-121"/></trkseg></trk></gpx>`), null);
+  assert.equal(parseGpx(`<gpx>${'<!--'.repeat(20000)}`), null);
+  assert.equal(parseGpx(`<gpx>${'<![CDATA['.repeat(20000)}`), null);
+  assert.equal(parseGpx(`<gpx>${'<trkpt '.repeat(20000)}`), null);
+  const elapsed = performance.now() - t0;
+  assert.ok(elapsed < 500, `parseGpx took ${elapsed.toFixed(1)} ms on pathological inputs`);
+});
+
