@@ -36,6 +36,7 @@ async def main():
             check('°, facing' in await pg.inner_text('#read'), 'tapping snow reads the slope: ' + await pg.inner_text('#read')); await pg.evaluate('scrollTo(0,0)'); await pg.wait_for_timeout(200); await shot('mountain')
             # Game: brief, skier, rating, share-able address
             await pg.locator('#run .btn.main').click(); await pg.wait_for_function('window.__game'); check('licht-ne' in pg.url, 'the run opens in the game'); check(await pg.locator('#fitLump .lump').count() == 1 and len(await pg.inner_text('#fitText')) > 30, 'Lump has an opinion')
+            await pg.click('#obsHead'); check('Up high' in await pg.inner_text('#obsText') and 'Lyman Lake' in await pg.inner_text('#obsText'), 'what was measured before dawn opens up'); await pg.locator('#obs').scroll_into_view_if_needed(); await pg.screenshot(path=f'{OUT}/walk_{size}_dawn.png')
             await pg.click('#dress'); await pg.wait_for_timeout(300); await pg.click('[data-k="jacket.pink"]'); await pg.click('[data-k="hat.fin"]'); await pg.click('[data-k="skis.green"]'); await pg.wait_for_timeout(300); await pg.screenshot(path=f'{OUT}/walk_{size}_skier.png')
             await pg.click('[data-k="pack.none"]'); check(await pg.locator('[data-k^="packColor"]').count() == 0, 'no pack, no pack colors'); await pg.click('#dressed'); await pg.reload(); await pg.wait_for_function('window.__game')
             check(await pg.evaluate("[__game.look.jacket,__game.look.hat,__game.look.pack].join()") == 'pink,fin,none', 'the skier is remembered')

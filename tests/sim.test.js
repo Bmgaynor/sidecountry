@@ -8,7 +8,7 @@ import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
-import { playable, sameDayLastYear, read, parseForecast } from '../js/days.js';
+import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 
@@ -102,7 +102,7 @@ test('a line only goes down, and holding it pays', () => {
 });
 
 const data = f => new URL('../data/' + f, import.meta.url), json = f => JSON.parse(readFileSync(data(f)));
-const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26'), nws = json('nws-stevens.json').days;
+const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26'), nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days;
 const trees = id => { const b = readFileSync(data(`lines/${id}.trees`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const grid = id => { const b = readFileSync(data(`lines/${id}.u16`)); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 test('last winter: the brief never leaks the day, and the default is this date last year', () => {
@@ -110,12 +110,12 @@ test('last winter: the brief never leaks the day, and the default is this date l
   assert.ok(list.every(d => d <= '2026-11-26'), 'recent days must not be playable');
   // Hourly station data: 33 in. at midnight on Dec 26, 41 in. by the next midnight. The forecast said 4 to 5 by day, 8 to 9 overnight.
   const day = '2025-12-26', b = read(days, day, 0, nws[day]); assert.equal(b.depth, 33); assert.equal(b.new24, 1); assert.equal(b.reveal.fell, 8);
-  assert.deepEqual([b.forecast.day, b.forecast.night, b.windFrom, b.windReal], [[4, 5], [8, 9], 270, true]);
+  assert.deepEqual([b.forecast.day, b.forecast.night, b.windFrom, b.windBy], [[4, 5], [8, 9], 270, 'forecast']);
   // Change everything recorded after that midnight: the brief must not move
   const cut = structuredClone(days); for (const d of Object.keys(cut)) if (d > day) cut[d] = { SNWD: 5, WTEQ: 0, PREC: 99, TMAX: 70, TMIN: 60 }; cut[day] = { ...cut[day], TMAX: 70, TMIN: 60, TAVG: 65 };
   const strip = ({ reveal, k, ...rest }) => rest; assert.deepEqual(strip(read(cut, day, 0, nws[day])), strip(b));
   for (const d of list) if (nws[d]) assert.ok(nws[d].issued.startsWith(d) && nws[d].issued.slice(11) < '07:00', d);
-  const n = [0, 0, 0, 0, 0], m = { '': 0, more: 0, less: 0, null: 0 }; let wind = 0; for (const d of list) { const q = read(days, d, 0, nws[d]); n[q.danger.level]++; m[q.reveal.missed]++; if (q.windReal) wind++; }
+  const n = [0, 0, 0, 0, 0], m = { '': 0, more: 0, less: 0, null: 0 }; let wind = 0; for (const d of list) { const q = read(days, d, 0, nws[d]); n[q.danger.level]++; m[q.reveal.missed]++; if (q.windBy === 'forecast') wind++; }
   console.log('days', list.length, 'low..high', n.slice(1), 'forecast', m, 'real wind', wind); assert.ok(n[1] && n[2] && n[3] && n[4]); assert.ok(m.null < list.length * 0.1);
 });
 test('forecast wording', () => {
@@ -129,7 +129,7 @@ test('real lines match the survey and can be skied', () => {
     const tr = trees(l.id), g = grid(l.id); assert.equal(g.length, l.w * l.h); let ok = 0, slides = 0, rows = [], blind = 0;
     for (const d of list.filter((x, i) => i % 41 === 3)) {
       for (const careful of [true, false]) {
-        const t = new RealTerrain(l, g, read(days, d, 0, nws[d]), tr), s = new Sim(t.seed, t); let inp = {};
+        const t = new RealTerrain(l, g, read(days, d, 0, nws[d], obs[d]), tr), s = new Sim(t.seed, t); let inp = {};
         assert.ok(Math.abs(t.height(0, 0) * 3.2808 - l.topFt) < 40, l.id);
         for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, careful); s.step(inp); }
         if (careful) { if (s.over === 'road') ok++; slides += s.slides; rows.push(`${d} ${t.danger.name} ${s.over} ${s.time | 0}s crash ${s.crashes} top ${(s.top * 2.237) | 0}`); } else blind += s.slides;
@@ -148,7 +148,7 @@ test('a rating you enter replaces the estimate and changes the mountain', () => 
 test('a suggested track reaches the top, skins well and is not avalanche advice', () => {
   let exposed = 0;
   for (const l of lines) {
-    const t = new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26']), trees(l.id)), up = suggest(t), a = analyseUp(t, up);
+    const t = new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26'], obs['2025-12-26']), trees(l.id)), up = suggest(t), a = analyseUp(t, up);
     assert.ok(reached(up) && a.done, l.id); assert.ok(a.gain * 3.2808 > l.dropFt * 0.95 && a.gain * 3.2808 < l.dropFt * 1.5, `${l.id} climbs ${a.gain * 3.2808}`);
     exposed += a.exposed; console.log(l.id, 'up', a.hours.toFixed(1) + 'h', 'gain', (a.gain * 3.28) | 0, 'grade', a.grade | 0, 'too steep', a.tooSteep | 0, 'exposed', a.exposed | 0, events(t, a).map(e => e.sign + (e.slides ? '!' : '')).join(' '));
   }
@@ -156,7 +156,7 @@ test('a suggested track reaches the top, skins well and is not avalanche advice'
   const t = new RealTerrain(lines[0], grid('skyline'), read(days, '2025-12-26'), trees('skyline')), p = [upStart(t)]; assert.equal(addUp(t, p, 2, t.length - 3), false); assert.ok(addUp(t, p, 0, t.length - 200)); assert.ok(addUp(t, p, 20, 20)); assert.ok(reached(p));
 });
 test('a run packs into a link, plays back where it was skied, and bad links are refused', () => {
-  const l = lines.find(q => q.id === 'yodelin'), make = () => new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26']), trees(l.id)), t = make(), s = new Sim(t.seed, t), rec = new Recorder(), seen = []; let inp = {};
+  const l = lines.find(q => q.id === 'yodelin'), make = () => new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26'], obs['2025-12-26']), trees(l.id)), t = make(), s = new Sim(t.seed, t), rec = new Recorder(), seen = []; let inp = {};
   for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, true); rec.see(s); if (i % 240 === 0) seen.push([s.time, s.p.x, s.p.y, s.p.z, s.heading]); s.step(inp); for (const e of s.ev) rec.mark(e.type); s.ev.length = 0; } rec.see(s, true);
   const link = pack({ score: s.score, how: s.over, time: s.time, name: 'Brad<script>', look: { ...STOCK, hat: 'fin' }, plan: [{ x: 0, z: 22 }, { x: -40, z: 300 }], ev: rec.ev, rec: recText(rec) }), run = unpack(link); console.log('link', link.length, 'characters for', s.time | 0, 's');
   assert.ok(link.length < 2600); assert.match(link, /^[\w.-]+$/); assert.equal(run.score, Math.round(s.score)); assert.equal(run.name, 'Bradscript'); assert.equal(run.look.hat, 'fin'); assert.deepEqual(run.plan[1], { x: -40, z: 300 });
@@ -192,4 +192,19 @@ test('the log judges decisions, not luck', () => {
   const day = L => ({ reveal: { level: L, name: 'x' } });
   assert.equal(verdict(day(4), 'home').good, true); assert.equal(verdict(day(1), 'turned').good, null); assert.equal(verdict(day(4), 'road', 300).good, false);
   assert.equal(verdict(day(4), 'road', 10).good, true); assert.equal(verdict(day(1), 'road', 900).good, true); assert.equal(verdict(day(2), 'road', 0, 1).good, false); assert.equal(verdict(day(3), 'caught').good, false);
+});
+test('measurements sharpen the brief, and nothing after dawn leaks into it', () => {
+  const brief = ({ reveal, k, ...rest }) => rest; let guess = 0, before = 0, rows = 0;
+  for (const d of list) {
+    const a = read(days, d, 0, nws[d], obs[d]), o = obs[d] || {};
+    const b = read(days, d, 0, nws[d], { am: o.am, pm: { wind: [10, 99, 120], air: [10, 140] } }); assert.deepEqual(brief(a), brief(b), d);
+    if (a.windBy === 'guess') guess++; if (read(days, d, 0, nws[d]).windBy === 'guess') before++; if (dawn(a.obs).length >= 2) rows++;
+    for (const [n, t] of dawn(a.obs)) assert.ok(n && !/undefined|NaN|null/.test(t), d + t); assert.ok(!/undefined|NaN|null/.test(dusk(a.reveal)), d);
+    if (a.windBy === 'balloon') assert.equal(a.windFrom, o.am.air[0]);
+  }
+  assert.ok(guess < before / 2, `${guess} of ${before} days still guess the wind`); assert.ok(rows > list.length * 0.9);
+  // No measurements at all is fine: the brief falls back to what it had
+  assert.deepEqual(dawn(read(days, list[0], 0, nws[list[0]]).obs), []); assert.equal(dusk(read(days, list[0]).reveal), '');
+  // Strong wind with fresh snow to move is never a quiet day
+  for (const d of list) { const a = read(days, d, 0, nws[d], obs[d]); if (a.new72 >= 6 && a.obs.air?.[1] >= 30) assert.ok(a.danger.level >= 3, d); }
 });

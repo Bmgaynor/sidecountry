@@ -37,6 +37,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 3. Never push if either fails. Revert instead.
 
 ## Stevens Pass rules
+- `data/obs-stevens.json` (from `tools/fetch_obs.py`, daily) splits each day into `am`, known before 7 AM, and `pm`. `pm` may only reach `reveal`; a test checks it. Loading wind comes from the forecast, then the dawn balloon, then a labelled guess.
 - Danger is the game's own estimate and is labelled that way. Do not copy, scrape or call NWAC or avalanche.org data; link to nwac.us. This changes only if Bradley says NWAC has given permission.
 - Days less than a month old are never playable, so a past day cannot be mistaken for today.
 - No Tunnel Creek (fatal 2012 avalanche), no recreations of real accidents, no in-bounds resort runs.
@@ -45,5 +46,5 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - A player may enter their own rating for a day (`read(days, day, mine, nws)`). It stays on their device.
 - Always check lidar coverage in the build log (`lidar cover`). Blank areas are missing data, not open slopes. `estimated` trees come from the aerial photo and must be labelled in the game.
 - Run angles are measured on our lidar, never copied from a guidebook. Do not reproduce a guidebook's run list, names or numbers.
-- Say what is invented: wind on days when the forecast gives no direction, and every sign met on the climb.
+- Say what is invented: wind on days when neither the forecast nor the balloon gives a direction, and every sign met on the climb.
 - The suggested skin track knows nothing about avalanches, on purpose. Never present it as safe.

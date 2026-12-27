@@ -1,17 +1,9 @@
 """Runs in GitHub Actions. Saves public data for the Stevens Pass zone into data/.
 Snow: NRCS SNOTEL station 791, Stevens Pass.
 Forecasts: National Weather Service Seattle zone forecast (public domain), from the Iowa Environmental Mesonet archive."""
-import json, os, sys, time, urllib.request, urllib.parse
+import json, os, time, urllib.parse
 from datetime import date
-def get(url, tries=6):
-    for i in range(tries):
-        try: return once(url)
-        except Exception as e:
-            print('retry', i, e, flush=True)
-            if i == tries - 1: raise
-            time.sleep(8 * (i + 1))
-def once(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={'user-agent': 'sidecountry-game (github.com/Bmgaynor/sidecountry)'}), timeout=180) as r: return r.read()
+from fetch_util import get
 os.makedirs('data', exist_ok=True)
 y = date.today().year; start = date(y - 2, 10, 1)
 # periodRef START: a value dated D is the reading at midnight as D begins. The default (END) would leak the day into its own morning brief.

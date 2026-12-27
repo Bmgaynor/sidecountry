@@ -10,8 +10,8 @@ const day = /^\d{4}-\d\d-\d\d$/.test(new URLSearchParams(location.search).get('d
 const [data, over, lines] = await Promise.all([get('map/runs.json'), get('map/overview.json'), get('lines.json')]); const line = id => lines.find(l => l.id === id);
 let today = null;
 if (day) try {
-  const [s, w] = await Promise.all([get('snotel-791.json'), get('nws-stevens.json').catch(() => ({ days: {} }))]); let mine = 0; try { mine = +localStorage.getItem('sidecountry.rating.' + day) || 0; } catch { /* private mode */ }
-  today = read(s.days, day, mine, w.days[day]); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
+  const [s, w, o] = await Promise.all([get('snotel-791.json'), get('nws-stevens.json').catch(() => ({ days: {} })), get('obs-stevens.json').catch(() => ({ days: {} }))]); let mine = 0; try { mine = +localStorage.getItem('sidecountry.rating.' + day) || 0; } catch { /* private mode */ }
+  today = read(s.days, day, mine, w.days[day], o.days[day]); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
 } catch { today = null; }
 const wind = today ? today.windFrom : null, play = id => `../index.html?line=${id}${day ? `&day=${day}` : ''}`; for (const a of document.querySelectorAll('.nav a[href="../index.html"]')) a.href = `../index.html${day ? `?day=${day}` : ''}`;
 

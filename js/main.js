@@ -2,7 +2,7 @@ import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
 import { above, verdict } from './tour.js';
 import { spot } from './plan.js';
-import { playable, sameDayLastYear, read, RATINGS } from './days.js';
+import { dawn, dusk, playable, sameDayLastYear, read, RATINGS } from './days.js';
 import { dial, RATING, weighText } from './runs.js';
 import { bugLink } from './version.js';
 import { Recorder, Replay, keep, pack, recText, unpack } from './replay.js';
@@ -23,8 +23,8 @@ const params = new URLSearchParams(location.search), st = { on: !query, lines: [
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
-  const [lines, runs, snow, nws] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} }))]);
-  st.nws = nws.days; st.runs = runs.runs; st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
+  const [lines, runs, snow, nws, obs] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} })), get('data/obs-stevens.json').catch(() => ({ days: {} }))]);
+  st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
   st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
@@ -32,7 +32,7 @@ async function loadStevens() {
   await st.fetch(st.line);
 }
 const place = () => (st.on ? `${st.line}.${st.day}` : String(seed));
-function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day]), st.trees[st.line]); return new Sim(t.seed, t); }
+function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line]); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const link = () => (st.on ? `?line=${st.line}&day=${st.day}` : `?seed=${seed}`);
 
@@ -58,10 +58,14 @@ function racks() {
 function title() { undress(); ghost = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
-  const c = b.forecast, w = b.windReal ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. The game assumes loading from the ${f.windFrom}.`;
-  if (!c) return `No archived forecast for this morning. The game assumes wind from the ${f.windFrom}.`;
+  const c = b.forecast, seen = b.windBy === 'balloon' ? `The dawn balloon measured wind from the ${f.windFrom} up high.` : `The game assumes loading from the ${f.windFrom}.`, w = b.windBy === 'forecast' ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. ${seen}`;
+  if (!c) return `No archived forecast for this morning. ${seen}`;
   const s = c.day?.[1] ? `${span(c.day)} in. of snow forecast today${c.night?.[1] ? `, ${span(c.night)} tonight` : ''}. ` : c.night?.[1] ? `Little snow forecast today, ${span(c.night)} in. tonight. ` : 'Little or no new snow in the forecast. ';
   return s + w;
+}
+function showDawn(b) {
+  const rows = dawn(b.obs); $('obs').hidden = !rows.length; const a = b.obs.air;
+  $('obsHead').textContent = `Dawn readings${a?.[1] >= 8 ? `: ${a[1]} mph up high` : ''}`; $('obsText').replaceChildren(...rows.map(([n, t]) => { const p = document.createElement('p'), e = document.createElement('b'); e.textContent = n + ': '; p.append(e, t); return p; }));
 }
 function showForecast(b) {
   const c = b.forecast; $('nws').hidden = !c; if (!c) return;
@@ -83,13 +87,13 @@ function brief() {
     $('rateNote').textContent = b.danger.mine ? 'the rating you entered' : 'game estimate, not a real forecast'; $('mine').value = store.get('rating.' + st.day) || '0';
     $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${b.new24 >= 1 ? `${q(b.new24)} new since yesterday` : 'Nothing new since yesterday'}, ${Math.round(b.new72)} in three days.${b.rain ? ' Rain on snow yesterday.' : ''}`;
     $('wind').textContent = skyLine(b, f);
-    showForecast(b);
+    showForecast(b); showDawn(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     showRun(b);
     $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
   }
-  $('snow').textContent = $('note').textContent = ''; $('nws').hidden = true;
+  $('snow').textContent = $('note').textContent = ''; $('nws').hidden = $('obs').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
   $('wind').textContent = `Wind from the ${f.windFrom}`;
@@ -146,7 +150,7 @@ function judge(how) {
 }
 function reveal() {
   const rv = sim.t.dayInfo?.reveal; $('reveal').hidden = !rv; if (!rv) return;
-  $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed == null ? '' : rv.missed ? `That was ${rv.missed} than forecast. ` : 'The forecast had it about right. '}${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
+  $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed == null ? '' : rv.missed ? `That was ${rv.missed} than forecast. ` : 'The forecast had it about right. '}${dusk(rv)} ${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
 }
 // Lines you have skied: saved here, watched again, raced, or sent as a link. No server: the whole run is in the link.
 let rec = null, ghost = null, rival = null, saved = null, dressed = true;
@@ -163,7 +167,7 @@ async function shareRun(q, btn) {
   try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url }); else { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = was; }, 2000); } } catch (e) { if (e?.name !== 'AbortError') { btn.textContent = 'Could not share'; setTimeout(() => { btn.textContent = was; }, 2000); } }
 }
 async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.line = q.line; st.day = q.day; } else { st.on = false; seed = q.seed; } body.classList.toggle('real', st.on); }
-function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day]), st.trees[q.line]); }
+function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day], st.obs[q.day]), st.trees[q.line]); }
 let show = null, sent = location.hash.match(/^#watch=(.+)$/);
 async function watch(q, run) {
   await goTo(q); show = { q, run }; audio.start(); ghost = null; rec = null; sim = new Replay(terrainFor(q, run), run); if (run.plan.length > 1) sim.setPlan(run.plan);
@@ -217,7 +221,7 @@ function over(how) {
   const prev = +(store.get('best.' + place()) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + place(), sim.score);
   const faces = sim.t.forecast();
   $('endTitle').textContent = how === 'road' ? (sim.slides ? 'Made it down, barely' : 'Clean to the bottom') : 'Buried';
-  $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : 'Good read.') : sim.t.real ? `The slab was on ${faces.faces}-facing slopes. Look for a line on the map that stays off them.` : `Slab was sitting on slopes that drop to your ${faces.loadedSide}. Hold the slope lens and stay off the hatching.`;
+  $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : sim.t.real ? '' : 'Good read.') : sim.t.real ? `The slab was on ${faces.faces}-facing slopes. Look for a line on the map that stays off them.` : `Slab was sitting on slopes that drop to your ${faces.loadedSide}. Hold the slope lens and stay off the hatching.`;
   if (rival) { const d = sim.score - rival.score, who = rival.name || 'the ghost'; $('endNote').textContent = how !== 'road' ? $('endNote').textContent : `${d >= 0 ? `You beat ${who}` : `${who[0].toUpperCase() + who.slice(1)} beat you`} by ${Math.abs(d).toLocaleString()} points${rival.how === 'road' ? `, and you were ${Math.abs(sim.time - rival.time).toFixed(1)} s ${sim.time <= rival.time ? 'faster' : 'slower'}` : ''}.`; }
   judge(how); reveal();
   $('endScore').textContent = sim.score.toLocaleString(); $('endBest').textContent = best ? 'New best for this zone' : prev ? `Best ${prev.toLocaleString()}` : '';

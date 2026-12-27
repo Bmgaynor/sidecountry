@@ -1,10 +1,22 @@
 {
   "next": [
-    "More of what was observed each day last winter",
     "A ski partner who follows and calls hazards",
-    "Live racing, two browsers talking directly"
+    "Safe spots to stop at on the way down",
+    "More Stevens Pass lines"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T07:15:00Z",
+      "version": "0.11",
+      "title": "Dawn readings",
+      "done": [
+        "Each morning brief now opens up to show what the instruments read before dawn: wind up high from a real weather balloon, wind at Stampede Pass, and new snow and temperature higher up and farther east",
+        "When the forecast gives no wind direction, the balloon does. The game now guesses the wind on 46 days instead of 155",
+        "Water that fell after midnight, and strong wind on fresh snow, now count toward the danger estimate",
+        "At the end of the day you find out how hard the wind really blew",
+        "Fixed: the game no longer says Good read right above a call it did not like"
+      ]
+    },
     {
       "time": "2026-12-27T06:35:00Z",
       "version": "0.10",

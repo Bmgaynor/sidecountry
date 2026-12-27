@@ -40,20 +40,37 @@ export function parseForecast(f) {
 }
 
 // `mine` is a 1-5 rating the player entered for that day; it replaces the game's estimate. `nws` is that morning's forecast.
-export function read(days, day, mine = 0, nws = null) {
+// `obs` is what was measured nearby: `obs.am` was known before 7 AM and may shape the brief, `obs.pm` only ever reaches the reveal.
+export function read(days, day, mine = 0, nws = null, obs = null) {
   const d = days[day], y = days[shift(day, -1)], next = shift(day, 1), r = rng(+day.replaceAll('-', '')), fc = parseForecast(nws);
   const recent = [0, -1, -2].map(n => shift(day, n)), sum = k => recent.reduce((s, q) => s + gain(days, q, k), 0);
   const new24 = gain(days, day, 'SNWD'), new72 = sum('SNWD'), water72 = sum('WTEQ'), rain = y.TMAX > 35 && gain(days, day, 'PREC') > 0.4 && new24 < 1;
-  let level = water72 >= 2.5 ? 4 : water72 >= 1.2 ? 3 : water72 >= 0.4 ? 2 : r() < 0.35 ? 2 : 1;
+  const am = obs?.am || {}, wet = water72 + (am.water || 0), blown = (am.air?.[1] ?? 0) >= 30 && new72 >= 6;   // a strong wind with snow to move builds slab
+  let level = wet >= 2.5 ? 4 : wet >= 1.2 ? 3 : wet >= 0.4 ? 2 : r() < 0.35 ? 2 : 1; if (blown) level = Math.max(level, 3);
   const due = fc?.day?.[1] ?? 0; if (rain || fc?.warm || due >= 4) level = Math.min(4, level + 1); if (due >= 10) level = Math.min(4, level + 1);
   if (LEVEL[mine]) level = mine;
-  // No direction in the forecast: fall back to the usual west side, and say so
-  const p = r(), guess = p < 0.72 ? 225 + r() * 80 : p < 0.88 ? 150 + r() * 45 : 20 + r() * 70, windFrom = fc?.wind.from ?? guess;
+  // No direction in the forecast: use the wind the dawn balloon measured. Without that, fall back to the usual west side, and say so
+  const p = r(), guess = p < 0.72 ? 225 + r() * 80 : p < 0.88 ? 150 + r() * 45 : 20 + r() * 70, up = am.air?.[1] >= 8 ? am.air[0] : null, windFrom = fc?.wind.from ?? up ?? guess, windBy = fc?.wind.from != null ? 'forecast' : up != null ? 'balloon' : 'guess';
   const fell = gain(days, next, 'SNWD'), water = gain(days, next, 'WTEQ'), lo = fc?.day?.[0] ?? 0, hi = (fc?.day?.[1] ?? 0) + (fc?.night?.[1] ?? 0);
   const actual = Math.min(Math.max(4, level), level + (water >= 0.8 && due < 4 || d.TMAX > 38 && level > 1 && !fc?.warm ? 1 : 0));
   return {
-    day, depth: d.SNWD, new24, new72, rain, hi: Math.round(y.TMAX), lo: Math.round(y.TMIN), windFrom, windReal: fc?.wind.from != null, windMph: fc?.wind.mph ?? null,
+    day, depth: d.SNWD, new24, new72, rain, hi: Math.round(y.TMAX), lo: Math.round(y.TMIN), windFrom, windBy, obs: am, windMph: fc?.wind.mph ?? null,
     danger: { level, name: LEVEL[level][0], mine: !!LEVEL[mine] }, forecast: fc && { ...fc, issued: nws.issued, headline: nws.headline, periods: nws.periods }, k: LEVEL[actual][1],
-    reveal: { fell, hi: Math.round(d.TMAX), lo: Math.round(d.TMIN), worse: actual > level, level: actual, name: LEVEL[actual][0], missed: !fc ? null : fell > hi + 1 ? 'more' : fell < lo - 1 ? 'less' : '' },
+    reveal: { fell, hi: Math.round(d.TMAX), lo: Math.round(d.TMIN), worse: actual > level, level: actual, name: LEVEL[actual][0], missed: !fc ? null : fell > hi + 1 ? 'more' : fell < lo - 1 ? 'less' : '', wind: obs?.pm?.wind || null, air: obs?.pm?.air || null },
   };
+}
+// The numbers on the instruments before 7 AM, as [what, reading] rows for the brief
+export function dawn(am = {}) {
+  const out = [], inch = n => (n >= 1 ? `${Math.round(n)} in.` : 'none'), w = am.wind, a = am.air, n = am.new || {};
+  if (a) out.push(['Up high', `${a[1] < 8 ? 'light wind' : `${a[1]} mph from the ${compass(a[0])}`} at 5,500 ft.${a[1] >= 30 ? ' Strong enough to move a lot of snow.' : ''}`]);
+  if (w) out.push(['At Stampede Pass', w[1] < 5 && w[2] < 15 ? 'calm or light wind overnight.' : `${w[0] == null ? 'shifting wind' : `wind from the ${compass(w[0])}`} overnight, ${w[1] < 5 ? 'mostly light' : `averaging ${w[1]} mph`}, gusts to ${w[2]}.`]);
+  if (n.pass != null && (n.high != null || n.east != null)) out.push(['New snow by midnight', !Math.max(n.pass, n.high ?? 0, n.east ?? 0) ? 'none here, at Lyman Lake or at Fish Lake.' : [['pass', 'here'], ['high', 'higher up at Lyman Lake'], ['east', 'east at Fish Lake']].filter(([k]) => n[k] != null).map(([k, at]) => `${inch(n[k])} ${at}`).join(', ') + '.']);
+  if (am.water >= 0.1) out.push(['Since midnight', `${am.water} in. of water has fallen here${am.temp > 34 ? ', likely as rain' : am.temp <= 31 ? `, about ${Math.max(1, Math.round(am.water * 10))} in. of snow` : ''}.`]);
+  if (am.temp != null && am.high != null) out.push(['At 5 AM', `${Math.round(am.temp)}° here, ${Math.round(am.high)}° at 5,990 ft.${am.high >= am.temp + 2 ? ' Warmer up high than down low.' : ''}`]);
+  return out;
+}
+// The same instruments, after the fact
+export function dusk(rv) {
+  const s = [], w = rv.wind, a = rv.air; if (w && w[2] >= 15) s.push(`Gusts hit ${w[2]} mph at Stampede Pass.`);
+  if (a) s.push(a[1] < 8 ? 'Up high the wind was light by 4 PM.' : `By 4 PM it blew ${a[1]} mph from the ${compass(a[0])} up high.`); return s.join(' ');
 }
