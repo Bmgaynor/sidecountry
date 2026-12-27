@@ -1,9 +1,19 @@
 {
   "next": [
-    "Split run: two players on one screen",
-    "Polish and speed on phones"
+    "Polish and speed on phones",
+    "New ideas are waiting to be sorted on GitHub"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:32:00Z",
+      "version": "0.27",
+      "title": "Two players",
+      "done": [
+        "On a computer, race a friend down any run on a split screen",
+        "Share the keyboard, or give the right side a controller",
+        "Each side has its own slope lens, safe spots and slides, so reading the hill still wins"
+      ]
+    },
     {
       "time": "2026-12-27T11:25:00Z",
       "version": "0.26",

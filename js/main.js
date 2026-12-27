@@ -70,7 +70,7 @@ function racks() {
   map.pace = gear(look).up; $('racks').replaceChildren(group('Ski partner', 'partner', pals), hat, group('Jacket', 'jacket', dots('jacket', 'jacket')), group('Pants', 'pants', dots('pants', 'pants')), pack, ski);
 }
 let pal = null;
-function title() { undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
+function title() { duoStop(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
   const c = b.forecast, seen = b.windBy === 'balloon' ? `The dawn balloon measured wind from the ${f.windFrom} up high.` : `The game assumes loading from the ${f.windFrom}.`, w = b.windBy === 'forecast' ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. ${seen}`;
@@ -128,7 +128,7 @@ function bump() { audio.start(); undress(); ghost = rival = pal = rec = saved = 
 function bumped() { const s = sim, n = bumpBonus(s.time); climb = null; drop(); sim.score = sim.bank = n; toast(n ? `Up in ${s.time.toFixed(0)} s. +${n} to start` : 'Up you go. Quicker next time for a head start', n ? 'good' : 'info', 3200); }
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
-  if (sim.sled || !['title', 'play', 'pause', 'over'].includes(state)) return;
+  if (duo || sim.sled || !['title', 'play', 'pause', 'over'].includes(state)) return;
   mapFrom = state === 'play' ? 'pause' : state; setState('map');
   map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null); $('mapEnd').focus({ preventScroll: true });
 }
@@ -150,6 +150,35 @@ function newDay(n) { st.hour = 0; const i = st.list.indexOf(st.day) + n; if (st.
 function newZone() { if (st.on) { st.hour = 0; st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', link()); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
 
+// Two players side by side: the same mountain, two skiers, two views. Nothing is saved and nobody is judged
+let duo = null, r2 = null; const held = new Set(), SECOND = { hat: 'pom', hatColor: 'yellow', jacket: 'green', pants: 'black', pack: 'airbag', packColor: 'red', skis: 'yellow', ride: 'all' };
+function duoAsk() { $('duoTitle').textContent = 'Two players'; $('duoText').textContent = `Race down ${st.on ? sim.t.meta.name : 'the practice mountain'} side by side, on one keyboard. Highest score at the bottom wins.`; $('duoGo').textContent = 'Drop in'; $('duoKeys').hidden = false; setState('duo'); $('duoGo').focus(); }
+function duoStart() {
+  audio.start(); undress(); ghost = rival = pal = rec = saved = null; const c = $('view2'); c.hidden = false; if (!r2) { try { r2 = new Renderer(c); } catch { $('duoText').textContent = 'This device could not open a second view.'; c.hidden = true; return; } }
+  body.classList.add('duo'); sim = build(); const two = new Sim(sim.t.seed, sim.t); sim.setGear(gear(look)); two.setGear(gear(SECOND)); sim.p.x += 2.5; two.p.x -= 2.5; for (const s of [sim, two]) { s.setSpots(safeSpots(sim.t)); s.p.y = sim.t.height(s.p.x, s.p.z); }
+  duo = { two }; r.share = r2.share = 0.5; r2.dpr = Math.min(r2.dpr, 1.5); r.dpr = Math.min(r.dpr, 1.5); r.resize(); r2.resize(); r2.alt.value = r.alt.value; r2.makeSkier(SECOND); r.load(sim); r2.load(two); r.setGhost(two, SECOND, true); r2.setGhost(sim, look, true); setState('play');
+}
+function duoStop() { if (!duo) return; duo = null; body.classList.remove('duo'); $('view2').hidden = true; r.share = 1; r.dpr = Math.min(devicePixelRatio || 1, 2); r.resize(); r.setGhost(null); }
+let toast2T; function toast2(t, bad) { const e = $('toast2'); e.textContent = t; e.className = bad ? 'show bad' : 'show'; clearTimeout(toast2T); toast2T = setTimeout(() => { e.className = ''; }, 1700); }
+const hands = (l, rt, up, down, skid, pop, more = IDLE) => ({ steer: (held.has(rt) ? 1 : 0) - (held.has(l) ? 1 : 0) || more.steer, tuck: held.has(up) || more.tuck, brake: held.has(down) || more.brake, skid: held.has(skid) || more.skid, pop: held.has(pop) || more.pop });
+function duoTick(dt, forced) {
+  const a = forced || hands('KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyQ', 'KeyE'), b = forced || hands('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Slash', 'ShiftRight', pad), on = state === 'play', { two } = duo;
+  if (on) {
+    acc += dt; while (acc >= DT) { sim.step(a); two.step(b); acc -= DT; }
+    for (const [s, say, R] of [[sim, (t, bad) => toast(t, bad ? 'bad' : 'good'), r], [two, toast2, r2]]) { for (const e of s.ev) {
+      if (e.type === 'score') say(`${e.label}  +${e.n}`); else if (e.type === 'turn' && e.links > 1 && e.links % 4 === 0) say(`${e.links} linked turns`); else if (e.type === 'crash') { say(e.why === 'tree' ? 'Tree' : e.why === 'rock' ? 'Rock' : 'Yard sale', true); R.burst(110, 7); R.shake = 0.6; audio.thump(70, 0.35, 0.6); } else if (e.type === 'land') R.burst(Math.min(90, 14 + e.impact * 7), 5);
+      else if (e.type === 'whumpf') { say('WHUMPF. Get off this slope.', true); audio.thump(52, 0.9, 1); } else if (e.type === 'release') { say('AVALANCHE. Ride out to the side!', true); audio.thump(40, 1.6, 1); R.shake = 1; } else if (e.type === 'airbag') { say('Airbag out', true); R.burst(160, 9); } else if (e.type === 'bank') { say('Regrouped'); R.bankSpot(s.spots); } else if (e.type === 'over' && e.how === 'road') say('Down. Nice.');
+    } s.ev.length = 0; }
+    $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = ''; $('speed').textContent = Math.round(sim.speed * 2.237); $('gap').textContent = ''; $('score2').textContent = Math.round(two.score).toLocaleString(); $('speed2').textContent = Math.round(two.speed * 2.237);
+    if (sim.over && two.over) { duoEnd(); return; }
+  }
+  audio.update(sim.over ? two : sim, on); const o = { paused: !on, calm }, t = state === 'pause' ? 0 : dt; r.frame(t, { ...a, ...o, lens: on && held.has('KeyF') }); r2.frame(t, { ...b, ...o, lens: on && (held.has('Period') || pad.lens) });
+}
+function duoEnd() {
+  const two = duo.two, a = Math.round(sim.score), b = Math.round(two.score), lost = [sim, two].filter(s => s.over === 'buried').length, n = v => v.toLocaleString(); duoStop();
+  $('duoTitle').textContent = lost === 2 ? 'Neither of you made it down' : lost ? 'Only one of you made it down' : a === b ? 'A dead heat' : `${a > b ? 'Left' : 'Right'} side wins`; const tell = s => (s.over === 'road' ? `${n(Math.round(s.score))} points in ${secs(s.time)}` : 'buried');
+  $('duoText').textContent = `Left: ${tell(sim)}. Right: ${tell(two)}.${lost ? ' The slope let go. Look at the slope lens together before the next one.' : ''}`; $('duoGo').textContent = 'Go again'; $('duoKeys').hidden = true; setState('duo'); $('duoGo').focus();
+}
 // Settings: colors, size and keys
 let set = parseSettings(store.get('settings')), setFrom = 'title', asking = null;
 function apply() { body.classList.toggle('alt', set.alt); body.classList.toggle('big', set.big); setBands(set.alt); if (r) r.alt.value = set.alt ? 1 : 0; $('oAlt').setAttribute('aria-checked', set.alt); $('oBig').setAttribute('aria-checked', set.big); const c = Object.entries(ACTIONS), k = q => keyName(set.keys[q]);
@@ -165,7 +194,7 @@ function pads(dt) {
   const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
   if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
   if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', settings: 'settings', guest: 'guest', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
   else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet') title(); else if (state === 'settings') setState(setFrom); }
 }
@@ -200,7 +229,7 @@ function events() {
 }
 // Robin comes down once you are clear, and the pair of you get credit for going one at a time
 function robin() { if (!pal?.call()) return; sim.score += SOLO; if (!sim.over) { sim.bank = sim.score; toast(`${NAME}: "Nice. Coming down!"  +${SOLO}`, 'good', 2400); } }
-function askWait() { if (state === 'play' && pal?.ask()) { toast(`${NAME}: "I'll watch. Go when you're ready."`, 'info', 2400); hud(); } }
+function askWait() { if (!duo && state === 'play' && pal?.ask()) { toast(`${NAME}: "I'll watch. Go when you're ready."`, 'info', 2400); hud(); } }
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
@@ -321,7 +350,7 @@ function loop(now) {
   const ms = Math.min(100, now - last); last = now; tick(ms / 1000); if (state === 'play') r.adapt(ms);
 }
 function tick(dt, forced) {
-  pads(dt);
+  pads(dt); if (duo) { duoTick(dt, forced); return; }
   const inp = forced || input();
   if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (pal && !sim.over) { const d = Math.min(0.1, dt); pal.step(d); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
@@ -333,8 +362,8 @@ if (r) {
   addEventListener('keydown', e => {
     if (asking && state === 'settings') { e.preventDefault(); const a = asking, b = e.code === 'Escape' ? set.keys : bind(set.keys, a, e.code); asking = null; $('keySay').textContent = e.code === 'Escape' ? 'No change.' : b === set.keys ? 'That key cannot be used. Try another.' : `${ACTIONS[a][0]} is now ${keyName(b[a])}.`; change({ keys: b }); $('keyList').querySelector(`[data-act=${a}]`).focus(); return; }
     if (e.metaKey || e.ctrlKey && !Object.values(set.keys).includes(e.code) || state === 'settings' && e.code !== 'Escape') return; const code = translate(set.keys, e.code);
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Slash', 'Quote', 'Backspace'].includes(e.code) && state === 'play') e.preventDefault();
-    if (e.repeat) return; keys.add(code);
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Slash', 'Quote', 'Backspace', 'Period'].includes(e.code) && state === 'play') e.preventDefault();
+    if (e.repeat) return; keys.add(code); held.add(e.code); if (duo && e.code !== 'Escape' && code !== 'KeyP') return;
     if (state === 'settings') { setState(setFrom); return; }
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else closeMap(false); }
     else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
@@ -342,12 +371,12 @@ if (r) {
     if (code === 'KeyM' && !map.hole) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
     if (code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
   });
-  addEventListener('keyup', e => { keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
+  addEventListener('keyup', e => { held.delete(e.code); keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
   apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
   addEventListener('hashchange', () => { if (location.hash.startsWith('#watch=')) location.reload(); });
-  addEventListener('blur', () => { keys.clear(); pause(true); });
+  addEventListener('blur', () => { keys.clear(); held.clear(); pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
-  addEventListener('resize', () => r.resize());
+  addEventListener('resize', () => { r.resize(); if (duo) r2.resize(); });
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
   for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
@@ -363,11 +392,11 @@ if (r) {
   try { map.track = checkTrack(JSON.parse(store.get('gpx'))); } catch { map.track = null; }
   $('mGpx').onclick = () => $('gpxFile').click(); $('gpxFile').onchange = e => { if (e.target.files[0]) openGpx(e.target.files[0]); e.target.value = ''; }; $('trkDrop').onclick = () => { store.set('gpx', ''); map.setTrack(null); map.draw(); };
   map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
-  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
+  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); opened(); window.__game = { watch, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); opened(); window.__game = { watch, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

@@ -12,6 +12,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/tour.js` the climb, its warning signs, and `verdict()`, which judges the decision and never the luck. Pure.
 - Practice mountain only: `KINDS` in `terrain.js` sets its character (`kind=` in links; none means classic, and classic seeds should not change shape without good reason). `terrain.js` also makes `pillows` and one `chute`, the couloir (never on real terrain, which must stay as surveyed). Tree gaps count everywhere, in `sim.thread()`.
 - `js/sled.js` the snowmobile ride back up. Pure, and practice mountain only: never on real lines.
+- Two players (`duo` in `main.js`): two Sims on one terrain, two Renderers on two canvases. Computers only, saves nothing, fixed keys. Anything that reads `sim` alone must check `duo`.
 - `js/settings.js` clear slope colors, larger text, key bindings. Pure. The game only ever checks the stock key codes; `translate()` turns a player's own key into them.
 - `js/pad.js` game controllers (standard layout). Pure; `pads()` in `main.js` polls it and drives the menus.
 - `js/safe.js` safe spots, chosen from slope, wind side and what hangs above, never from where the slab really is. Stopping in one banks the score. Pure.

@@ -23,7 +23,7 @@ export class Renderer {
   }
 
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = Math.floor(window.innerWidth * (this.share || 1)), h = window.innerHeight;
     this.gl.setPixelRatio(this.dpr); this.gl.setSize(w, h, false);
     this.cam.aspect = w / h; this.baseFov = w < h ? 74 : 60; this.cam.updateProjectionMatrix();
   }

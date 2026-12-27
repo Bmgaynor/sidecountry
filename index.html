@@ -12,7 +12,8 @@
 <link rel="modulepreload" href="vendor/three.min.js">
 </head>
 <body data-state="loading">
-<canvas id="view" aria-label="Ski run"></canvas>
+<canvas id="view" aria-label="Ski run"></canvas><canvas id="view2" aria-label="Second player" hidden></canvas>
+<div id="hud2" aria-hidden="true"><div class="tally"><b id="score2">0</b></div><div class="pace"><b id="speed2">0</b> mph</div></div><div id="toast2"></div>
 
 <div id="hud" aria-hidden="true">
   <div class="tally"><b id="score">0</b><i id="mult"></i></div>
@@ -52,7 +53,7 @@
   </section>
   <section id="run" class="card" aria-label="Your run"><div class="runTop"><span id="runDial"></span><div><h3 id="runName"></h3><p id="runFacts"></p></div></div><div id="fit"><span id="fitLump"></span><p id="fitText"></p></div><a id="pick" class="btn" href="map/index.html">Pick another run</a></section>
   <p id="note"></p><p id="best" class="dim"></p>
-  <div class="acts"><button id="plan" class="main" type="button">Plan a line</button><button id="go" type="button">Just ski it</button><button id="home" type="button">Stay home</button><button id="dress" type="button">Your skier</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
+  <div class="acts"><button id="plan" class="main" type="button">Plan a line</button><button id="go" type="button">Just ski it</button><button id="home" type="button">Stay home</button><button id="dress" type="button">Your skier</button><button id="two" type="button">Two players</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
   <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>X</kbd> skid <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Tap Skid to kick sideways and dump speed. Hold Slope lens to see angles and wind slab.</p>
   <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><button id="log" type="button">Season log</button><button id="opts" type="button">Settings</button><a href="how-to/index.html">How to play</a><a href="map/index.html">Map</a><a href="log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
@@ -92,6 +93,7 @@
   <p id="keepNote">Everything here is saved in this browser only. Clearing site data erases it, and Safari may clear it if you stay away for a week or so. A backup file keeps it safe.</p></section>
 <section id="guest" class="panel" aria-label="A shared line"><h2 id="guestTitle"></h2><p id="guestText"></p><div class="acts"><button id="guestWatch" class="main" type="button">Watch it</button><button id="guestRace" type="button">Race it</button><button id="guestNo" type="button">Not now</button></div></section>
 <section id="closet" class="panel" aria-label="Your skier"><h2>Your skier</h2><div id="racks"></div><div class="acts"><button id="dressed" class="main" type="button">Looking good</button><button id="shuffle" type="button">Surprise me</button></div></section>
+<section id="duo" class="panel" aria-label="Two players"><h2 id="duoTitle"></h2><p id="duoText"></p><div id="duoKeys"><p><b>Left side</b><kbd>A</kbd><kbd>D</kbd> turn <kbd>W</kbd> tuck <kbd>S</kbd> brake <kbd>Q</kbd> skid <kbd>E</kbd> jump <kbd>F</kbd> slope lens</p><p><b>Right side</b><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>/</kbd> skid <kbd>Right shift</kbd> jump <kbd>.</kbd> slope lens. Or a controller.</p></div><div class="acts"><button id="duoGo" class="main" type="button">Drop in</button><button id="duoNo" type="button">Back</button></div></section>
 <section id="settings" class="panel" aria-label="Settings"><h2>Settings</h2>
   <div class="opt"><button id="oAlt" type="button" role="switch" aria-checked="false">Clear slope colors</button><p>Yellow to dark blue instead of yellow to red, with a pattern for each step on the slope lens. Easier if red and green look alike to you.</p><div class="legend2" aria-hidden="true"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span></div></div>
   <div class="opt"><button id="oBig" type="button" role="switch" aria-checked="false">Larger text and buttons</button></div>
