@@ -9,7 +9,7 @@ from pyproj import Transformer
 from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
 from scipy.sparse import csr_matrix
 from scipy.sparse.linalg import spsolve
-SURVEYS = ['WA_CentralWildfire_1_D22', 'WA_EasternCascades_6_2019']   # newest first; older ones fill its gaps
+SURVEYS = ['WA_CentralWildfire_1_D22', 'WA_EasternCascades_6_2019', 'WA_EasternCascades_5_2019']   # newest first; older ones fill its gaps
 ROOT = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/'
 STEP, HALF, PRE, POST = 5, 560, 150, 460
 to_utm, merc_utm, utm_merc = (Transformer.from_crs(a, b, always_xy=True) for a, b in ((4326, 32610), (3857, 32610), (32610, 3857)))

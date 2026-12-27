@@ -14,6 +14,7 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q numpy scipy rasterio pyproj requests pillow pyshp "laspy[lazrs]"
       - run: python tools/find_surveys.py || true
+      - run: python tools/build_horizon.py
       - run: python tools/build_lines.py $(cat tools/trial.txt)
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
