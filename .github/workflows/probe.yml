@@ -1,0 +1,31 @@
+name: Probe
+on: { push: { branches: ['probe/obs'] } }
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat > p.py <<'P'
+          import json,urllib.request,math
+          def get(u):
+              try: return urllib.request.urlopen(urllib.request.Request(u,headers={'user-agent':'sidecountry-game (github.com/Bmgaynor/sidecountry)'}),timeout=120).read().decode('utf8','replace')
+              except Exception as e: return 'ERR %s'%e
+          D=lambda a,b:math.hypot((a-47.746)*111,(b+121.089)*75)
+          for n in ['WA_ASOS','WA_RWIS','WA_DCP','WA_COOP']:
+              t=get(f'https://mesonet.agron.iastate.edu/geojson/network/{n}.geojson')
+              try:
+                  f=json.loads(t)['features']; f=[(round(D(*q['geometry']['coordinates'][::-1])),q['properties'].get('sid') or q.get('id'),q['properties'].get('sname'),q['properties'].get('elevation'),q['properties'].get('archive_begin'),q['properties'].get('archive_end')) for q in f]
+                  print('==',n,len(f)); [print(x) for x in sorted(f,key=lambda x:x[0])[:14]]
+              except Exception as e: print(n,e,t[:200])
+          t=json.loads(get('https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations?stationTriplets=*:WA:SNTL&activeOnly=true'))
+          print('== SNOTEL'); [print(x) for x in sorted((round(D(s['latitude'],s['longitude'])),s['stationTriplet'],s['name'],s['elevation']) for s in t)[:14]]
+          t=json.loads(get('https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations?stationTriplets=791:WA:SNTL,606:WA:SNTL&returnStationElements=true'))
+          for s in t: print(s['name'],sorted({(e['elementCode'],e['durationName']) for e in s.get('stationElements',[]) if e['durationName'] in('HOURLY','DAILY')}))
+          print('== hourly 791'); print(get('https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=791:WA:SNTL&elements=SNWD,WTEQ,TOBS&duration=HOURLY&beginDate=2025-02-22 00:00&endDate=2025-02-23 12:00'.replace(' ','%20'))[:4500])
+          print('== SMP'); print(get('https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=SMP&data=drct&data=sknt&data=gust&data=tmpf&year1=2025&month1=2&day1=22&year2=2025&month2=2&day2=23&tz=Etc/UTC&format=onlycomma&latlon=no&missing=M&trace=T&report_type=3')[:2200])
+          print('== RAOB'); t=get('https://mesonet.agron.iastate.edu/json/raob.py?ts=202502221200&station=KUIL'); print(t[:300]); 
+          try: print([x for x in json.loads(t)['profiles'][0]['profile'] if x['pres'] in(925,850,700)])
+          except Exception as e: print(e)
+          P
+          python3 p.py
