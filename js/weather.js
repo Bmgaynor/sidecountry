@@ -24,7 +24,8 @@ function finish(w) {
   return { ...w, flat, kind: w.fall >= 0.45 ? 'storm' : w.wet ? 'wet' : flat >= 0.35 ? 'grey' : 'clear' };
 }
 // One or two lines for the brief
-export function weatherText(w) {
+export function weatherText(w, corn) {
+  if (corn) return ['Corn day', 'It froze overnight and the sun is out. East-facing snow softens first, then south, then west. Get there while it is soft on top, and be gone before it turns to mush.'];
   const deep = w.deep >= 0.55 ? 'Deep snow: slower, softer, and worth more per turn. ' : '';
   if (w.kind === 'storm') return ['Storm day', `${deep}Snowing, with flat light out in the open. Trees give you something to see by.`];
   if (w.kind === 'wet') return ['Wet and gray', 'Low cloud and rain or wet snow. Hard to see far.'];

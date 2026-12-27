@@ -16,7 +16,8 @@ export class Audio {
     if (!this.c) return; const sp = s.speed;
     const storm = s.t.weather?.fall || 0, gust = storm * (0.05 + 0.03 * Math.sin(this.c.currentTime * 0.7) * Math.sin(this.c.currentTime * 0.31));
     this.set(this.wind, on ? Math.min(0.3, sp * sp * 0.0004 + gust) : 0.015 + gust * 0.4, 260 + sp * 22);
-    this.set(this.carve, on && s.grounded ? Math.min(0.16 + s.kick * 0.2, sp * 0.002 + (Math.abs(s.steer) + s.kick * 3) * sp * 0.006) : 0, 2600 - s.kick * 1500);
+    const ice = s.ice || 0;
+    this.set(this.carve, on && s.grounded ? (1 + ice * 1.2) * Math.min(0.16 + s.kick * 0.2, sp * 0.002 + (Math.abs(s.steer) + s.kick * 3) * sp * 0.006) : 0, 2600 - s.kick * 1500 - ice * 1100);
     const n = s.nearest ?? 999; this.set(this.roar, on && n < 130 ? (1 - n / 130) * 1.6 : 0);
   }
   thump(f, len, vol) { if (!this.c) return; const t = this.c.currentTime, o = this.c.createOscillator(), g = this.c.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.4, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len); }

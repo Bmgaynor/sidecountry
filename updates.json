@@ -1,10 +1,23 @@
 {
   "next": [
-    "Spring corn: pick your hour, follow the sun",
     "A replay camera that flies over your tracks",
-    "Gear choices with real trade-offs"
+    "Gear choices with real trade-offs",
+    "Pillow lines and tree-gap bonuses"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T10:33:00Z",
+      "version": "0.18",
+      "title": "Corn and last light",
+      "done": [
+        "Corn days: on sunny spring mornings after a freeze, you pick when to drop in",
+        "Each slope goes from ice to corn to mush as the sun comes round. East first, then south, then west",
+        "Ice is fast and slippery. Corn is quick, easy to turn on and pays the most. Mush is slow, and steep mush can slide",
+        "Tap a slope on the topo map to see how many hours of sun it has had",
+        "On any clear day you can wait for last light and ski at sunset, with the sun where it really was",
+        "Shared lines remember the hour. Older links still work"
+      ]
+    },
     {
       "time": "2026-12-27T10:29:00Z",
       "version": "0.17",

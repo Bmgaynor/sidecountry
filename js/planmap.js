@@ -1,5 +1,7 @@
 // The topo map: contours, slope shading, trees, the drawn line and where you are.
 import { CELL, GATE_HALF, LANE } from './terrain.js';
+
+import { SURFACE } from './corn.js';
 import { FT, GATE, datum, spot, analyse, addPoint, band } from './plan.js';
 import { RADIUS, safeSpots } from './safe.js';
 import { place, trackText, wayDown } from './gpx.js';
@@ -24,7 +26,7 @@ export class PlanMap {
   open(t, you) {
     if (this.t !== t) { if (this.seed !== t.seed) { { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
     this.you = you; this.setTrack(this.track); this.pick = you ? spot(t, you.x, you.z) : null; this.setMode('look'); this.climbing = null; $('choice').hidden = true;
-    const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.`;
+    const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.${t.corn ? ` You drop in at ${clock(t.hour)}. East softens first, then south, then west.` : ''}`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
     this.paint();
     const y = (you ? you.z : 0) * this.k - $('mapBox').clientHeight * 0.35; $('mapBox').scrollTop = Math.max(0, y);
@@ -129,7 +131,7 @@ export class PlanMap {
     $('mapEnd').textContent = this.you ? 'Keep skiing' : up ? 'Start the climb' : on ? (real ? 'Skip the climb and ski' : 'Ski this line') : real ? 'Ski without a plan' : 'Duck the gate';
     for (const id of ['mLook', 'mDraw', 'mUndo', 'mUp']) $(id).hidden = !!this.you || busy || (id === 'mUp' && !real); $('mAuto').hidden = this.mode !== 'up' || !!this.you || busy; $('mPhoto').hidden = !real; $('mPit').hidden = busy; $('mGpx').hidden = !real || !!this.you || busy; $('trk').hidden = !this.parts || !!this.you || busy || this.mode !== 'look'; $('mapEnd').hidden = $('mapBack').hidden = busy;
     $('mUndo').disabled = (this.mode === 'up' ? this.ups : this.pts).length < 2; if (busy) { $('lineBox').hidden = true; return; }
-    if (p) { el.replaceChildren(); const b = document.createElement('b'); b.textContent = `${this.you && p.x === this.you.x ? 'You are on ' : ''}${Math.round(p.slope)}°, facing ${p.aspect}`; const s = document.createElement('span'); s.textContent = ` at ${n(p.ft)} ft. ${p.suspect ? 'Steep enough and on the loaded side. Suspect.' : p.slope < 27 ? 'Too gentle to slide by itself. Check what is above.' : p.slope < 30 ? 'Just under slide angle.' : p.slope > 50 ? 'Cliff.' : p.cover > 0.55 ? 'Slide angle, but in thick trees.' : 'Slide angle, but on the scoured side.'}`; el.append(b, s); }
+    if (p) { el.replaceChildren(); const b = document.createElement('b'); b.textContent = `${this.you && p.x === this.you.x ? 'You are on ' : ''}${Math.round(p.slope)}°, facing ${p.aspect}`; const s = document.createElement('span'); s.textContent = ` at ${n(p.ft)} ft. ${p.wet ? 'Steep, and the sun has soaked it. Suspect.' : p.suspect ? 'Steep enough and on the loaded side. Suspect.' : p.slope < 27 ? 'Too gentle to slide by itself. Check what is above.' : p.slope < 30 ? 'Just under slide angle.' : p.slope > 50 ? 'Cliff.' : p.cover > 0.55 ? 'Slide angle, but in thick trees.' : 'Slide angle, but on the scoured side.'}`; if (p.sun != null) s.textContent += this.you && p.x === this.you.x ? ` ${SURFACE[this.t.snow(p.x, p.z)]}.` : p.sun ? ` ${p.sun} ${p.sun === 1 ? 'hour' : 'hours'} of sun on it by ${clock(this.t.hour)}.` : ` No sun on it yet at ${clock(this.t.hour)}.`; el.append(b, s); }
     else el.textContent = this.mode === 'draw' ? on ? '' : 'Tap down the map to draw your line from the top.' : this.mode === 'up' ? reached(this.ups) ? '' : this.ups.length > 1 ? 'Keep going to the top.' : 'Tap your way up from the bottom, or start from a suggested track. It knows about effort, not avalanches.' : 'Tap anywhere to read the slope.';
     const climb = this.mode === 'up' && this.ups.length > 1; $('lineBox').hidden = !(on || climb) || !!this.you; if (!(on || climb) || this.you) return;
     if (this.mode !== 'draw' && this.ups.length > 1 && (climb || !on)) { this.upPanel(); return; }
@@ -149,7 +151,7 @@ export class PlanMap {
   get upDone() { return this.t?.real && reached(this.ups); }
   // Walk the track in fast time. Stops where there is something to decide.
   climb(done) {
-    const a = analyseUp(this.t, this.ups), ev = events(this.t, a), S = a.samples, t0 = 7.5 + (this.t.meta.walk || 0) * 1.609 / 4, total = a.hours - (t0 - 7.5), sec = Math.min(14, 5 + S.length * 0.03);
+    const a = analyseUp(this.t, this.ups), ev = events(this.t, a), S = a.samples, walkIn = (this.t.meta.walk || 0) * 1.609 / 4, total = a.hours - walkIn, t0 = this.t.hour ? this.t.hour - total : 7.5 + walkIn, sec = Math.min(14, 5 + S.length * 0.03);
     let i = 0, last = 0, wait = false; const c = this.climbing = { pos: S[0] }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
     const finish = how => { this.climbing = null; $('choice').hidden = true; done(how, a); };
     const ask = e => { wait = true; $('choice').hidden = false; $('choiceText').textContent = e.text; $('goOn').textContent = e.cross ? 'Cross it' : 'Keep going'; $('goOn').onclick = () => { $('choice').hidden = true; wait = false; if (e.slides) { i = Math.min(S.length - 1, (e.at + e.end) >> 1); c.pos = S[i]; this.draw(); finish('caught'); } }; $('goBack').onclick = () => finish('turned'); $('goBack').focus({ preventScroll: true }); };

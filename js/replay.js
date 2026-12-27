@@ -23,21 +23,22 @@ export class Recorder {
     this.pts.forEach((p, i) => { const dx = clamp(Math.round(p.x / STEP) - x, -127, 127), dz = clamp(Math.round(p.z / STEP) - z, -127, 127); x += dx; z += dz; const off = Math.hypot(dx, dz) < 3 ? 0 : Math.round(wrap(p.head - Math.atan2(dx, dz)) / (Math.PI / 8)); o.set([dx + 128, dz + 128, Math.min(15, Math.ceil(p.air / 0.4)) << 4 | ((off % 16) + 16) % 16], 4 + i * 3); }); return o;
   }
 }
+// Version 2 adds the hour you dropped in, for days when the sun matters. Version 1 is everything else, and still works.
 // run: { score, how, time, name, look, mine, plan, rec }. Returns the text that goes after #watch=
 export function pack(run) {
-  const j = { s: Math.round(run.score), h: ENDS.indexOf(run.how), t: Math.round(run.time * 10), n: run.name || '', k: lookCode(run.look), r: run.mine || 0, p: (run.plan || []).slice(0, 60).flatMap(q => [Math.round(q.x), Math.round(q.z)]), e: run.ev };
-  return `1.${b64(new TextEncoder().encode(JSON.stringify(j)))}.${run.rec}`;
+  const o = run.hour ? { o: Math.round(run.hour * 10) } : {}, j = { ...o, s: Math.round(run.score), h: ENDS.indexOf(run.how), t: Math.round(run.time * 10), n: run.name || '', k: lookCode(run.look), r: run.mine || 0, p: (run.plan || []).slice(0, 60).flatMap(q => [Math.round(q.x), Math.round(q.z)]), e: run.ev };
+  return `${run.hour ? 2 : 1}.${b64(new TextEncoder().encode(JSON.stringify(j)))}.${run.rec}`;
 }
 export const recText = rec => b64(rec.bytes());
 // Links come from strangers. Anything odd means no replay, never a crash.
 export function unpack(text) {
   try {
-    const [v, a, b] = String(text).split('.'); if (v !== '1' || a.length > 6000 || b.length > MAX * 4 + 20) return null;
-    const j = JSON.parse(new TextDecoder().decode(un64(a))), o = un64(b), n = Math.floor((o.length - 4) / 3), num = (q, lo, hi) => (Number.isFinite(q) ? clamp(q, lo, hi) : lo); if (n < 4) return null;
+    const [v, a, b] = String(text).split('.'); if (v !== '1' && v !== '2' || a.length > 6000 || b.length > MAX * 4 + 20) return null;
+    const j = JSON.parse(new TextDecoder().decode(un64(a))), o = un64(b), n = Math.floor((o.length - 4) / 3), num = (q, lo, hi) => (Number.isFinite(q) ? clamp(q, lo, hi) : lo); if (n < 4 || v === '2' && !Number.isFinite(j.o)) return null;
     const d = new DataView(o.buffer); let x = d.getInt16(0), z = d.getInt16(2); const pts = [];
     for (let i = 0; i < n; i++) { const k = 4 + i * 3; x += o[k] - 128; z += o[k + 1] - 128; pts.push({ x: x * STEP, z: z * STEP, air: (o[k + 2] >> 4) * 0.4, off: (((o[k + 2] & 15) + 8) % 16 - 8) * Math.PI / 8 }); }
     const plan = Array.isArray(j.p) && j.p.length <= 120 && j.p.every(Number.isFinite) ? Array.from({ length: j.p.length >> 1 }, (_, i) => ({ x: j.p[i * 2], z: j.p[i * 2 + 1] })) : [];
-    return { score: num(j.s, 0, 9999999), how: ENDS[j.h] || 'road', time: num(j.t, 0, 36000) / 10, name: String(j.n || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16), look: lookFrom(j.k), mine: num(j.r, 0, 5) | 0, plan, ev: Array.isArray(j.e) ? j.e.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && EVENTS[e[1]]).slice(0, 60) : [], rec: b, pts };
+    return { score: num(j.s, 0, 9999999), how: ENDS[j.h] || 'road', time: num(j.t, 0, 36000) / 10, name: String(j.n || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16), look: lookFrom(j.k), mine: num(j.r, 0, 5) | 0, ...(v === '2' && { hour: num(j.o, 50, 220) / 10 }), plan, ev: Array.isArray(j.e) ? j.e.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && EVENTS[e[1]]).slice(0, 60) : [], rec: b, pts };
   } catch { return null; }
 }
 

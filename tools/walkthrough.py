@@ -53,6 +53,13 @@ async def main():
             for day, kind in (('2025-12-26', 'storm'), ('2026-02-15', 'clear')):
                 await pg.goto('about:blank'); await pg.goto(URL + f'index.html?line=licht-s&day={day}'); await pg.wait_for_function('window.__game'); await pg.evaluate(f'window.__hold=true;window.__bot={BOT}'); check(await pg.get_attribute('#look', 'data-kind') == kind, f'{day} is a {kind} day'); await pg.click('#go'); await pg.evaluate(SKI, 7)
                 check(await pg.evaluate('__game.r.flakes.visible&&__game.r.scene.fog.far<260') == (kind == 'storm'), 'and it shows on the hill'); await pg.screenshot(path=f'{OUT}/walk_{size}_{kind}.png')
+            # A corn day: pick the hour, read the sun on the map, ski ice early and corn later
+            await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2026-04-25'); await pg.wait_for_function('window.__game'); check(await pg.get_attribute('#look', 'data-kind') == 'corn' and await pg.locator('#hour option').count() == 5, 'a spring day offers five times to drop in')
+            for hour, want in (('8', 'ice'), ('12', 'corn')):
+                await pg.select_option('#hour', hour); check(f'at={hour}' in pg.url, f'{hour}:00 goes in the address'); await pg.evaluate(f'window.__hold=true;window.__bot={BOT}'); await pg.click('#go'); await pg.evaluate(SKI, 7)
+                check(await pg.evaluate('__game.sim.snowKind') == want, f'at {hour}:00 this slope is {want}'); await pg.screenshot(path=f'{OUT}/walk_{size}_{want}.png'); await pg.click('#bPause'); await pg.click('#quit')
+            await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]', timeout=60000); await pg.evaluate('__game.map.tap(0,300)'); check('sun on it' in await pg.inner_text('#spot') and '12:00 PM' in await pg.inner_text('#mapWind'), 'the map says how long the sun has been on a slope'); await pg.screenshot(path=f'{OUT}/walk_{size}_sunmap.png'); await pg.click('#mapBack')
+            await pg.evaluate("()=>{const s=document.getElementById('hour');s.selectedIndex=4;s.dispatchEvent(new Event('change'))}"); await pg.click('#go'); await pg.evaluate(SKI, 7); check(await pg.evaluate('__game.r.dusk.value') > .9, 'last light is low light'); await pg.screenshot(path=f'{OUT}/walk_{size}_dusk.png'); await pg.evaluate('window.__hold=false')
             # Snowpack test
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2025-12-26'); await pg.wait_for_function('window.__game'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.evaluate('window.__hold=true'); await pg.click('#mPit'); taps = 0
             while await pg.is_visible('#pitTap') and taps < 40: await pg.click('#pitTap'); taps += 1

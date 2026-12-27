@@ -1,6 +1,6 @@
 import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
-import { above, verdict } from './tour.js';
+import { above, clock, verdict } from './tour.js';
 import { spot } from './plan.js';
 import { safeSpots } from './safe.js';
 import { dawn, dusk, playable, sameDayLastYear, read, RATINGS } from './days.js';
@@ -13,6 +13,7 @@ import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { timber, weatherText } from './weather.js';
+import { HOURS } from './corn.js';
 import { PlanMap } from './planmap.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
@@ -23,7 +24,7 @@ const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.
 const query = new URLSearchParams(location.search).get('seed');
 let seed = /^\d{1,9}$/.test(query || '') ? +query : today();
 // Stevens Pass is the game; a generated mountain is the practice hill
-const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '' };
+const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '', hour: +params.get('at') || 0 };
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
@@ -36,9 +37,9 @@ async function loadStevens() {
   await st.fetch(st.line);
 }
 const place = () => (st.on ? `${st.line}.${st.day}` : String(seed));
-function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line]); return new Sim(t.seed, t); }
+function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line], st.hour); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-const link = () => (st.on ? `?line=${st.line}&day=${st.day}` : `?seed=${seed}`);
+const link = () => (st.on ? `?line=${st.line}&day=${st.day}${sim?.t.hour ? `&at=${+sim.t.hour.toFixed(1)}` : ''}` : `?seed=${seed}`);
 
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
@@ -84,6 +85,11 @@ function showRun(b) {
   $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain, ${Math.round(timber(sim.t) * 20) * 5}% timber.`;
   $('fitText').textContent = w.text; $('fitLump').innerHTML = lump(w.mood, 96); $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}#${st.home(st.line)}/${st.line}`;
 }
+// On corn days the hour matters. On any clear day you can wait for the evening light
+function when() {
+  const t = sim.t, list = t.corn ? HOURS.map(h => [h, clock(h)]) : [[0, 'Morning']]; $('when').hidden = !t.late; if (!t.late) return;
+  list.push([t.late, `${clock(Math.round(t.late * 4) / 4)}, last light`]); $('hour').replaceChildren(...list.map(([v, n]) => new Option(n, v))); $('hour').value = list.reduce((a, b) => (Math.abs(b[0] - t.hour) < Math.abs(a[0] - t.hour) ? b : a))[0];
+}
 function brief() {
   const f = sim.t.forecast();
   if (st.on) {
@@ -91,8 +97,8 @@ function brief() {
     $('day').textContent = nice(st.day); $('dayPrev').disabled = i <= 0; $('dayNext').disabled = i >= st.list.length - 1;
     $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
     $('rateNote').textContent = b.danger.mine ? 'the rating you entered' : 'game estimate, not a real forecast'; $('mine').value = store.get('rating.' + st.day) || '0';
-    $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${b.new24 >= 1 ? `${q(b.new24)} new since yesterday` : 'Nothing new since yesterday'}, ${Math.round(b.new72)} in three days.${b.rain ? ' Rain on snow yesterday.' : ''}`;
-    $('wind').textContent = skyLine(b, f); const [head, said] = weatherText(sim.t.weather), e = document.createElement('b'); e.textContent = head + '. '; $('look').replaceChildren(e, said); $('look').dataset.kind = sim.t.weather.kind;
+    $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${Math.round(b.new72) < 1 ? 'Nothing new in three days.' : `${b.new24 >= 1 ? `${q(b.new24)} new since yesterday` : 'Nothing new since yesterday'}, ${Math.round(b.new72)} in three days.`}${b.rain ? ' Rain on snow yesterday.' : ''}`;
+    $('wind').textContent = skyLine(b, f); const [head, said] = weatherText(sim.t.weather, sim.t.corn), e = document.createElement('b'); e.textContent = head + '. '; $('look').replaceChildren(e, said); $('look').dataset.kind = sim.t.corn ? 'corn' : sim.t.weather.kind; when();
     showForecast(b); showDawn(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     showRun(b);
@@ -129,8 +135,8 @@ async function openGpx(f) {
   if (b.id !== st.line) { try { await st.fetch(b.id); } catch { say('That run did not load. Try again.'); return; } if (state !== 'map') return; rival = null; st.line = b.id; title(); openMap(); say(`Your track is on ${sim.t.meta.name}, so here is that map.`); return; }
   map.setTrack(o); map.setMode('look'); say('');
 }
-function newDay(n) { const i = st.list.indexOf(st.day) + n; if (st.list[i]) { st.day = st.list[i]; title(); } }
-function newZone() { if (st.on) { st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
+function newDay(n) { st.hour = 0; const i = st.list.indexOf(st.day) + n; if (st.list[i]) { st.day = st.list[i]; title(); } }
+function newZone() { if (st.on) { st.hour = 0; st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
 
 let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, ms); }
@@ -148,6 +154,7 @@ function events() {
     if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
     if (e.type === 'skid') { r.shake = Math.max(r.shake, Math.min(0.22, e.speed * 0.012)); navigator.vibrate?.(25); }
+    if (e.type === 'snow') toast(e.kind === 'corn' ? 'Corn!' : e.kind === 'ice' ? 'Frozen hard. Easy on the edges.' : 'Mush. Get off anything steep.', e.kind === 'corn' ? 'good' : 'info', 1900);
     if (e.type === 'gate') { audio.blip(660); toast('Out the gate  +150', 'good', 1800); }
     if (e.type === 'rope') { audio.thump(110, 0.2, 0.5); toast('Caught the rope. Next time, use the gate.', 'bad', 2400); }
     if (e.type === 'bank') { audio.blip(880); r.bankSpot(sim.spots); toast(`Regrouped. ${e.n.toLocaleString()} banked`, 'good', 2000); navigator.vibrate?.(30); }
@@ -181,7 +188,7 @@ const runs = () => { try { const a = JSON.parse(store.get('runs') || '[]'); retu
 const whereText = q => (q.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}, ${nice(q.day)}` : `Practice mountain ${q.seed}`), secs = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function undress() { if (!dressed) { r.makeSkier(look); dressed = true; } }
 function saveRun(how) {
-  if (!rec || sim.replay) return; rec.see(sim, true); const run = { place: place(), ...(st.on ? { line: st.line, day: st.day } : { seed }), score: Math.round(sim.score), how, time: sim.time, when: new Date().toISOString(), look, mine: st.on ? +store.get('rating.' + st.day) || 0 : 0, plan: map.plan && map.seed === sim.t.seed ? map.plan : [], ev: rec.ev, rec: recText(rec) }; rec = null; saved = run;
+  if (!rec || sim.replay) return; rec.see(sim, true); const run = { place: place(), ...(st.on ? { line: st.line, day: st.day } : { seed }), score: Math.round(sim.score), how, time: sim.time, when: new Date().toISOString(), look, mine: st.on ? +store.get('rating.' + st.day) || 0 : 0, hour: sim.t.hour || 0, plan: map.plan && map.seed === sim.t.seed ? map.plan : [], ev: rec.ev, rec: recText(rec) }; rec = null; saved = run;
   store.set('runs', JSON.stringify(keep(runs(), run))); navigator.storage?.persist?.().catch(() => {});
 }
 const runLink = q => { const u = new URL(location.href); u.search = q.line ? `?line=${q.line}&day=${q.day}` : `?seed=${q.seed}`; u.hash = 'watch=' + pack({ ...q, name: store.get('who') || '' }); return u.href; };
@@ -190,13 +197,13 @@ async function shareRun(q, btn) {
   try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url }); else { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = was; }, 2000); } } catch (e) { if (e?.name !== 'AbortError') { btn.textContent = 'Could not share'; setTimeout(() => { btn.textContent = was; }, 2000); } }
 }
 async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.line = q.line; st.day = q.day; } else { st.on = false; seed = q.seed; } body.classList.toggle('real', st.on); }
-function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day], st.obs[q.day]), st.trees[q.line]); }
+function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day], st.obs[q.day]), st.trees[q.line], run.hour); }
 let show = null, sent = location.hash.match(/^#watch=(.+)$/);
 async function watch(q, run) {
   await goTo(q); show = { q, run }; audio.start(); ghost = null; pal = null; rec = null; sim = new Replay(terrainFor(q, run), run); if (run.plan.length > 1) sim.setPlan(run.plan);
   r.setGhost(null); r.makeSkier(run.look); dressed = false; r.load(sim); lensLock = false; $('watchText').textContent = `${run.name ? run.name + ' on ' : ''}${whereText(q)}`; setState('play');
 }
-async function race(q, run) { await goTo(q); rival = run; drop(); toast(`Racing ${run.name || 'the ghost'}. Get down in one piece.`, 'info', 2600); }
+async function race(q, run) { await goTo(q); st.hour = run.hour || 0; rival = run; drop(); toast(`Racing ${run.name || 'the ghost'}. Get down in one piece.`, 'info', 2600); }
 function guest(q, run, done) {
   show = { q, run }; undress(); const who = run.name || 'Someone'; $('guestTitle').textContent = done ? (run.how === 'buried' ? 'That line ended in a burial' : run.name ? `That was ${run.name}'s line` : 'That was the line') : `${who} sent you a line`;
   $('guestText').textContent = `${whereText(q)}. ${run.how === 'road' ? `${run.score.toLocaleString()} points in ${secs(run.time)}.` : 'The slope let go and it did not end well. Worth watching for where it went wrong.'}`; $('guestWatch').textContent = done ? 'Watch again' : 'Watch it'; $('guestNo').textContent = done ? 'Done' : 'Not now'; setState('guest'); $('guestWatch').focus();
@@ -251,6 +258,7 @@ function over(how) {
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
   const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Biggest drop', `${Math.round(sim.bestDrop * 3.28)} ft`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
   if (sim.bonus?.clean) rows.push(['No slides', '+1,500']); if (sim.bonus?.up) rows.push(['No falls', '+1,000']);
+  if (sim.t.corn) rows.push(['Corn', `${Math.round(sim.cornDist)} m`]);
   if (sim.treed) rows.push(['Storm trees', `+${sim.treed.toLocaleString()}`]);
   if (sim.spots.length) rows.push(['Safe spots', `${sim.spots.filter(q => q.done).length} of ${sim.spots.length}`]);
   if (pal?.solo) rows.push(['One at a time', `+${pal.solo * SOLO}`]);
@@ -306,6 +314,7 @@ if (r) {
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
   for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; if (!st.on) history.replaceState(null, '', '?seed=' + seed); title(); };
+  $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
   $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = showLog; $('logBack').onclick = title;
   $('bWait').onclick = askWait; $('dress').onclick = closet; $('dressed').onclick = title; $('shuffle').onclick = () => wear(surprise()); r.makeSkier(look);

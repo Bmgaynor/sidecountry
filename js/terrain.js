@@ -136,9 +136,10 @@ export class Terrain {
     const angle = smooth(29, 35, deg) * (1 - smooth(46, 54, deg));
     if (!angle) return 0;
     const lee = this.lee(g);
-    const patch = smooth(-0.45, 0.25, noise(x / 75, z / 85, this.s + 11));
-    return clamp(angle * lee * patch * this.danger.k, 0, 1);
+    return clamp(angle * lee * this.patch(x, z) * this.danger.k, 0, 1);
   }
+  // Slab is patchy, even on a slope that is all one angle
+  patch(x, z) { return smooth(-0.45, 0.25, noise(x / 75, z / 85, this.s + 11)); }
   treeDensity(x, z, n) { return clamp(n * 0.75 + (z / LENGTH) * 0.3 - 0.13, 0.012, 0.46); }
   // Trees in one 48 m tile, cached.
   tile(tx, tz) {

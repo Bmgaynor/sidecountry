@@ -1,7 +1,8 @@
 // Pure game simulation: no DOM, no rendering. Fixed step.
-import { GATE_HALF, Terrain, clamp, rng } from './terrain.js';
+import { GATE_HALF, Terrain, clamp, rng, smooth } from './terrain.js';
 import { walk } from './plan.js';
 import { BONUS, RADIUS } from './safe.js';
+import { surface } from './corn.js';
 export const DT = 1 / 120;
 const G = 9.81;
 
@@ -26,7 +27,7 @@ export class Sim {
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
-    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0;   // deep new snow, and light too flat to read
+    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0; this.ice = this.mush = this.corn = 0; this.cornDist = 0; this.snowQuiet = 1.5;   // deep new snow, and light too flat to read
     this.ev = []; this.trail = []; this.marks = null; this.spots = []; this.bank = 0; this.still = 0;
   }
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
@@ -103,6 +104,7 @@ export class Sim {
 
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
     if (t.rope && !this.out && p.z >= t.rope) this.boundary();
+    if (t.thaw) this.feel(g, dt);
     this.trees(); this.track(dt); this.stability(dt); this.debris(dt); if (this.spots.length) this.regroup(dt);
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 6) {
@@ -112,6 +114,15 @@ export class Sim {
     this.top = Math.max(this.top, this.speed);
     if (p.z >= t.length && !this.over) this.finish('road');
   }
+
+  // Spring snow: frozen, corn or mush, depending on what the sun has done to this slope
+  feel(g, dt) {
+    const s = this.t.soft(this.p.x, this.p.z, g), kind = surface(s); this.ice = 1 - smooth(-0.15, 0.1, s); this.mush = smooth(1.05, 1.5, s); this.corn = 1 - this.ice - this.mush;
+    if (this.grounded && this.tumble <= 0) this.cornDist += this.corn * this.speed * dt;
+    this.snowQuiet -= dt; if (kind === this.snowKind || !this.grounded || this.snowQuiet > 0) return; this.snowKind = kind; this.snowQuiet = 5; this.emit('snow', { kind });
+  }
+  // What a turn is worth here
+  get worth() { return 1 + 0.5 * this.deep + 0.7 * this.corn - 0.6 * this.ice - 0.5 * this.mush; }
 
   // Out of the resort: through the gate is worth a little, over or under the rope is not
   boundary() {
@@ -132,14 +143,14 @@ export class Sim {
     let f = v.x * fx + v.y * fy + v.z * fz;
     let sx = v.x - f * fx, sy = v.y - f * fy, sz = v.z - f * fz;
     const side = Math.hypot(sx, sy, sz);
-    const keep = Math.exp(-(down ? 0.6 : 5.2) * dt), lost = side * (1 - keep);
+    const keep = Math.exp(-(down ? 0.6 : 5.2 - 2.7 * this.ice + 1.3 * this.corn) * dt), lost = side * (1 - keep);
     if (!down) f += Math.sign(f || 1) * lost * 0.62;           // carving hands most of the skid back as glide
     // The groomer is a slow zone: time to look at the gate, not a race to it
-    const powder = this.groomed ? 0.35 : (this.fresh ? 1 : 0.7) * (1 + 1.6 * this.deep);
+    const powder = this.groomed ? 0.35 : (this.fresh ? 1 : 0.7) * (1 + 1.6 * this.deep - 0.55 * this.ice - 0.4 * this.corn + 1.9 * this.mush);
     let drag = 0.35 * powder + (this.groomed ? 0.021 : input.tuck ? 0.0052 : 0.0092) * f * f;
-    if (input.brake) drag += 7.5;
-    drag += 13 * this.kick * Math.min(1, sp / 6);
-    if (down) drag += 5;
+    if (input.brake) drag += 7.5 - 3 * this.ice;
+    drag += (13 - 5 * this.ice) * this.kick * Math.min(1, sp / 6);
+    if (down) drag += 5 - 3 * this.ice;
     f = Math.abs(f) <= drag * dt ? 0 : f - Math.sign(f) * drag * dt;
     if (f < 3.2 && !down && !input.brake && !this.kick) f += (f < 0.8 ? 3.4 : 2.1) * dt; // skate and pole across the flats
     v.x = f * fx + sx * keep; v.y = f * fy + sy * keep; v.z = f * fz + sz * keep;
@@ -153,7 +164,7 @@ export class Sim {
         this.lastTurn = this.time; this.bestLinks = Math.max(this.bestLinks, this.links);
         if (this.fresh) {
           // Deep days pay more per turn, and on a flat-light day the timber is where the good skiing is
-          const n = (40 + sp * 2) * (1 + 0.5 * this.deep); this.add(n);
+          const n = (40 + sp * 2) * this.worth; this.add(n);
           if (this.flat > 0.5 && timberAt(this) > 0.2) { const more = Math.round(n * 0.5); this.treed += more; this.add(more); }
         }
         this.emit('turn', { links: this.links });
@@ -174,7 +185,7 @@ export class Sim {
     this.emit('land', { impact: -vn, air });
     if (this.tumble > 0) return;
     const dir = Math.atan2(v.x, v.z), err = Math.abs(Math.atan2(Math.sin(this.heading - dir), Math.cos(this.heading - dir)));
-    if (this.speed > 4 && err > 1.15 || vn < -15 - 7 * this.deep) return this.crash('landing');
+    if (this.speed > 4 && err > 1.15 || vn < -15 - 7 * this.deep + 4 * this.ice) return this.crash('landing');
     const turns = Math.round(Math.abs(this.spin) / (2 * Math.PI));
     if (turns) this.add(400 * turns * turns, `${turns * 360}° spin`);
     else if (this.clear > 4.5) this.add(300 + this.clear * 90, `${Math.round(this.clear * 3.28)} ft drop`);
@@ -213,7 +224,7 @@ export class Sim {
     const k = Math.floor(p.x / 2) * 100003 + Math.floor(p.z / 2), seen = this.visited.get(k);
     this.fresh = !this.groomed && (seen === undefined || this.time - seen < 1);
     if (seen === undefined) this.visited.set(k, this.time);
-    if (this.fresh && this.tumble <= 0) { this.freshDist += d; this.score += d * 0.6 * this.mult; }
+    if (this.fresh && this.tumble <= 0) { this.freshDist += d; this.score += d * 0.6 * this.mult * (this.t.thaw ? this.worth : 1); }
   }
 
   stability(dt) {

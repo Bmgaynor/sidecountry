@@ -7,6 +7,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/sim.js` physics, scoring, avalanche. Pure, fixed 120 Hz step, no `Math.random()`.
 - `js/days.js` past days from SNOTEL: `read()` gives the morning brief and, separately, `reveal`. Pure. The brief must never use anything recorded after that morning; a test checks it.
 - `js/weather.js` cloud, snowfall, flat light and deep snow for a day, from the brief alone (never `reveal`). Pure. `render.js` draws it, `sim.js` feels it.
+- `js/corn.js` where the sun is, which spring days are corn days, and how soft each slope is by the hour. Pure, from the brief, date and clock only. Drop-in hour travels in links as `at=` and in replay format 2.
 - `js/realterrain.js` a real line: ground and trees from USGS lidar, plus that day's wind. Lines are defined in `tools/line_defs.json`; pushing a change runs `tools/region.py` and `tools/build_lines.py` in the Terrain workflow, which commits `data/lines*`. `tools/fetch_stevens.py` (snow, forecasts) runs in the Data workflow. Claude's workspace cannot reach those sources directly.
 - `js/tour.js` the climb, its warning signs, and `verdict()`, which judges the decision and never the luck. Pure.
 - `js/safe.js` safe spots, chosen from slope, wind side and what hangs above, never from where the slab really is. Stopping in one banks the score. Pure.

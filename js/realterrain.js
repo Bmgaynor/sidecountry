@@ -2,15 +2,19 @@
 import { Terrain, CELL, smooth, clamp } from './terrain.js';
 import { compass } from './days.js';
 import { weather } from './weather.js';
+import { Thaw, cornDay, evening, sunOn, surface, wetness } from './corn.js';
 export class RealTerrain extends Terrain {
-  constructor(meta, grid, day, trees) {
+  // hour: when you drop in, on days where the sun matters. 0 is an ordinary morning
+  constructor(meta, grid, day, trees, hour = 0) {
     let s = +day.day.replaceAll('-', ''); for (const c of meta.id) s = Math.imul(s, 31) + c.charCodeAt(0);
     super(s >>> 0);
     this.real = true; this.meta = meta; this.grid = grid; this.dayInfo = day;
     this.length = meta.length; this.half = Math.floor((meta.half - 60) / CELL) * CELL; this.azimuth = meta.azimuth; this.zero = 0; this.zeroFt = 0;
     this.stand = trees ? stand(trees, meta) : EMPTY;
     this.kickers = []; this.cliffs = []; this.calm = [35, 50]; this.rope = 0;
-    this.danger = { ...day.danger, k: day.k }; this.weather = weather(day);
+    this.danger = { ...day.danger, k: day.k }; this.weather = weather(day); this.corn = cornDay(day, this.weather); this.late = this.weather.cloud <= 0.5 && !this.weather.fall ? evening(day.day) : 0;
+    this.hour = this.corn ? clamp(hour || 10, 6, 21) : hour && this.late ? this.late : 0; if (this.hour) this.sun = sunOn(day.day, this.hour, meta.azimuth);
+    this.thaw = this.corn ? new Thaw(day, this.weather, meta.azimuth, this.hour) : null;
     const to = (day.windFrom + 180 - meta.azimuth) * Math.PI / 180;
     this.wind = { x: -Math.sin(to), z: Math.cos(to), side: Math.sin(to) > 0 ? -1 : 1 };
   }
@@ -31,7 +35,14 @@ export class RealTerrain extends Terrain {
   // 0..1: how much of the ground around here is under trees
   cover(x, z) { const s = this.stand, i = Math.floor((x + 600) / 24), j = Math.floor((z + 200) / 24); return s.cover[j * 50 + i] || 0; }
   // Thick timber breaks up wind slab
-  load(x, z, g) { const l = super.load(x, z, g); return l && l * (1 - smooth(0.3, 0.65, this.cover(x, z))); }
+  load(x, z, g = this.grad(x, z)) {
+    const l = super.load(x, z, g), c = this.cover(x, z), slab = l && l * (1 - smooth(0.3, 0.65, c)); if (!this.thaw) return slab;
+    // A hard freeze locks the snow in place. Once the sun has soaked a steep slope, it is the wet snow that slides
+    const s = this.thaw.at(g, c), a = Math.atan(Math.hypot(g.x, g.z)) * 180 / Math.PI, wet = wetness(s) && this.patch(x, z) * smooth(29, 36, a) * (1 - smooth(46, 54, a)); return Math.max(slab * (s < 0 ? 0.35 : 1), wet * wetness(s) * (1 - smooth(0.3, 0.65, c)));
+  }
+  // How soft the sun has made the snow here: below 0 frozen, up to 1.2 corn, then mush. Null on days when it is just winter snow
+  soft(x, z, g = this.grad(x, z)) { return this.thaw && this.thaw.at(g, this.cover(x, z)); }
+  snow(x, z) { return this.thaw && surface(this.soft(x, z)); }
 }
 // One line's trees, sorted into tiles once and shared by every day skied on it
 const cache = new WeakMap(), EMPTY = { tiles: new Map(), cover: [] };

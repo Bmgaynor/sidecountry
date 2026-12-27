@@ -13,6 +13,7 @@ import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
+import { Thaw, cornDay, evening, sun, sunOn, surface } from '../js/corn.js';
 import { weather, weatherText } from '../js/weather.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
@@ -293,4 +294,28 @@ test('deep snow is slower and pays more, and in flat light the trees pay again',
   const t = slope('yodelin', '2025-12-26'), ski = (deep, flat, cover, secs = 30) => { const s = new Sim(1, Object.create(t, { weather: { value: { deep, flat } }, cover: { value: () => cover }, tile: { value: () => [] } })); for (let i = 0; i < secs * 120; i++) s.step({ steer: Math.sin(i / 90) }); return s; };
   const plain = ski(0, 0, 0.4, 6), deep = ski(1, 0, 0.4, 6), open = ski(0, 1, 0), wood = ski(0, 1, 0.4);
   assert.ok(deep.dist < plain.dist * 0.99, `${deep.dist} ${plain.dist}`); assert.equal(plain.treed, 0); assert.equal(open.treed, 0); assert.ok(wood.treed > 0 && wood.score > open.score);
+});
+
+test('the sun goes round, and spring snow thaws in that order', () => {
+  const noon = sun('2026-06-21', 13.1), dawnish = sun('2026-04-10', 8), late = evening('2026-01-10');
+  assert.ok(Math.abs(noon.bearing - 180) < 2 && Math.abs(noon.high - 65.7) < 1); assert.ok(dawnish.bearing < 110 && dawnish.high > 5); assert.ok(late > 15 && late < 16.6);
+  // Downhill is +z: on an east-facing slope the morning sun is in front of you
+  assert.ok(sunOn('2026-04-10', 8, 90).z > 0.8 && sunOn('2026-04-10', 18, 90).z < -0.6); assert.ok(sunOn('2026-04-10', 8, 180).x > 0.8, 'facing south, the morning sun is on your left');
+  const spring = list.filter(d => cornDay(read(days, d, 0, nws[d], obs[d]), wxDay(d))); assert.ok(spring.length > 15 && spring.every(d => +d.slice(5, 7) >= 3 && +d.slice(5, 7) <= 6)); console.log('corn days', spring.length);
+  const b = read(days, '2026-04-25', 0, nws['2026-04-25'], obs['2026-04-25']), at = (az, h) => new Thaw(b, weather(b), az, h).at({ x: 0, z: -0.7 });
+  assert.equal(surface(at(90, 8)), 'ice'); assert.equal(surface(at(90, 10)), 'corn'); assert.equal(surface(at(90, 14)), 'mush'); assert.equal(surface(at(270, 10)), 'ice'); assert.equal(surface(at(270, 14)), 'corn'); assert.ok(at(90, 11) > at(180, 11) && at(180, 11) > at(270, 11));
+  const same = (o, h) => new Thaw({ ...b, ...o }, weather(b), 90, h).at({ x: 0, z: -0.7 }); assert.equal(same({ reveal: null, k: 9 }, 11), at(90, 11), 'nothing recorded later may leak in');
+});
+const spring = (id, h) => { const d = '2026-04-25'; return new RealTerrain(lines.find(l => l.id === id), grid(id), read(days, d, 0, nws[d], obs[d]), trees(id), h); };
+test('picking the right hour pays, and soaked steep slopes are the ones to stay off', () => {
+  const ski = (id, h) => { const s = new Sim(1, spring(id, h)); let inp = {}; for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) { inp = bot(s, true); inp.steer = Math.max(-1, Math.min(1, inp.steer + Math.sin(s.time * 2.6) * 0.9)); } s.step(inp); } return s; };
+  const early = ski('licht-s', 8), right = ski('licht-s', 12); console.log('8 AM', Math.round(early.score), 'noon', Math.round(right.score), 'corn m', Math.round(right.cornDist)); assert.ok(right.score > early.score * 1.3 && right.cornDist > early.cornDist);
+  const share = h => { const t = spring('licht-s', h); let wet = 0, seen = 0, n = 0; for (let z = 60; z < t.length - 60; z += 12) for (let x = -150; x <= 150; x += 12) { const s = spot(t, x, z); n++; if (s.wet) wet++; if (s.wet && s.suspect && t.load(x, z) > 0.2) seen++; } return [wet / n, seen]; };
+  assert.equal(share(8)[0], 0); assert.ok(share(16)[0] > 0.02 && share(16)[1] > 0, `${share(16)}`);
+  assert.equal(slope('licht-s', '2025-12-26').thaw, null, 'winter days are left alone'); assert.equal(slope('licht-s', '2025-12-26').hour, 0);
+});
+test('a link remembers the hour, and older links still open', () => {
+  const sim = new Sim(5), rec = new Recorder(); for (let i = 0; i < 1200; i++) { rec.see(sim); sim.step({}); }
+  const base = { score: 10, how: 'road', time: 10, look: STOCK, plan: [], ev: [], rec: recText(rec) }, a = pack({ ...base, hour: 15.9 }), b = pack(base); assert.ok(a.startsWith('2.') && b.startsWith('1.'));
+  assert.equal(unpack(a).hour, 15.9); assert.equal(unpack(b).hour, undefined); assert.equal(unpack('3' + a.slice(1)), null);
 });
