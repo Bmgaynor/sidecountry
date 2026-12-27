@@ -33,6 +33,14 @@ function noise(x, z, s) {
   return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
 }
 
+// Kinds of practice mountain. Made up, with the feel of places in the Cascades and the shape of none of them.
+// roll: big undulations. rib: ridges and gullies, and how wide they are. rough: small bumps. cliff: how tall the bands are. bowl: metres of extra drop up high.
+export const KINDS = {
+  classic: { name: 'A bit of everything', note: 'Ridges, cliff bands and scattered trees.', roll: 1, rib: 1, wide: 1, rough: 1, cliff: 1, bowl: 0 },
+  volcano: { name: 'Volcano', note: 'Wide open ribs and gullies, hardly a tree until the bottom. Nowhere to hide from the wind.', roll: 0.45, rib: 1.75, wide: 1.6, rough: 0.35, cliff: 0, bowl: 0 },
+  forest: { name: 'Old growth', note: 'Huge old trees with room to ski between them, on gentler ground.', roll: 0.7, rib: 0.55, wide: 1.1, rough: 0.8, cliff: 0.45, bowl: 0 },
+  bowl: { name: 'Alpine bowl', note: 'A steep open headwall that eases into meadows and trees. The hard part comes first.', roll: 0.6, rib: 0.8, wide: 1.25, rough: 0.7, cliff: 0.8, bowl: 130 },
+};
 const DANGER = [
   { level: 2, name: 'Moderate', k: 0.75 },
   { level: 3, name: 'Considerable', k: 1.0 },
@@ -40,8 +48,8 @@ const DANGER = [
 ];
 
 export class Terrain {
-  constructor(seed) {
-    this.seed = seed >>> 0;
+  constructor(seed, kind = 'classic') {
+    this.seed = seed >>> 0; this.kind = Object.hasOwn(KINDS, kind) ? kind : 'classic'; this.look = KINDS[this.kind];
     // Shape of the zone. Real terrain overrides these.
     this.length = LENGTH; this.half = HALF_WIDTH; this.azimuth = 0; this.calm = [ROPE, 130]; this.rope = ROPE;
     const r = rng(this.seed);
@@ -90,19 +98,20 @@ export class Terrain {
   groomed(x, z) { return z < this.rope - 6 && Math.abs(x) < LANE; }
   cliffAt(c, x) {
     const s = this.s, u = this.chute, off = u && c.z > u.z - 120 && c.z < u.end + 60 ? smooth(60, 110, Math.abs(x - u.x)) : 1;   // no cliff bands across the couloir
-    return { line: c.z + 32 * noise(x / 75, 0.5, s + c.n), h: c.h * off * smooth(-0.15, 0.3, noise(x / 60, 9.5, s + c.n + 7)) };
+    return { line: c.z + 32 * noise(x / 75, 0.5, s + c.n), h: c.h * this.look.cliff * off * smooth(-0.15, 0.3, noise(x / 60, 9.5, s + c.n + 7)) };
   }
   raw(x, z) {
     const s = this.s;
     const z1 = LENGTH - 130;
     const zz = z < 40 ? z * 0.5 + 20 : z < z1 ? z : z1 + 50 * (1 - Math.exp(-(z - z1) / 50));
     const amp = smooth(-10, 160, z) * (1 - smooth(z1 - 60, LENGTH - 15, z));
-    let y = -0.5 * zz + amp * 13 * Math.sin(z / 135 + this.phase);
-    y += amp * 34 * noise(x / 190, z / 230, s + 1);
+    const L = this.look; let y = -0.5 * zz + amp * L.roll * 13 * Math.sin(z / 135 + this.phase);
+    y += amp * L.roll * 34 * noise(x / 190, z / 230, s + 1);
     // Ridges and gullies running down the face
-    const u = x / 92 + 0.55 * noise(x / 210, z / 260, s + 2);
-    y += amp * 15 * Math.sin(u * Math.PI) * (0.65 + 0.35 * noise(x / 160, z / 210, s + 3));
-    y += amp * 3.2 * noise(x / 34, z / 40, s + 4);
+    const u = x / (92 * L.wide) + 0.55 * noise(x / 210, z / 260, s + 2);
+    y += amp * L.rib * 15 * Math.sin(u * Math.PI) * (0.65 + 0.35 * noise(x / 160, z / 210, s + 3));
+    if (L.bowl) y += -L.bowl * (1 - Math.exp(-Math.max(0, z - 190) / 420)) + amp * Math.min(26, x * x * 0.00075) * (1 - smooth(700, 1200, z));
+    y += amp * L.rough * 3.2 * noise(x / 34, z / 40, s + 4);
     y += amp * 0.55 * noise(x / 11, z / 11, s + 5);
     for (const c of this.cliffs) {
       if (z < c.z - 60) continue;
@@ -163,7 +172,12 @@ export class Terrain {
   }
   // Slab is patchy, even on a slope that is all one angle
   patch(x, z) { return smooth(-0.45, 0.25, noise(x / 75, z / 85, this.s + 11)); }
-  treeDensity(x, z, n) { return clamp(n * 0.75 + (z / LENGTH) * 0.3 - 0.13, 0.012, 0.46); }
+  treeDensity(x, z, n) {
+    if (this.kind === 'forest') return clamp(0.16 + n * 0.3, 0.05, 0.3);
+    if (this.kind === 'volcano') return clamp(n * 0.5 + (z / LENGTH - 0.78) * 1.4, 0.002, 0.4);
+    if (this.kind === 'bowl') return clamp(n * 0.7 + (z / LENGTH - 0.45) * 0.6, 0.004, 0.42);
+    return clamp(n * 0.75 + (z / LENGTH) * 0.3 - 0.13, 0.012, 0.46);
+  }
   // Trees in one 48 m tile, cached.
   tile(tx, tz) {
     const k = tx + ',' + tz;
@@ -184,6 +198,7 @@ export class Terrain {
       if (this.pillows.some(q => Math.abs(q.x - x) < 18 && z > q.z - 30 && z < q.end + 30)) continue;
       const g = this.grad(x, z);
       if (this.slopeOf(g) > 43 || this.load(x, z, g) > 0.3) continue;
+      if (this.kind === 'forest' && size > 0.3) { t.push({ x, z, y: this.height(x, z), h: 13 + size * 12, wide: 8 + size * 5, r: 0.5 + size * 0.45, rot: p * 40 }); continue; }
       t.push({ x, z, y: this.height(x, z), h: 4.5 + size * 6.5, r: 0.55 + size * 0.35, rot: p * 40 });
     }
     // Rocks mark takeoffs from above: a pair beside each wind lip, a broken line along each cliff

@@ -108,9 +108,9 @@ export class Renderer {
     }
     const tree = T.mergeGeometries(parts.map(g => g.toNonIndexed())); tree.computeVertexNormals();
     this.treeCap = 9000;
-    // The branches of a tree between the lens and the skier dissolve, a whole tree at a time. Its trunk stays
+    // The branches of a tree between the lens and the skier dissolve, a whole tree at a time. Its trunk stays as a ghost, so you know it is there
     const bark = () => { const q = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); q.onBeforeCompile = s => {
-      s.uniforms.uReach = this.reach; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone; uniform float uReach;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = position.y < .15 ? 0. : 1. - smoothstep(uReach, uReach + 2., distance(instanceMatrix[3].xz, cameraPosition.xz));');
+      s.uniforms.uReach = this.reach; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone; uniform float uReach;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = (1. - smoothstep(uReach, uReach + 2., distance(instanceMatrix[3].xz, cameraPosition.xz))) * (position.y < .2 && length(position.xz) < .05 ? .72 : 1.);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > .001 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < vGone) discard;');
     }; return q; };
     this.treeMesh = new T.InstancedMesh(tree, bark(), this.treeCap);
@@ -346,14 +346,14 @@ export class Renderer {
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
       // Each tree is worked out once, then copied: this runs every 48 m, in the middle of a turn
-      const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.h;
+      const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.wide || k.h;
       if (!k.m) { q.setFromEuler(e.set(0, k.rot, 0)); k.m = new Float32Array(m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide)).elements); }
       const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && !this.flying && away > 340) continue;   // lost in the cloud anyway
       if (away > 125) { if (nf < 11000) this.farMesh.instanceMatrix.array.set(k.m, nf++ * 16); continue; }
       this.treeMesh.instanceMatrix.array.set(k.m, n * 16); if (k.s) { this.shadowMesh.instanceMatrix.array.set(k.s, n++ * 16); continue; }
       const len = k.h * 0.42 * long, sx = k.x + Math.sin(shYaw) * len * 0.8, sz = k.z + Math.cos(shYaw) * len * 0.8, g = this.t.grad(sx, sz);
       nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, shYaw); tilt.multiply(yaw);
-      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(real ? wide * 0.17 : k.h * 0.17, 1, len)); k.s = new Float32Array(m.elements); this.shadowMesh.instanceMatrix.array.set(k.s, n * 16); n++;
+      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(wide * 0.17, 1, len)); k.s = new Float32Array(m.elements); this.shadowMesh.instanceMatrix.array.set(k.s, n * 16); n++;
     }
     // Send only the part that is used: the full buffers are over 2 MB
     for (const [q, c] of [[this.farMesh, nf], [this.rockMesh, nr], [this.treeMesh, n], [this.shadowMesh, n]]) { q.count = c; if (!c) continue; const a = q.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, c * 16); a.needsUpdate = true; }

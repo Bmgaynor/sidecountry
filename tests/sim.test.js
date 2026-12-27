@@ -8,7 +8,7 @@ import { gear, gearText } from '../js/gear.js';
 import { Recorder, Replay, keep, pack, recText, unpack } from '../js/replay.js';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
-import { Terrain, LENGTH } from '../js/terrain.js';
+import { KINDS, Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
@@ -349,4 +349,10 @@ test('every practice mountain has a couloir: steep, walled in, and worth more cl
     for (let i = 0; i < 5000 && !s.over && !s.chuteDone; i++) s.step({ brake: s.speed > 13, steer: Math.max(-1, Math.min(1, (s.heading - Math.atan2(mid(Math.min(1, Math.max(0, (s.p.z + 12 - c.z) / c.len))) - s.p.x, 12)) * 2.5)) }); if (s.chuteDone && s.score > 900) paid++; if (s.slides) slid++;
   }
   console.log(`couloirs: ${paid} of 12 clean, ${slid} slid`); assert.ok(paid >= 5 && slid >= 2, 'worth it on some days and a trap on others'); assert.equal(slope('yodelin', '2025-12-26').chute, null);
+});
+test('each kind of mountain has its own character, and reading wind pays on all of them', () => {
+  const facts = kind => { let trees = 0, tall = 0, top = 0, low = 0, n = 0; for (let seed = 1; seed <= 3; seed++) { const t = new Terrain(seed, kind); for (let a = 6; a < 32; a++) for (let b = -5; b < 5; b++) for (const k of t.tile(b, a)) if (!k.rock) { trees++; tall = Math.max(tall, k.h); } n++; top += (t.height(0, 220) - t.height(0, 620)) / 400; low += (t.height(0, 1500) - t.height(0, 1900)) / 400; } return { trees: trees / n, tall, top: top / n, low: low / n }; };
+  const f = Object.fromEntries(Object.keys(KINDS).map(k => [k, facts(k)])); console.log(f); assert.ok(f.volcano.trees < f.classic.trees * 0.4); assert.ok(f.forest.tall > 20 && f.classic.tall < 12); assert.ok(f.bowl.top > f.classic.top + 0.08 && f.bowl.top > f.bowl.low);
+  assert.equal(new Terrain(4, 'nonsense').kind, 'classic'); assert.equal(new Terrain(4, 'constructor').kind, 'classic'); assert.equal(new Terrain(4).height(30, 700), new Terrain(4, 'classic').height(30, 700));
+  for (const kind of ['volcano', 'forest', 'bowl']) { let blind = 0, wise = 0; for (let seed = 1; seed <= 4; seed++) for (const c of [true, false]) { const s = new Sim(seed, new Terrain(seed, kind)); let inp = {}; for (let i = 0; i < 400 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, c); s.step(inp); } if (c) wise += s.slides; else blind += s.slides; } assert.ok(blind > wise, `${kind} ${blind} ${wise}`); }
 });

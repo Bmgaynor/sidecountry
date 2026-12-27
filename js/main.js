@@ -1,6 +1,7 @@
 import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
 import { above, clock, verdict } from './tour.js';
+import { KINDS, Terrain } from './terrain.js';
 import { spot } from './plan.js';
 import { safeSpots } from './safe.js';
 import { dawn, dusk, playable, sameDayLastYear, read, RATINGS } from './days.js';
@@ -24,6 +25,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 const query = new URLSearchParams(location.search).get('seed');
 let seed = /^\d{1,9}$/.test(query || '') ? +query : today();
+// Links from before there were kinds have none, and mean the classic one
+const kindOf = k => (Object.hasOwn(KINDS, k || '') ? k : 'classic'); let kind = kindOf(query ? new URLSearchParams(location.search).get('kind') : store.get('kind')); const tail = k => (kindOf(k) === 'classic' ? '' : `&kind=${k}`);
 // Stevens Pass is the game; a generated mountain is the practice hill
 const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '', hour: +params.get('at') || 0 };
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -37,10 +40,10 @@ async function loadStevens() {
   if (!st.list.includes(st.day)) st.day = sameDayLastYear(st.list, iso());
   await st.fetch(st.line);
 }
-const place = () => (st.on ? `${st.line}.${st.day}` : String(seed));
-function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line], st.hour); return new Sim(t.seed, t); }
+const place = () => (st.on ? `${st.line}.${st.day}` : seed + (kind === 'classic' ? '' : '.' + kind));
+function build() { if (!st.on) return new Sim(seed, new Terrain(seed, kind)); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line], st.hour); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-const link = () => (st.on ? `?line=${st.line}&day=${st.day}${sim?.t.hour ? `&at=${+sim.t.hour.toFixed(1)}` : ''}` : `?seed=${seed}`);
+const link = () => (st.on ? `?line=${st.line}&day=${st.day}${sim?.t.hour ? `&at=${+sim.t.hour.toFixed(1)}` : ''}` : `?seed=${seed}${tail(kind)}`);
 
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
@@ -110,7 +113,7 @@ function brief() {
   $('snow').textContent = $('note').textContent = $('look').textContent = ''; $('nws').hidden = $('obs').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
-  $('wind').textContent = `Wind from the ${f.windFrom}`;
+  $('wind').textContent = `Wind from the ${f.windFrom}`; $('kind').value = kind; $('kindNote').textContent = KINDS[kind].note;
   $('mode').textContent = 'Back to Stevens Pass'; $('new').textContent = 'New mountain'; $('advice').textContent = `Slab is building on slopes that drop to your ${f.loadedSide}. Slopes that drop to your ${f.loadedSide === 'left' ? 'right' : 'left'} are scoured and safer.`;
   const b = store.get('best.' + place()); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
@@ -138,7 +141,7 @@ async function openGpx(f) {
   map.setTrack(o); map.setMode('look'); say('');
 }
 function newDay(n) { st.hour = 0; const i = st.list.indexOf(st.day) + n; if (st.list[i]) { st.day = st.list[i]; title(); } }
-function newZone() { if (st.on) { st.hour = 0; st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
+function newZone() { if (st.on) { st.hour = 0; st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', link()); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
 
 let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, ms); }
@@ -188,18 +191,18 @@ function reveal() {
 // Lines you have skied: saved here, watched again, raced, or sent as a link. No server: the whole run is in the link.
 let rec = null, ghost = null, rival = null, saved = null, dressed = true;
 const runs = () => { try { const a = JSON.parse(store.get('runs') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
-const whereText = q => (q.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}, ${nice(q.day)}` : `Practice mountain ${q.seed}`), secs = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const whereText = q => (q.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}, ${nice(q.day)}` : `${kindOf(q.kind) === 'classic' ? 'Practice mountain' : KINDS[q.kind].name} ${q.seed}`), secs = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function undress() { if (!dressed) { r.makeSkier(look); dressed = true; } }
 function saveRun(how) {
-  if (!rec || sim.replay) return; rec.see(sim, true); const run = { place: place(), ...(st.on ? { line: st.line, day: st.day } : { seed }), score: Math.round(sim.score), how, time: sim.time, when: new Date().toISOString(), look, mine: st.on ? +store.get('rating.' + st.day) || 0 : 0, hour: sim.t.hour || 0, plan: map.plan && map.seed === sim.t.seed ? map.plan : [], ev: rec.ev, rec: recText(rec) }; rec = null; saved = run;
+  if (!rec || sim.replay) return; rec.see(sim, true); const run = { place: place(), ...(st.on ? { line: st.line, day: st.day } : { seed, kind }), score: Math.round(sim.score), how, time: sim.time, when: new Date().toISOString(), look, mine: st.on ? +store.get('rating.' + st.day) || 0 : 0, hour: sim.t.hour || 0, plan: map.plan && map.seed === sim.t.seed ? map.plan : [], ev: rec.ev, rec: recText(rec) }; rec = null; saved = run;
   store.set('runs', JSON.stringify(keep(runs(), run))); navigator.storage?.persist?.().catch(() => {});
 }
-const runLink = q => { const u = new URL(location.href); u.search = q.line ? `?line=${q.line}&day=${q.day}` : `?seed=${q.seed}`; u.hash = 'watch=' + pack({ ...q, name: store.get('who') || '' }); return u.href; };
+const runLink = q => { const u = new URL(location.href); u.search = q.line ? `?line=${q.line}&day=${q.day}` : `?seed=${q.seed}${tail(q.kind)}`; u.hash = 'watch=' + pack({ ...q, name: store.get('who') || '' }); return u.href; };
 async function shareRun(q, btn) {
   const url = runLink(q), text = `Watch my line: ${whereText(q)}, ${q.score.toLocaleString()} points in Sidecountry`, was = btn.textContent;
   try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url }); else { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = was; }, 2000); } } catch (e) { if (e?.name !== 'AbortError') { btn.textContent = 'Could not share'; setTimeout(() => { btn.textContent = was; }, 2000); } }
 }
-async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.line = q.line; st.day = q.day; } else { st.on = false; seed = q.seed; } body.classList.toggle('real', st.on); }
+async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.line = q.line; st.day = q.day; } else { st.on = false; seed = q.seed; kind = kindOf(q.kind); map.seed = null; } body.classList.toggle('real', st.on); }
 function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day], st.obs[q.day]), st.trees[q.line], run.hour); }
 let show = null, sent = location.hash.match(/^#watch=(.+)$/);
 // From above: the same recording at four times the speed, seen from out over the valley
@@ -222,10 +225,10 @@ function runList() {
 }
 // A shared link, opened. Checked before anything is drawn.
 function opened() {
-  const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed } : { line: params.get('line'), day: params.get('day') };
+  const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(runs|log|skier|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(runs|log|skier|kind|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -319,7 +322,8 @@ if (r) {
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
   for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
-  $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; if (!st.on) history.replaceState(null, '', '?seed=' + seed); title(); };
+  $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
+  $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
   $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = showLog; $('logBack').onclick = title;

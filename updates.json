@@ -1,10 +1,23 @@
 {
   "next": [
-    "Terrain types: volcano, old growth, alpine bowl",
     "Snowmobile bump back to the top",
-    "Split run: two players on one screen"
+    "Split run: two players on one screen",
+    "Gamepad support"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:17:00Z",
+      "version": "0.23",
+      "title": "Four kinds of mountain",
+      "done": [
+        "The practice mountain now comes in four kinds. Pick one on its start screen",
+        "Volcano: wide open ribs and gullies, with hardly a tree until the bottom",
+        "Old growth: huge trees with room to ski between them",
+        "Alpine bowl: a steep headwall first, then meadows and trees",
+        "Links and saved lines remember which kind you skied",
+        "Fixed: a tree beside the camera now fades out completely"
+      ]
+    },
     {
       "time": "2026-12-27T11:14:00Z",
       "version": "0.22",
