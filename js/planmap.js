@@ -141,7 +141,7 @@ export class PlanMap {
     $('lineSum').textContent = `Steepest ${Math.round(a.max)}°. ${n(a.steep * FT)} ft on 30° or more, ${n(a.suspect * FT)} ft of it suspect. Drops ${n(a.drop)} ft.${a.complete ? '' : ' Carry it to the bottom for the plan bonus.'}`;
   }
   upPanel() {
-    const n = v => Math.round(v).toLocaleString(), a = this.upInfo = analyseUp(this.t, this.ups), c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
+    const n = v => Math.round(v).toLocaleString(), a = this.upInfo = analyseUp(this.t, this.ups, this.pace), c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
     c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const hs = a.samples.map(s => s.h), lo = Math.min(...hs), hi = Math.max(...hs), bw = w / hs.length;
     a.samples.forEach((s, i) => { const y = 4 + (hi - s.h) / Math.max(1, hi - lo) * (h - 16); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
     const H = Math.floor(a.hours), M = Math.round((a.hours - H) * 60);
@@ -151,7 +151,7 @@ export class PlanMap {
   get upDone() { return this.t?.real && reached(this.ups); }
   // Walk the track in fast time. Stops where there is something to decide.
   climb(done) {
-    const a = analyseUp(this.t, this.ups), ev = events(this.t, a), S = a.samples, walkIn = (this.t.meta.walk || 0) * 1.609 / 4, total = a.hours - walkIn, t0 = this.t.hour ? this.t.hour - total : 7.5 + walkIn, sec = Math.min(14, 5 + S.length * 0.03);
+    const a = analyseUp(this.t, this.ups, this.pace), ev = events(this.t, a), S = a.samples, walkIn = (this.t.meta.walk || 0) * 1.609 / 4, total = a.hours - walkIn, t0 = this.t.hour ? this.t.hour - total : 7.5 + walkIn, sec = Math.min(14, 5 + S.length * 0.03);
     let i = 0, last = 0, wait = false; const c = this.climbing = { pos: S[0] }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
     const finish = how => { this.climbing = null; $('choice').hidden = true; done(how, a); };
     const ask = e => { wait = true; $('choice').hidden = false; $('choiceText').textContent = e.text; $('goOn').textContent = e.cross ? 'Cross it' : 'Keep going'; $('goOn').onclick = () => { $('choice').hidden = true; wait = false; if (e.slides) { i = Math.min(S.length - 1, (e.at + e.end) >> 1); c.pos = S[i]; this.draw(); finish('caught'); } }; $('goBack').onclick = () => finish('turned'); $('goBack').focus({ preventScroll: true }); };

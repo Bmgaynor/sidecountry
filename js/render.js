@@ -141,10 +141,10 @@ export class Renderer {
     const ball = (r, c, x, y, z, sy = 1, a = 10, b = 7) => { const g = new T.SphereGeometry(r, a, b); g.scale(1, sy, 1); g.translate(x, y, z); return paint(g, c); };
     const add = (parent, parts, x = 0, y = 0, z = 0) => { const m = new T.Mesh(T.mergeGeometries(parts), mat); m.position.set(x, y, z); parent.add(m); return m; };
     const root = this.skier = new T.Group(), lean = this.leanG = new T.Group(), body = this.body = new T.Group(); root.add(lean); lean.add(body);
-    const ski = C('skis'), trim = look.skis === 'white' || look.skis === 'yellow' ? DARK : 0xf5f1e6, coat = C('jacket'), low = shade(coat, 0.72), leg = C('pants'), knee = shade(leg, 0.7), hat = C('hatColor'), stripe = look.jacket === 'yellow' || look.jacket === 'white' ? 0xd8432a : 0xf4c430;
+    const wide = { fat: 1.45, light: 0.8 }[look.ride] ?? 1, ski = C('skis'), trim = look.skis === 'white' || look.skis === 'yellow' ? DARK : 0xf5f1e6, coat = C('jacket'), low = shade(coat, 0.72), leg = C('pants'), knee = shade(leg, 0.7), hat = C('hatColor'), stripe = look.jacket === 'yellow' || look.jacket === 'white' ? 0xd8432a : 0xf4c430;
     this.skis = [-1, 1].map(s => {
       const k = new T.Group(); k.position.x = s * 0.17; lean.add(k);
-      add(k, [box(0.135, 0.035, 1.75, ski, 0, 0.05, 0.08), box(0.135, 0.03, 0.27, ski, 0, 0.12, 1.03, -0.55), box(0.12, 0.03, 0.16, ski, 0, 0.09, -0.85, 0.5), box(0.05, 0.012, 1.5, trim, 0, 0.073, 0.08), box(0.137, 0.012, 0.12, trim, 0, 0.073, 0.72),
+      add(k, [box(0.135 * wide, 0.035, 1.75, ski, 0, 0.05, 0.08), box(0.135 * wide, 0.03, 0.27, ski, 0, 0.12, 1.03, -0.55), box(0.12 * wide, 0.03, 0.16, ski, 0, 0.09, -0.85, 0.5), box(0.05, 0.012, 1.5, trim, 0, 0.073, 0.08), box(0.137 * wide, 0.012, 0.12, trim, 0, 0.073, 0.72),
         box(0.13, 0.05, 0.42, DARK, 0, 0.09, -0.02), box(0.155, 0.17, 0.33, 0x39404f, 0, 0.18, 0), box(0.15, 0.13, 0.2, 0x39404f, 0, 0.31, -0.04, 0.2, 0.92), box(0.16, 0.03, 0.21, stripe, 0, 0.27, -0.01, 0.2), box(0.2, 0.36, 0.22, leg, 0, 0.5, 0.05, 0.22, 0.82)]); return k;
     });
     this.thighs = [-1, 1].map(s => { const m = add(body, [box(0.21, 0.42, 0.24, leg, 0, 0, 0, 0, 1.08), box(0.17, 0.13, 0.05, knee, 0, -0.16, 0.12)], s * 0.15, 0.8, -0.03); m.rotation.x = -0.35; return m; });
@@ -152,7 +152,7 @@ export class Renderer {
     const t = [box(0.45, 0.24, 0.3, low, 0, 0.11, 0, 0, 0.96), box(0.43, 0.36, 0.28, coat, 0, 0.41, 0, 0, 1.08), box(0.47, 0.05, 0.31, stripe, 0, 0.27, 0), box(0.03, 0.5, 0.02, DARK, 0, 0.3, 0.155), box(0.24, 0.12, 0.24, low, 0, 0.62, 0.01, 0, 0.85)];
     const bag = C('packColor');
     if (look.pack !== 'none') {
-      const big = look.pack === 'airbag'; t.push(box(0.055, 0.42, 0.03, shade(bag, 0.6), -0.13, 0.4, 0.165), box(0.055, 0.42, 0.03, shade(bag, 0.6), 0.13, 0.4, 0.165));
+      const big = look.pack === 'airbag' || look.pack === 'twin'; if (look.pack === 'twin') t.push(box(0.05, 0.32, 0.05, 0xb9c2cf, -0.22, 0.42, -0.3), box(0.13, 0.05, 0.06, 0xf07a1c, -0.22, 0.6, -0.3)); t.push(box(0.055, 0.42, 0.03, shade(bag, 0.6), -0.13, 0.4, 0.165), box(0.055, 0.42, 0.03, shade(bag, 0.6), 0.13, 0.4, 0.165));
       if (big) t.push(box(0.37, 0.54, 0.22, bag, 0, 0.32, -0.25, 0, 0.88), box(0.3, 0.2, 0.08, shade(bag, 0.75), 0, 0.2, -0.38), box(0.38, 0.05, 0.02, 0xf4d35e, 0, 0.44, -0.355), box(0.07, 0.1, 0.05, 0xe0382b, 0.13, 0.42, 0.19), box(0.05, 0.32, 0.05, 0xb9c2cf, 0.22, 0.42, -0.3), box(0.13, 0.05, 0.06, 0xf07a1c, 0.22, 0.6, -0.3));
       else t.push(box(0.3, 0.38, 0.15, bag, 0, 0.36, -0.21, 0, 0.85), box(0.32, 0.08, 0.17, shade(bag, 0.75), 0, 0.56, -0.2), box(0.2, 0.1, 0.05, shade(bag, 0.75), 0, 0.28, -0.3));
     }

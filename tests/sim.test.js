@@ -4,6 +4,7 @@ import { Partner } from '../js/partner.js';
 import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
 import { VERSION } from '../js/version.js';
 import { STOCK, parse } from '../js/skier.js';
+import { gear, gearText } from '../js/gear.js';
 import { Recorder, Replay, keep, pack, recText, unpack } from '../js/replay.js';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
@@ -318,4 +319,15 @@ test('a link remembers the hour, and older links still open', () => {
   const sim = new Sim(5), rec = new Recorder(); for (let i = 0; i < 1200; i++) { rec.see(sim); sim.step({}); }
   const base = { score: 10, how: 'road', time: 10, look: STOCK, plan: [], ev: [], rec: recText(rec) }, a = pack({ ...base, hour: 15.9 }), b = pack(base); assert.ok(a.startsWith('2.') && b.startsWith('1.'));
   assert.equal(unpack(a).hour, 15.9); assert.equal(unpack(b).hour, undefined); assert.equal(unpack('3' + a.slice(1)), null);
+});
+test('gear trades one thing for another, and stock gear changes nothing', () => {
+  const stock = gear(STOCK); assert.deepEqual([stock.up, stock.quick, stock.pop, stock.float, stock.edge, stock.tough, stock.bags], [1, 1, 1, 1, 0, 0, 1]);
+  const t = slope('yodelin', '2025-12-26'), ski = (look, w) => { const s = new Sim(1, Object.create(t, { weather: { value: { deep: 0, flat: 0, ...w } }, tile: { value: () => [] } })); s.setGear(gear({ ...STOCK, ...look })); for (let i = 0; i < 6 * 120; i++) s.step({ steer: Math.sin(i / 90) }); return s; };
+  assert.ok(ski({ ride: 'fat' }, { deep: 1 }).dist > ski({}, { deep: 1 }).dist && ski({}, { deep: 1 }).dist > ski({ ride: 'light' }, { deep: 1 }).dist, 'fat skis float');
+  const p = [upStart(t)]; addUp(t, p, 0, t.length - 200); addUp(t, p, 0, 0); const hours = look => analyseUp(t, p, gear(look).up).hours; assert.ok(hours({ ride: 'light' }) < hours({}) && hours({}) < hours({ ride: 'fat', pack: 'twin' }));
+  // Two canisters: the second slide is survivable, the third is not
+  const s = new Sim(3); s.setGear(gear({ pack: 'twin' })); const slide = () => { s.bury = 1; s.tumble = 0; s.p.y = s.t.height(s.p.x, s.p.z); s.snow = Array.from({ length: 6 }, () => ({ x: s.p.x, z: s.p.z, vx: 6, vz: 6, r: 2, k: 1, life: 1, seed: 0.5 })); s.debris(1 / 120); };
+  slide(); assert.ok(!s.over && s.airbag); slide(); assert.ok(!s.over && !s.airbag); slide(); assert.equal(s.over, 'buried'); const d = new Sim(3); d.setGear(gear({ pack: 'day' })); assert.equal(d.airbag, false);
+  assert.match(gearText({ ride: 'fat' }), /10% slower/); assert.match(gearText(STOCK), /usual/);
+  const base = { score: 10, how: 'road', time: 10, plan: [], ev: [], rec: recText({ bytes: () => new Uint8Array(40).fill(128) }) }, run = unpack(pack({ ...base, look: { ...STOCK, ride: 'light', pack: 'twin' } })); assert.equal(run.look.ride + run.look.pack, 'lighttwin'); assert.equal(unpack(pack({ ...base, look: { ...STOCK, ride: undefined } })).look.ride, 'all');
 });

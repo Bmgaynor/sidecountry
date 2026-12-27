@@ -2,6 +2,7 @@
 import { GATE_HALF, Terrain, clamp, rng, smooth } from './terrain.js';
 import { walk } from './plan.js';
 import { BONUS, RADIUS } from './safe.js';
+import { STOCK_GEAR } from './gear.js';
 import { surface } from './corn.js';
 export const DT = 1 / 120;
 const G = 9.81;
@@ -23,7 +24,7 @@ export class Sim {
     this.swing = 0; this.swingDir = 0;
     this.stress = 0; this.warned = false; this.cool = 0; this.slides = 0;
     this.snow = [];            // moving avalanche debris
-    this.bury = 0; this.airbag = true; this.over = null;
+    this.bury = 0; this.setGear(STOCK_GEAR); this.over = null;
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
@@ -35,6 +36,7 @@ export class Sim {
     this.plan = pts; this.marks = walk(pts, 20).map(q => ({ ...q, hit: false }));
     this.planDone = pts[pts.length - 1].z >= this.t.length - 60;
   }
+  setGear(g) { this.gear = g; this.airbag = g.bags > 0; this.spare = Math.max(0, g.bags - 1); }
   // Safe spots on the way down. Stop in one to bank your score: a later slide cannot take it.
   setSpots(list) { this.spots = list.map(q => ({ ...q, done: false })); }
   regroup(dt) {
@@ -69,7 +71,7 @@ export class Sim {
     this.time += dt; this.grace = Math.max(0, this.grace - dt); this.cool = Math.max(0, this.cool - dt);
     const down = this.tumble > 0;
     const want = down ? 0 : clamp(input.steer || 0, -1, 1);
-    this.steer += (want - this.steer) * Math.min(1, dt * 9);
+    this.steer += (want - this.steer) * Math.min(1, dt * 9 * this.gear.quick);
 
     this.skidding(input, down);
 
@@ -84,7 +86,7 @@ export class Sim {
       // The ground is falling away faster than legs can follow: take off.
       if (vn > 2.1 * G * dt && this.speed > 7 || pop && !down) {
         this.grounded = false; this.air = 0; this.spin = 0; this.clear = 0;
-        if (pop) { v.y += 4.4; this.emit('pop'); }
+        if (pop) { v.y += 4.4 * this.gear.pop; this.emit('pop'); }
       } else {
         v.x -= n.x * vn; v.y -= n.y * vn; v.z -= n.z * vn;
         this.ski(input, n, down);
@@ -135,7 +137,7 @@ export class Sim {
   ski(input, n, down) {
     const { v } = this, dt = DT, sp = this.speed;
     // Turn rate eases off with speed; released skis drift back to the fall line.
-    this.heading -= (this.steer * (1 - 0.55 * this.kick) * (2.5 - Math.min(1.1, sp * 0.045)) + this.skidDir * this.kick * 0.22) * dt;
+    this.heading -= (this.steer * this.gear.quick * (1 - 0.55 * this.kick) * (2.5 - Math.min(1.1, sp * 0.045)) + this.skidDir * this.kick * 0.22) * dt;
     const fall = Math.atan2(n.x, n.z), off = Math.atan2(Math.sin(fall - this.heading), Math.cos(fall - this.heading));
     if (!down) this.heading += off * (1 - Math.abs(this.steer)) * 0.55 * dt;
     let fx = Math.sin(this.heading), fz = Math.cos(this.heading), fy = -(fx * n.x + fz * n.z) / n.y;
@@ -143,10 +145,10 @@ export class Sim {
     let f = v.x * fx + v.y * fy + v.z * fz;
     let sx = v.x - f * fx, sy = v.y - f * fy, sz = v.z - f * fz;
     const side = Math.hypot(sx, sy, sz);
-    const keep = Math.exp(-(down ? 0.6 : 5.2 - 2.7 * this.ice + 1.3 * this.corn) * dt), lost = side * (1 - keep);
+    const keep = Math.exp(-(down ? 0.6 : 5.2 - (2.7 - this.gear.edge) * this.ice + 1.3 * this.corn) * dt), lost = side * (1 - keep);
     if (!down) f += Math.sign(f || 1) * lost * 0.62;           // carving hands most of the skid back as glide
     // The groomer is a slow zone: time to look at the gate, not a race to it
-    const powder = this.groomed ? 0.35 : (this.fresh ? 1 : 0.7) * (1 + 1.6 * this.deep - 0.55 * this.ice - 0.4 * this.corn + 1.9 * this.mush);
+    const powder = this.groomed ? 0.35 : (this.fresh ? 1 : 0.7) * (1 + 1.6 * this.deep * this.gear.float - 0.55 * this.ice - 0.4 * this.corn + 1.9 * this.mush * this.gear.float);
     let drag = 0.35 * powder + (this.groomed ? 0.021 : input.tuck ? 0.0052 : 0.0092) * f * f;
     if (input.brake) drag += 7.5 - 3 * this.ice;
     drag += (13 - 5 * this.ice) * this.kick * Math.min(1, sp / 6);
@@ -185,7 +187,7 @@ export class Sim {
     this.emit('land', { impact: -vn, air });
     if (this.tumble > 0) return;
     const dir = Math.atan2(v.x, v.z), err = Math.abs(Math.atan2(Math.sin(this.heading - dir), Math.cos(this.heading - dir)));
-    if (this.speed > 4 && err > 1.15 || vn < -15 - 7 * this.deep + 4 * this.ice) return this.crash('landing');
+    if (this.speed > 4 && err > 1.15 || vn < -15 - 7 * this.deep + 4 * this.ice - this.gear.tough) return this.crash('landing');
     const turns = Math.round(Math.abs(this.spin) / (2 * Math.PI));
     if (turns) this.add(400 * turns * turns, `${turns * 360}° spin`);
     else if (this.clear > 4.5) this.add(300 + this.clear * 90, `${Math.round(this.clear * 3.28)} ft drop`);
@@ -276,7 +278,7 @@ export class Sim {
     if (hit && low) { this.v.x *= 1 - 0.25 * dt; this.v.z *= 1 - 0.25 * dt; }
     if (this.bury >= 1) {
       if (this.airbag) {
-        this.airbag = false; this.popped = true; this.bury = 0; this.links = 0; this.tumble = 1.6; this.snow = this.snow.filter(s => Math.hypot(s.x - p.x, s.z - p.z) > 14);
+        this.airbag = this.spare > 0; this.spare = Math.max(0, this.spare - 1); this.popped = true; this.bury = 0; this.links = 0; this.tumble = 1.6; this.snow = this.snow.filter(s => Math.hypot(s.x - p.x, s.z - p.z) > 14);
         const lost = Math.round((this.score - this.bank) * 0.4); this.score -= lost;
         this.emit('airbag', { lost });
       } else this.finish('buried');

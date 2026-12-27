@@ -18,7 +18,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `map/` + `js/atlas.js` the Stevens to Snoqualmie map and the 3D pick-a-run mountains. `js/runs.js` ratings, aspect dial, danger-plus-terrain rule. Data in `data/map/`, built by `tools/build_overview.py` (network) and `tools/build_runs.py` (offline, rerun it after changing lines). Mountains: `tools/mountains.json`. Areas: `tools/areas.json`.
 - `how-to/` + `js/howto.js` how to play. Every player-facing feature is listed there; add new ones. `SHOTS=1 python3 tools/runthrough.py` refreshes its pictures.
-- `look.css` shared colours, type, buttons. `js/lump.js` Lump. `js/skier.js` wardrobe. `js/version.js` version and bug link (must match the newest entry in `updates.json`).
+- `look.css` shared colours, type, buttons. `js/lump.js` Lump. `js/skier.js` wardrobe. `js/gear.js` what skis and packs cost and give (stock gear changes nothing; new options go on the end of their list, because links store positions). `js/version.js` version and bug link (must match the newest entry in `updates.json`).
 - `js/replay.js` records a run (position 3 times a second), packs it into a `#watch=` link and plays it back. Saved runs live in localStorage (`sidecountry.runs`). Links come from strangers: `unpack()` must reject anything odd. Changing the format needs a new version number, and old links must keep working.
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
 - `updates.json` feeds the progress page. `GOAL.md` says where this is heading.

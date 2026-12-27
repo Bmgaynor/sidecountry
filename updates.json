@@ -1,10 +1,21 @@
 {
   "next": [
-    "Gear choices with real trade-offs",
     "Pillow lines and tree-gap bonuses",
-    "Couloirs: narrow, steep and committing"
+    "Couloirs: narrow, steep and committing",
+    "Terrain types: volcano, old growth, alpine bowl"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T10:52:00Z",
+      "version": "0.20",
+      "title": "Pack for the day",
+      "done": [
+        "Skis now matter. Fat ones float in deep snow and mush, light ones climb and turn quickly, and all-rounds hold best on ice",
+        "New pack: two canisters. It floats you out of two slides per run, and it's heavier all day",
+        "Your setup changes how long the climb takes. See the numbers under Your skier",
+        "The all-round skis and the airbag pack ski just as they always have"
+      ]
+    },
     {
       "time": "2026-12-27T10:38:00Z",
       "version": "0.19",

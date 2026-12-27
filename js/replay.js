@@ -2,11 +2,12 @@
 // A recording is where the skier was three times a second, not which buttons were pressed, so it plays the same in every browser.
 import { Sim, DT } from './sim.js';
 import { clamp } from './terrain.js';
+import { RIDES, gear } from './gear.js';
 import { SWATCH, HATS, PACKS, clean } from './skier.js';
 export const HZ = 3; const MAX = 420 * HZ, STEP = 0.1, EVENTS = ['crash', 'whumpf', 'release', 'airbag', 'pop'], ENDS = ['road', 'buried'];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), C = Object.keys(SWATCH), H = Object.keys(HATS), P = Object.keys(PACKS);
-const ORDER = [['hat', H], ['hatColor', C], ['jacket', C], ['pants', C], ['pack', P], ['packColor', C], ['skis', C]];
-export const lookCode = l => ORDER.map(([k, o]) => o.indexOf(l[k])).join(''), lookFrom = s => clean(Object.fromEntries(ORDER.map(([k, o], i) => [k, o[+String(s)[i]]])));
+const ORDER = [['hat', H], ['hatColor', C], ['jacket', C], ['pants', C], ['pack', P], ['packColor', C], ['skis', C], ['ride', Object.keys(RIDES)]];
+export const lookCode = l => ORDER.map(([k, o]) => Math.max(0, o.indexOf(l[k]))).join(''), lookFrom = s => clean(Object.fromEntries(ORDER.map(([k, o], i) => [k, o[+String(s)[i]]])));
 const b64 = u => { let s = ''; for (const c of u) s += String.fromCharCode(c); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
 const un64 = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
 
@@ -44,7 +45,7 @@ export function unpack(text) {
 
 // Looks like a Sim to everything that draws, but follows the recording. Slides are set off again where they happened.
 export class Replay extends Sim {
-  constructor(terrain, run) { super(terrain.seed, terrain); this.run = run; this.score = run.score; this.at = 0; this.next = 0; this.airbag = run.look.pack === 'airbag'; this.replay = true; this.place(0); }
+  constructor(terrain, run) { super(terrain.seed, terrain); this.run = run; this.score = run.score; this.at = 0; this.next = 0; this.setGear(gear(run.look)); this.replay = true; this.place(0); }
   place(f) {
     const P = this.run.pts, n = P.length - 1, i = clamp(Math.floor(f), 0, n - 1), u = clamp(f - i, 0, 1), q = k => P[clamp(k, 0, n)], a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2);
     const cr = k => 0.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u), dv = k => 0.5 * ((c[k] - a[k]) + 2 * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u + 3 * (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u) * HZ;
@@ -56,7 +57,7 @@ export class Replay extends Sim {
   step() {
     if (this.over) return; this.time += DT; this.at = this.time * HZ; this.tumble = Math.max(0, this.tumble - DT); this.place(this.at);
     while (this.run.ev[this.next]?.[0] <= this.at) {
-      const type = EVENTS[this.run.ev[this.next++][1]]; if (type === 'crash') this.tumble = 1; if (type === 'airbag') { this.airbag = false; this.popped = true; }
+      const type = EVENTS[this.run.ev[this.next++][1]]; if (type === 'crash') this.tumble = 1; if (type === 'airbag') this.popped = true;
       if (type === 'release') this.release(); else this.emit(type, type === 'airbag' ? { lost: 0 } : {});
     }
     const v = this.v, p = { ...this.p }; this.debris(DT); this.v = v; this.p = p; this.bury = 0;
