@@ -7,7 +7,8 @@ import laspy, numpy as np, requests
 from PIL import Image
 from pyproj import Transformer
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
-EPT = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/WA_CentralWildfire_1_D22/'
+SURVEYS = ['WA_CentralWildfire_1_D22', 'WA_EasternCascades_6_2019']   # newest first; older ones fill its gaps
+ROOT = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/'
 STEP, HALF, PRE, POST = 5, 560, 150, 460
 to_utm, merc_utm, utm_merc = (Transformer.from_crs(a, b, always_xy=True) for a, b in ((4326, 32610), (3857, 32610), (32610, 3857)))
 utm_ll = Transformer.from_crs(32610, 4326, always_xy=True)
@@ -16,30 +17,29 @@ def get(u, t=60):
     r = S.get(u, timeout=t); r.raise_for_status(); return r
 R = json.load(open('data/stevens-5m.json')); dem = np.fromfile('data/stevens-5m.u16', '<u2').reshape(R['h'], R['w']) / 10
 region = lambda e, n: map_coordinates(dem, [(R['y1'] - n) / R['cell'] - .5, (e - R['x0']) / R['cell'] - .5], order=1, mode='nearest')
-meta = get(EPT + 'ept.json').json(); B = meta['bounds']; cube = B[3] - B[0]; print('ept', meta['points'], 'span', meta['span'], 'cube', cube, meta['srs'].get('horizontal'), meta['srs'].get('vertical'), flush=True)
-hier = {}
-def load_hier(key): hier.update(get(EPT + f'ept-hierarchy/{key}.json').json())
-load_hier('0-0-0-0')
-
-def nodes(poly_box, depth):
-    x0, y0, x1, y1 = poly_box; out = []; todo = [(0, 0, 0, 0)]
-    while todo:
-        d, x, y, z = todo.pop(); k = f'{d}-{x}-{y}-{z}'; n = hier.get(k)
-        if n is None: continue
-        s = cube / 2 ** d; a, b = B[0] + x * s, B[1] + y * s
-        if a > x1 or a + s < x0 or b > y1 or b + s < y0: continue
-        if n == -1: load_hier(k); n = hier.get(k, 0)
-        if n > 0: out.append((k, d, a, b, s))
-        if d < depth: todo += [(d + 1, 2 * x + i, 2 * y + j, 2 * z + l) for i in (0, 1) for j in (0, 1) for l in (0, 1)]
-    return out
-
-def fetch(k):
-    for i in range(4):
-        try:
-            l = laspy.read(io.BytesIO(get(EPT + f'ept-data/{k}.laz').content)); return np.asarray(l.x), np.asarray(l.y), np.asarray(l.z), np.asarray(l.classification)
-        except Exception as e:
-            err = e; time.sleep(2 * i + 1)
-    print('lost', k, err, flush=True); return None
+class Survey:
+    def __init__(self, name):
+        self.name, self.url, self.hier = name, ROOT + name + '/', {}; m = get(self.url + 'ept.json').json()
+        self.B, self.span = m['bounds'], m['span']; self.cube = self.B[3] - self.B[0]; self.load('0-0-0-0'); print(name, m['points'], flush=True)
+    def load(self, key): self.hier.update(get(self.url + f'ept-hierarchy/{key}.json').json())
+    def nodes(self, box):
+        x0, y0, x1, y1 = box; out = []; todo = [(0, 0, 0, 0)]
+        while todo:
+            d, x, y, z = todo.pop(); k = f'{d}-{x}-{y}-{z}'; n = self.hier.get(k)
+            if n is None: continue
+            s = self.cube / 2 ** d; a, b = self.B[0] + x * s, self.B[1] + y * s
+            if a > x1 or a + s < x0 or b > y1 or b + s < y0: continue
+            if n == -1: self.load(k); n = self.hier.get(k, 0)
+            if n > 0: out.append((k, d, a, b, s))
+            todo += [(d + 1, 2 * x + i, 2 * y + j, 2 * z + l) for i in (0, 1) for j in (0, 1) for l in (0, 1)]
+        return out
+    def fetch(self, k):
+        for i in range(4):
+            try:
+                l = laspy.read(io.BytesIO(get(self.url + f'ept-data/{k}.laz').content)); return np.asarray(l.x), np.asarray(l.y), np.asarray(l.z), np.asarray(l.classification)
+            except Exception as e: err = e; time.sleep(2 * i + 1)
+        print('lost', k, err, flush=True); return None
+surveys = [Survey(n) for n in SURVEYS]
 
 names = []
 for layer in (5, 6, 7):
@@ -73,30 +73,35 @@ old = {l['id']: l for l in json.load(open('data/lines.json'))} if os.path.exists
 for l in json.load(open('tools/line_defs.json')):
     t0 = time.time(); a, b = (np.array(to_utm.transform(*l[k][::-1])) for k in ('top', 'bottom')); d = b - a; L = float(np.hypot(*d)); u = d / L
     az = float(np.degrees(np.arctan2(u[0], u[1])) % 360); left = np.array([-u[1], u[0]])
-    want = dict(top=l['top'], bottom=l['bottom'], v=2)
+    want = dict(top=l['top'], bottom=l['bottom'], v=3)
     if l['id'] in old and old[l['id']].get('built') == want and l['id'] not in only:
         out.append({**old[l['id']], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}}); continue
     corner = [a + left * x + u * z for x in (-HALF, HALF) for z in (-PRE, L + POST)]; mx, my = utm_merc.transform(*np.array(corner).T)
-    todo = [n for n in nodes((mx.min(), my.min(), mx.max(), my.max()), 24)]
-    # Keep nodes that touch the rotated strip, down to about 0.7 m point spacing
-    k0 = 1 / math.cos(math.radians(l['top'][0])); keep = []
-    for k, dep, x, y, s in todo:
-        if dep and cube / 2 ** (dep - 1) / meta['span'] < .7 * k0: continue
-        e, n = merc_utm.transform(x + s / 2, y + s / 2); q = np.array([e, n]) - a; r = s / k0 * .71
-        if abs(q @ left) < HALF + r and -PRE - r < q @ u < L + POST + r: keep.append(k)
-    print(l['id'], 'length', round(L), 'azimuth', round(az), 'nodes', len(keep), flush=True)
-    W, H = 2 * HALF, int((PRE + L + POST) // STEP) * STEP; top = np.full((H + 1, W + 1), -np.inf, 'f4'); gw, gh = W // STEP + 1, H // STEP + 1; gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); pts = 0
-    with ThreadPoolExecutor(20) as ex:
-        for p in ex.map(fetch, keep):
-            if p is None: continue
-            e, n = merc_utm.transform(p[0], p[1]); X = (e - a[0]) * left[0] + (n - a[1]) * left[1] + HALF; Z = (e - a[0]) * u[0] + (n - a[1]) * u[1] + PRE
-            ok = (X >= 0) & (X < W) & (Z >= 0) & (Z < H) & ~np.isin(p[3], (7, 13, 14, 15, 16, 17, 18)); X, Z, y, c = X[ok], Z[ok], p[2][ok], p[3][ok]; pts += len(X)
-            np.maximum.at(top, (Z.round().astype(int), X.round().astype(int)), y); g = np.isin(c, (2, 9)); i = ((Z[g] / STEP).round().astype(int), (X[g] / STEP).round().astype(int)); np.add.at(gs, i, y[g]); np.add.at(gn, i, 1)
+    k0 = 1 / math.cos(math.radians(l['top'][0])); W, H = 2 * HALF, int((PRE + L + POST) // STEP) * STEP; gw, gh = W // STEP + 1, H // STEP + 1
+    print(l['id'], 'length', round(L), 'azimuth', round(az), flush=True)
+    top = np.full((H + 1, W + 1), -np.inf, 'f4'); ground = np.full((gh, gw), np.nan); seen = np.zeros((gh // 4 + 1, gw // 4 + 1), bool); pts = 0
     zs, xs = np.mgrid[0:gh, 0:gw] * STEP; reg = region(a[0] + left[0] * (xs - HALF) + u[0] * (zs - PRE), a[1] + left[1] * (xs - HALF) + u[1] * (zs - PRE))
-    has = gn > 0; ground = np.where(has, gs / np.maximum(gn, 1), 0); off = np.median((ground - reg)[has]); assert abs(off) < 12, off
-    ix = distance_transform_edt(~has, return_distances=False, return_indices=True); diff = ground - reg; ground = np.where(has, ground, reg + diff[tuple(ix)])
+    for sv in surveys:
+        if seen.all(): break
+        keep = []
+        for k, dep, x, y, s in sv.nodes((mx.min(), my.min(), mx.max(), my.max())):
+            if dep and sv.cube / 2 ** (dep - 1) / sv.span < .7 * k0: continue            # about 0.7 m point spacing is enough
+            e, n = merc_utm.transform(x + s / 2, y + s / 2); q = np.array([e, n]) - a; r = s / k0 * .71
+            if abs(q @ left) < HALF + r and -PRE - r < q @ u < L + POST + r: keep.append(k)
+        t1 = np.full_like(top, -np.inf); gs, gn = np.zeros((gh, gw)), np.zeros((gh, gw)); hit = np.zeros_like(seen, int)
+        with ThreadPoolExecutor(20) as ex:
+            for p in ex.map(sv.fetch, keep):
+                if p is None: continue
+                e, n = merc_utm.transform(p[0], p[1]); X = (e - a[0]) * left[0] + (n - a[1]) * left[1] + HALF; Z = (e - a[0]) * u[0] + (n - a[1]) * u[1] + PRE
+                ok = (X >= 0) & (X < W) & (Z >= 0) & (Z < H) & ~np.isin(p[3], (7, 13, 14, 15, 16, 17, 18)); X, Z, y, c = X[ok], Z[ok], p[2][ok], p[3][ok]; pts += len(X)
+                np.maximum.at(t1, (Z.round().astype(int), X.round().astype(int)), y); np.add.at(hit, ((Z / 20).astype(int), (X / 20).astype(int)), 1)
+                g = np.isin(c, (2, 9)); i = ((Z[g] / STEP).round().astype(int), (X[g] / STEP).round().astype(int)); np.add.at(gs, i, y[g]); np.add.at(gn, i, 1)
+        new = (hit > 40) & ~seen; big = np.kron(new, np.ones((20, 20), bool))[:H + 1, :W + 1]; big = np.pad(big, ((0, H + 1 - big.shape[0]), (0, W + 1 - big.shape[1])), 'edge'); top = np.where(big, t1, top)
+        cell = np.kron(new, np.ones((4, 4), bool))[:gh, :gw]; has = (gn > 0) & cell; ground = np.where(has, gs / np.maximum(gn, 1), ground); seen |= new
+        if has.any(): off = np.median((ground - reg)[has]); print('  ', sv.name, 'nodes', len(keep), 'adds %.2f' % new.mean(), 'offset %.2f' % off, flush=True); assert abs(off) < 12
+    has = ~np.isnan(ground); ix = distance_transform_edt(~has, return_distances=False, return_indices=True); diff = np.nan_to_num(ground - reg); ground = np.where(has, ground, reg + diff[tuple(ix)]); cover = float(seen.mean())
     zz, xx = np.mgrid[0:H + 1, 0:W + 1]; chm = top - map_coordinates(ground, [zz / STEP, xx / STEP], order=1, mode='nearest'); chm[~np.isfinite(chm)] = 0; chm = np.clip(chm, 0, None); chm[chm > 65] = 0
-    tr = tops(chm); print('  points', pts, 'ground cover %.2f' % has.mean(), 'offset %.2f' % off, 'trees', len(tr), 'median h', np.median(tr[:, 2]).round(1), 'max', tr[:, 2].max().round(1), 'canopy %.2f' % (chm > 3.5).mean(), flush=True)
+    tr = tops(chm); print('  points', pts, 'lidar cover %.3f' % cover, 'trees', len(tr), 'median h', np.median(tr[:, 2]).round(1), 'max', tr[:, 2].max().round(1), 'canopy %.2f' % (chm > 3.5).mean(), flush=True)
     np.round(ground * 10).astype('<u2').tofile(f"data/lines/{l['id']}.u16")
     tr = tr[np.argsort(tr[:, 0])]; open(f"data/lines/{l['id']}.trees", 'wb').write((tr[:, 1] * 10).astype('<u2').tobytes() + (tr[:, 0] * 10).astype('<u2').tobytes() + np.clip(tr[:, 2] * 4, 0, 255).astype('u1').tobytes())
     # Aerial photo at 2 m per pixel
@@ -112,6 +117,6 @@ for l in json.load(open('tools/line_defs.json')):
         q = np.array(to_utm.transform(lo, la)) - a; x, z = q @ left, q @ u
         if abs(x) < HALF - 60 and -60 < z < L + 100: near.append([nm, round(x), round(z)])
     j0, i0 = PRE // STEP, HALF // STEP; ft = lambda j: ground[j, i0] * 3.2808
-    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), photo=good, names=near, built=want))
+    out.append(dict(id=l['id'], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}, length=round(L), azimuth=round(az, 1), step=STEP, half=HALF, pre=PRE, w=gw, h=gh, topFt=round(ft(j0)), dropFt=round(ft(j0) - ft(j0 + int(L // STEP))), trees=len(tr), cover=round(cover, 3), photo=good, names=near, built=want))
     print('  ', out[-1]['topFt'], 'ft drop', out[-1]['dropFt'], near, 'photo', good, '%.0fs' % (time.time() - t0), flush=True)
 json.dump(out, open('data/lines.json', 'w'), indent=1)
