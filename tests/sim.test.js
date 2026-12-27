@@ -331,3 +331,11 @@ test('gear trades one thing for another, and stock gear changes nothing', () => 
   assert.match(gearText({ ride: 'fat' }), /10% slower/); assert.match(gearText(STOCK), /usual/);
   const base = { score: 10, how: 'road', time: 10, plan: [], ev: [], rec: recText({ bytes: () => new Uint8Array(40).fill(128) }) }, run = unpack(pack({ ...base, look: { ...STOCK, ride: 'light', pack: 'twin' } })); assert.equal(run.look.ride + run.look.pack, 'lighttwin'); assert.equal(unpack(pack({ ...base, look: { ...STOCK, ride: undefined } })).look.ride, 'all');
 });
+test('pillow lines bounce, and threading two close trees pays only when they are close', () => {
+  let lines3 = 0, stacks = 0, total = 0; for (let seed = 1; seed <= 12; seed++) for (const p of new Terrain(seed).pillows) {
+    stacks++; const s = new Sim(seed), z = p.z - 20; s.p = { x: p.x, y: s.t.height(p.x, z), z }; s.v = { x: 0, y: -4, z: 9 }; for (let i = 0; i < 1500 && !s.pillowed && s.p.z < p.end + 30; i++) s.step({ brake: s.speed > 10, steer: Math.max(-1, Math.min(1, (s.heading - Math.atan2(p.x - s.p.x, 14)) * 2.5)) }); total += s.pillowed; if (s.pillowed >= 3) lines3++;
+  }
+  console.log(`pillows: ${stacks} stacks, ${lines3} gave three or more, ${total} bounced`); assert.ok(stacks >= 24 && lines3 / stacks > 0.6); assert.deepEqual(slope('yodelin', '2025-12-26').pillows, []);
+  const gap = (w, both = true) => { const s = new Sim(3), z = 600, x = s.p.x, y = -999, tree = q => ({ x: x + q, z, y, h: 1, r: 0.3, rot: 0 }), list = both ? [tree(-w / 2), tree(w / 2)] : [tree(w / 2)]; s.t.tile = (a, b) => (a === 0 && b === Math.floor(z / 48) ? list : []); s.p = { x, y: s.t.height(x, z - 12), z: z - 12 }; s.v = { x: 0, y: -5, z: 12 }; s.heading = 0; const g0 = s.gaps; for (let i = 0; i < 200; i++) { s.heading = 0; s.p.x = x; s.v.x = 0; s.grounded = true; s.step({}); } return s.gaps - g0; };
+  assert.equal(gap(5), 1); assert.equal(gap(9), 0); assert.equal(gap(5, false), 0);
+});

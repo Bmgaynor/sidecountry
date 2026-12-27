@@ -262,6 +262,7 @@ function over(how) {
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
   const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Biggest drop', `${Math.round(sim.bestDrop * 3.28)} ft`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
   if (sim.bonus?.clean) rows.push(['No slides', '+1,500']); if (sim.bonus?.up) rows.push(['No falls', '+1,000']);
+  if (sim.gaps) rows.push(['Tree gaps', sim.gaps]); if (sim.pillowed) rows.push(['Pillows', sim.pillowed]);
   if (sim.t.corn) rows.push(['Corn', `${Math.round(sim.cornDist)} m`]);
   if (sim.treed) rows.push(['Storm trees', `+${sim.treed.toLocaleString()}`]);
   if (sim.spots.length) rows.push(['Safe spots', `${sim.spots.filter(q => q.done).length} of ${sim.spots.length}`]);

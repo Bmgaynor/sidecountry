@@ -1,10 +1,21 @@
 {
   "next": [
-    "Pillow lines and tree-gap bonuses",
     "Couloirs: narrow, steep and committing",
-    "Terrain types: volcano, old growth, alpine bowl"
+    "Terrain types: volcano, old growth, alpine bowl",
+    "Snowmobile bump back to the top"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:02:00Z",
+      "version": "0.21",
+      "title": "Pillows and tree gaps",
+      "done": [
+        "The practice mountain has pillow lines: buried boulders you can bounce down like stairs. Find them on its map",
+        "Shoot between two trees that stand close together for a bonus. Tighter and faster pays more, and a string of gaps pays more again",
+        "Smoother skiing on phones: less work each time new ground comes into view",
+        "Trees between you and the camera now fade away, so you can always see yourself"
+      ]
+    },
     {
       "time": "2026-12-27T10:52:00Z",
       "version": "0.20",

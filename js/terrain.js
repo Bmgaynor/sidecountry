@@ -3,7 +3,7 @@
 export const CELL = 3;          // metres between height samples
 export const LENGTH = 2200;     // z of the road
 export const HALF_WIDTH = 270;  // skiable half width before the side walls
-export const ROPE = 168, LANE = 18, GATE_HALF = 8;   // practice mountain: the boundary rope, half the groomed lane, half the gap in the rope
+export const ROPE = 168, LANE = 18, GATE_HALF = 8, PILLOW = 9;   // practice mountain: the boundary rope, half the groomed lane, half the gap in the rope
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -60,6 +60,15 @@ export class Terrain {
       if (this.cliffs.some(c => z > c.z - 70 && z < c.z + 75)) continue;
       this.kickers.push({ x: Math.round((r() * 2 - 1) * 140 / CELL) * CELL, z: Math.round(z / CELL) * CELL, h: 1.7 + r() * 1.3 });
     }
+    // Pillow lines: boulders stacked down a face, buried into a staircase of soft bumps. Their own dice, so nothing else on the mountain moves
+    this.pillows = []; const q = rng(this.seed ^ 0x9111c3), hill = (x, z) => Terrain.prototype.raw.call(this, x, z);
+    for (let i = 0; i < 160 && this.pillows.length < 3; i++) {
+      const rows = 4 + Math.floor(q() * 3), p = { x: Math.round((q() * 2 - 1) * 130 / CELL) * CELL, z: Math.round((270 + this.pillows.length * 560 + q() * 480) / CELL) * CELL, rows, h: 2.1 + q() * 0.6, end: 0 }; p.end = p.z + rows * PILLOW;
+      if (this.cliffs.some(c => p.end > c.z - 60 && p.z < c.z + 70) || this.kickers.some(k => Math.abs(k.x - p.x) < 28 && p.end > k.z - 40 && p.z < k.z + 50)) continue;
+      // A steep, even bit of hill that does not tip you off sideways
+      const at = [0, 0.5, 1].map(f => p.z + (p.end - p.z) * f), fall = (hill(p.x, p.z) - hill(p.x, p.end)) / (p.end - p.z); if (fall < 0.5 || fall > 0.85 || at.some(z => Math.abs(hill(p.x + 9, z) - hill(p.x - 9, z)) > 4)) continue;
+      this.pillows.push(p);
+    }
     this.cache = new Map();
     this.trees = new Map();
   }
@@ -71,6 +80,7 @@ export class Terrain {
       loadedSide: right ? 'right' : 'left', faces: right ? 'east' : 'west',
     };
   }
+  pillowAt(x, z) { return this.pillows.find(p => z >= p.z - 2 && z < p.end + 2 && Math.abs(x - p.x) < 14) || null; }
   // The groomed lane down to the boundary gate
   groomed(x, z) { return z < this.rope - 6 && Math.abs(x) < LANE; }
   cliffAt(c, x) {
@@ -100,6 +110,10 @@ export class Terrain {
       if (dz <= -18 || dz >= 3 || dx >= 9) continue;
       const t = dz <= 0 ? (dz + 18) / 18 : 1 - dz / 3;
       y += k.h * (dz <= 0 ? t * t : t) * (1 - smooth(4.5, 9, dx));
+    }
+    for (const p of this.pillows) {
+      const dz = z - p.z, dx = Math.abs(x - p.x); if (dz <= 0 || dz >= p.rows * PILLOW || dx >= 14) continue;
+      const f = (dz % PILLOW) / PILLOW, saw = f < 0.67 ? smooth(0, 0.6, f) : (1 - f) / 0.33; y += p.h * saw * (0.7 + 0.3 * Math.cos(dx / PILLOW * 2 * Math.PI)) * (1 - smooth(10, 14, dx));
     }
     const e = Math.max(0, Math.abs(x) - HALF_WIDTH + 40);
     return y + e * e * 0.0045;
@@ -157,6 +171,7 @@ export class Terrain {
       if (p > dens) continue;
       if (this.kickers.some(q => Math.abs(q.x - x) < 8 && z > q.z - 34 && z < q.z + 48)) continue;
       if (this.cliffs.some(c => { if (z < c.z - 45 || z > c.z + 75) return false; const q = this.cliffAt(c, x); return q.h > 2 && z > q.line - 9 && z < q.line + 38; })) continue;
+      if (this.pillows.some(q => Math.abs(q.x - x) < 18 && z > q.z - 30 && z < q.end + 30)) continue;
       const g = this.grad(x, z);
       if (this.slopeOf(g) > 43 || this.load(x, z, g) > 0.3) continue;
       t.push({ x, z, y: this.height(x, z), h: 4.5 + size * 6.5, r: 0.55 + size * 0.35, rot: p * 40 });
@@ -167,6 +182,7 @@ export class Terrain {
       t.push({ rock: true, x, z, y: this.height(x, z), h: size * 1.1, r: size * 0.8, rot: size * 50 + x });
     };
     for (const q of this.kickers) for (const s of [-1, 1]) rock(q.x + s * 9, q.z - 3, 2.2);
+    for (const q of this.pillows) for (let i = 0; i < q.rows; i++) for (const s of [-1, 1]) rock(q.x + s * (14.5 + (i * 7 % 3)), q.z + i * PILLOW + 6, 1.5 + (i * 5 % 4) * 0.35);   // the boulders that are not buried
     for (const c of this.cliffs) if (Math.abs(c.z - tz * 48) < 100) for (let i = Math.ceil(tx * 48 / 13); i * 13 < (tx + 1) * 48; i++) {
       const x = i * 13, q = this.cliffAt(c, x), v = hash(i, c.n, this.s);
       if (q.h > 2 && v < 0.6 && Math.abs(x) < HALF_WIDTH) rock(x + v * 6, q.line - 4, 0.8 + v * 1.3);

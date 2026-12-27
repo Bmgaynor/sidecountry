@@ -15,7 +15,7 @@ export class Renderer {
     this.cam = new T.PerspectiveCamera(62, 1, 0.3, 2400);
     this.hemi = new T.HemisphereLight(0xcfe0ff, 0xb4c4e6, 2.0); this.scene.add(this.hemi);
     const sun = this.sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
-    this.lens = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.thaw = { value: 0 };
+    this.lens = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.thaw = { value: 0 };
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0;
@@ -110,7 +110,7 @@ export class Renderer {
     this.treeCap = 9000;
     // The branches of a tree between the lens and the skier dissolve, a whole tree at a time. Its trunk stays
     const bark = () => { const q = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); q.onBeforeCompile = s => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = position.y < .15 ? 0. : 1. - smoothstep(6.6, 9.4, distance(instanceMatrix[3].xz, cameraPosition.xz));');
+      s.uniforms.uReach = this.reach; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone; uniform float uReach;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = position.y < .15 ? 0. : 1. - smoothstep(uReach, uReach + 2., distance(instanceMatrix[3].xz, cameraPosition.xz));');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > .001 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < vGone) discard;');
     }; return q; };
     this.treeMesh = new T.InstancedMesh(tree, bark(), this.treeCap);
@@ -320,7 +320,7 @@ export class Renderer {
     for (let j = 0, k = 0; j < S; j++) for (let i = 0; i < S; i++, k++) {
       const ix = cx * N + i, iz = cz * N + j, x = ix * CELL, z = iz * CELL;
       const gx = (t.node(ix + 1, iz) - t.node(ix - 1, iz)) / (2 * CELL), gz = (t.node(ix, iz + 1) - t.node(ix, iz - 1)) / (2 * CELL), l = 1 / Math.sqrt(1 + gx * gx + gz * gz);
-      pos.set([x, t.node(ix, iz), z], k * 3); nor.set([-gx * l, l, -gz * l], k * 3); info.set([t.slopeOf({ x: gx, z: gz }), t.load(x, z, { x: gx, z: gz }), t.thaw ? t.soft(x, z, { x: gx, z: gz }) : 9], k * 3);
+      pos.set([x, t.node(ix, iz), z], k * 3); nor.set([-gx * l, l, -gz * l], k * 3); info.set([t.pillowAt(x, z) ? Math.min(46, t.slopeOf({ x: gx, z: gz })) : t.slopeOf({ x: gx, z: gz }), t.load(x, z, { x: gx, z: gz }), t.thaw ? t.soft(x, z, { x: gx, z: gz }) : 9], k * 3);
       if (i < N && j < N) idx.push(k, k + S, k + 1, k + 1, k + S, k + S + 1);
     }
     const g = new T.BufferGeometry();
@@ -452,6 +452,7 @@ export class Renderer {
     if (this.line) {
       this.line.visible = this.pin.visible = !!o.fly; if (o.fly) { let n = this.lineN = s.at < this.lineWas ? 0 : this.lineN || 0; while (n < this.lineAt.length - 1 && this.lineAt[n] < s.at) n++; this.lineN = n; this.lineWas = s.at; this.line.geometry.setDrawRange(0, n * 6); this.pin.position.set(p.x, p.y + 7 + (o.calm || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8), p.z); }
     }
+    this.reach.value = o.fly || o.title || o.closet ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
     this.cam.updateProjectionMatrix();
     this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);
     this.gl.render(this.scene, this.cam);

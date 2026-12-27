@@ -5,7 +5,7 @@ import { BONUS, RADIUS } from './safe.js';
 import { STOCK_GEAR } from './gear.js';
 import { surface } from './corn.js';
 export const DT = 1 / 120;
-const G = 9.81;
+const G = 9.81, GAP = 6.4;   // metres between two trunks that counts as a tight gap
 
 const timberAt = s => s.t.cover?.(s.p.x, s.p.z) || 0;
 
@@ -28,7 +28,7 @@ export class Sim {
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
-    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0; this.ice = this.mush = this.corn = 0; this.cornDist = 0; this.snowQuiet = 1.5;   // deep new snow, and light too flat to read
+    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0; this.stack = null; this.hops = this.pillowed = this.gaps = this.row = 0; this.passed = []; this.gapT = -9; this.ice = this.mush = this.corn = 0; this.cornDist = 0; this.snowQuiet = 1.5;   // deep new snow, and light too flat to read
     this.ev = []; this.trail = []; this.marks = null; this.spots = []; this.bank = 0; this.still = 0;
   }
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
@@ -84,8 +84,10 @@ export class Sim {
     if (this.grounded) {
       let vn = v.x * n.x + v.y * n.y + v.z * n.z;
       // The ground is falling away faster than legs can follow: take off.
-      if (vn > 2.1 * G * dt && this.speed > 7 || pop && !down) {
+      const stack = t.pillows.length ? t.pillowAt(p.x, p.z) : null;   // pillows roll away sooner than a wind lip
+      if (vn > (stack ? 0.7 : 2.1) * G * dt && this.speed > (stack ? 5 : 7) || pop && !down) {
         this.grounded = false; this.air = 0; this.spin = 0; this.clear = 0;
+        this.off = stack; if (stack && stack !== this.stack) { this.stack = stack; this.hops = 0; }
         if (pop) { v.y += 4.4 * this.gear.pop; this.emit('pop'); }
       } else {
         v.x -= n.x * vn; v.y -= n.y * vn; v.z -= n.z * vn;
@@ -107,6 +109,7 @@ export class Sim {
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
     if (t.rope && !this.out && p.z >= t.rope) this.boundary();
     if (t.thaw) this.feel(g, dt);
+    if (this.stack && (p.z > this.stack.end + 6 || Math.abs(p.x - this.stack.x) > 20)) { if (this.hops > 1 && this.tumble <= 0) { this.add(60 * this.hops * this.hops, `${this.hops} pillows`); this.pillowed += this.hops; } this.stack = null; this.hops = 0; }
     this.trees(); this.track(dt); this.stability(dt); this.debris(dt); if (this.spots.length) this.regroup(dt);
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 6) {
@@ -181,7 +184,7 @@ export class Sim {
     const n = { x: -g.x * inv, y: inv, z: -g.z * inv };
     const vn = Math.min(0, v.x * n.x + v.y * n.y + v.z * n.z);
     v.x -= n.x * vn; v.y -= n.y * vn; v.z -= n.z * vn;
-    this.grounded = true;
+    this.grounded = true; if (this.off && air > 0.2 && this.off === this.stack) this.hops++;
     if (air < 0.3) return;
     this.airTotal += air;
     this.emit('land', { impact: -vn, air });
@@ -208,6 +211,7 @@ export class Sim {
     const tx = Math.floor(p.x / 48), tz = Math.floor(p.z / 48);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of t.tile(tx + i, tz + j)) {
       const dx = p.x - k.x, dz = p.z - k.z, d2 = dx * dx + dz * dz, r = k.r + 0.25;
+      if (d2 < 20 && !k.rock && this.grounded && this.speed > 7) this.thread(k, dx, dz);
       // Branches grab at you; the trunk stops you
       if (k.crown && d2 < k.crown * k.crown && p.y < k.y + k.h * 0.5) { const s = 1 - 1.1 * DT; v.x *= s; v.y *= s; v.z *= s; }
       if (d2 > r * r || p.y > k.y + k.h * 0.75) continue;
@@ -217,6 +221,15 @@ export class Sim {
       const into = (v.x * dx + v.z * dz) / d;
       if (into < 0) { v.x -= dx / d * into * 1.3; v.z -= dz / d * into * 1.3; }
     }
+  }
+
+  // Going between two trees that stand close together. Each trunk counts as you draw level with it
+  thread(k, dx, dz) {
+    const { v } = this, sp = Math.hypot(v.x, v.z) || 1, ahead = -(dx * v.x + dz * v.z) / sp; if (Math.abs(ahead) > 0.5 || this.tumble > 0) return;
+    if (this.passed.some(q => q.k === k)) return; const side = (dx * v.z - dz * v.x) / sp, now = this.time; this.passed = this.passed.filter(q => now - q.t < 0.45);
+    const o = this.passed.find(q => q.side * side < 0 && !q.used && Math.abs(q.side) + Math.abs(side) < GAP); this.passed.push({ k, side, t: now, used: !!o }); if (!o || now - this.gapT < 0.4) return;
+    o.used = true; const wide = Math.abs(o.side) + Math.abs(side); this.row = now - this.gapT < 4 ? this.row + 1 : 1; this.gapT = now; this.gaps++;
+    this.add((50 + (GAP - wide) * 40) * Math.min(1.6, sp / 11) * Math.min(2, this.row), this.row > 1 ? `${this.row} tree gaps` : 'Tree gap');
   }
 
   track(dt) {
