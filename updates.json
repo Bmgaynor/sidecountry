@@ -5,6 +5,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T17:26:00Z",
+      "version": "0.35",
+      "title": "Quicker to start on a phone",
+      "done": [
+        "On a phone, Plan a line and Just ski it now stay at the bottom of the start screen while you read the brief",
+        "The button to ski without climbing first is shorter, so it fits on one line"
+      ]
+    },
+    {
       "time": "2026-12-27T17:11:00Z",
       "version": "0.34",
       "title": "Two days in a row",

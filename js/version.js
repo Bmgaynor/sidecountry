@@ -1,4 +1,4 @@
-export const VERSION = '0.34';
+export const VERSION = '0.35';
 const NEW = 'https://github.com/Bmgaynor/sidecountry/issues/new';
 // Opens the bug form with the boring parts filled in. Nothing is sent until the player presses submit on GitHub.
 export function bugLink(where = '') {

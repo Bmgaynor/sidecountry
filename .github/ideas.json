@@ -158,5 +158,15 @@
   "title": "Two days in a row",
   "label": "idea",
   "body": "Plan a weekend: two real days back to back. What you noticed on Saturday (signs on the climb, a pit, a slide you saw) goes into Sunday's plan, and the end judges both calls together."
+ },
+ {
+  "title": "A guided first day",
+  "label": "idea",
+  "body": "The first time someone opens the game, walk them through one real day in a few short steps: read the wind, spot the loaded side on the map, draw a line, ski it, see how the call held up. Skippable, shown once, and easy to find again from How to play."
+ },
+ {
+  "title": "Trip report for two days in a row",
+  "label": "idea",
+  "body": "One picture for a whole trip: both maps with their lines, what was noticed on day one, and the verdict on both calls. Same rules as the one-day report: dated, marked as a game, drawn on the device."
  }
 ]
