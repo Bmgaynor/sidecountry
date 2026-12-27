@@ -25,7 +25,7 @@ async def main():
             for h in sorted(seen): r = await pg.request.get(h); check(r.ok, 'link ' + h.replace(URL, '/')[:60])
             await pg.wait_for_selector('article'); await shot('log')
             # Map
-            await pg.goto(URL + 'map/index.html'); await pg.wait_for_selector('body[data-ready]'); check(await fits(), 'map fits the screen'); check(await pg.locator('.mark.play').count() == 3 and await pg.locator('.mark:not(.play)').count() >= 8, 'three mountains to play, more to come')
+            await pg.goto(URL + 'map/index.html'); await pg.wait_for_selector('body[data-ready]'); check(await fits(), 'map fits the screen'); check(await pg.locator('.mark.play').count() == 4 and await pg.locator('.mark:not(.play)').count() >= 8, 'four mountains to play, more to come')
             await pg.locator('.mark:not(.play)').first.click(); check('30° or steeper' in await pg.inner_text('#area'), 'an unbuilt area describes itself'); await shot('map')
             await pg.locator('.mark.play', has_text='Lichtenberg').click(); await pg.wait_for_selector('#stage[data-ready=lichtenberg]'); check(await pg.locator('#picks button').count() == 3 and await fits(), 'Lichtenberg shows three runs')
             await pg.locator('#picks button', has_text='northeast').click(); check('northeast bowl' in await pg.inner_text('#run h3'), 'a run can be picked')

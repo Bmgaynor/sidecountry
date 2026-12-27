@@ -142,6 +142,10 @@ test('real lines match the survey and can be skied', () => {
   }
 });
 
+test('every real run starts by going down, even hands off', () => {
+  const at = p => new URL('../data/' + p, import.meta.url), lines = JSON.parse(readFileSync(at('lines.json'))), snow = JSON.parse(readFileSync(at('snotel-791.json'))).days; assert.ok(lines.length >= 10);
+  for (const l of lines) for (const day of ['2025-12-26', '2025-02-10']) { const raw = p => { const b = readFileSync(at('lines/' + l.id + p)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, t = new RealTerrain(l, new Uint16Array(raw('.u16')), read(snow, day), raw('.trees')), s = new Sim(t.seed, t); for (let i = 0; i < 960 && !s.over; i++) s.step({}); assert.ok(s.p.z > 25, `${l.id} ${day} went to ${s.p.z}`); }
+});
 test('a rating you enter replaces the estimate and changes the mountain', () => {
   const l = lines[2], g = grid(l.id), at = m => { const t = new RealTerrain(l, g, read(days, '2025-12-26', m)); let n = 0; for (let x = -400; x < 400; x += 20) for (let z = 60; z < 1700; z += 20) n += t.load(x, z); return [t.danger.name, n]; };
   const low = at(1), high = at(4); assert.equal(low[0], 'Low'); assert.equal(high[0], 'High'); assert.ok(high[1] > low[1] * 1.5);

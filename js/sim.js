@@ -10,7 +10,9 @@ export class Sim {
   constructor(seed, terrain = new Terrain(seed)) {
     this.t = terrain;
     this.rand = rng(seed ^ 0x5bd1e995);
-    this.p = { x: 0, y: this.t.height(0, 4), z: 4 };
+    // A surveyed top can sit just behind the crest. Start past it, or you slide off the wrong side
+    let z = 4; if (terrain.real) { for (let q = 5; q <= 40; q++) if (terrain.height(0, q) > terrain.height(0, z) + 0.05) z = q; if (z > 4) z += 4; }
+    this.p = { x: 0, y: this.t.height(0, z), z };
     this.v = { x: 0, y: 0, z: 2 };
     this.heading = 0; this.steer = 0; this.air = 0; this.grounded = true;
     this.spin = 0; this.tumble = 0; this.grace = 0;

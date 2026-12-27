@@ -52,7 +52,7 @@ async function mountain(id, pick) {
   for (const i of M.lines) {
     const c = new THREE.CatmullRomCurve3(data.runs[i].path.map(([x, y]) => new THREE.Vector3(x, HT(x, y) - base + 9, -y))), k = c.points.length * 3;
     const a = new THREE.Mesh(new THREE.TubeGeometry(c, k, 15, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })), b = new THREE.Mesh(new THREE.TubeGeometry(c, k, 9, 6), new THREE.MeshBasicMaterial({ color: '#14202e' })); b.position.y = 9; scene.add(a, b);
-    const t = el('button', line(i).name.replace(new RegExp('^' + M.name.split(' ')[0] + ' '), '')); t.textContent = t.textContent[0].toUpperCase() + t.textContent.slice(1); t.type = 'button'; t.onclick = () => choose(i); $('tags').append(t); runs[i] = { a, b, c, tag: t };
+    const t = el('button', line(i).name.replace(new RegExp(`^(${M.name.split(' ').join('|')}) `), '')); t.textContent = t.textContent[0].toUpperCase() + t.textContent.slice(1); t.type = 'button'; t.onclick = () => choose(i); $('tags').append(t); runs[i] = { a, b, c, tag: t };
   }
   choose(run, true); turn.az = turn.to ?? turn.az; size(); $('stage').dataset.ready = id;
 }

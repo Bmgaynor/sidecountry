@@ -16,9 +16,9 @@
   "h": 378,
   "topFt": 5423,
   "dropFt": 1333,
-  "trees": 35805,
+  "trees": 35838,
   "cover": 0.798,
-  "estimated": 6826,
+  "estimated": 6861,
   "photo": true,
   "names": [
    [
@@ -41,7 +41,7 @@
     47.747723,
     -121.088908
    ],
-   "v": 4
+   "v": 5
   }
  },
  {
@@ -129,9 +129,9 @@
   "h": 486,
   "topFt": 5015,
   "dropFt": 1307,
-  "trees": 45203,
+  "trees": 45104,
   "cover": 0.854,
-  "estimated": 5144,
+  "estimated": 5028,
   "photo": true,
   "names": [
    [
@@ -149,7 +149,7 @@
     47.773211,
     -121.092979
    ],
-   "v": 4
+   "v": 5
   }
  },
  {
@@ -267,6 +267,141 @@
    "bottom": [
     47.778454,
     -121.097751
+   ],
+   "v": 4
+  }
+ },
+ {
+  "id": "mcc-s",
+  "name": "McCausland south side",
+  "end": "Lake Valhalla",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 3.7,
+  "note": "Short and steep, straight down to a frozen lake. The sun gets here early.",
+  "length": 690,
+  "azimuth": 161.5,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 260,
+  "topFt": 5749,
+  "dropFt": 915,
+  "trees": 18174,
+  "cover": 1.0,
+  "estimated": 0,
+  "photo": true,
+  "names": [
+   [
+    "Mount McCausland",
+    10,
+    9
+   ],
+   [
+    "Smith Brook",
+    226,
+    249
+   ]
+  ],
+  "built": {
+   "top": [
+    47.79683,
+    -121.1036
+   ],
+   "bottom": [
+    47.7909,
+    -121.1009
+   ],
+   "v": 4
+  }
+ },
+ {
+  "id": "mcc-n",
+  "name": "McCausland north bowl",
+  "end": "Valley floor",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 3.5,
+  "note": "Shady and long. A steep bowl off the summit that eases into rolling benches.",
+  "length": 1209,
+  "azimuth": 9.7,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 364,
+  "topFt": 5749,
+  "dropFt": 1454,
+  "trees": 32237,
+  "cover": 0.552,
+  "estimated": 16176,
+  "photo": true,
+  "names": [
+   [
+    "Dow Lake",
+    -433,
+    566
+   ],
+   [
+    "Mount McCausland",
+    -13,
+    -3
+   ]
+  ],
+  "built": {
+   "top": [
+    47.79683,
+    -121.1036
+   ],
+   "bottom": [
+    47.8075,
+    -121.1005
+   ],
+   "v": 5
+  }
+ },
+ {
+  "id": "mcc-e",
+  "name": "McCausland east side",
+  "end": "Valley bench",
+  "road": false,
+  "car": "Smith Brook Road",
+  "walk": 2.8,
+  "note": "Rolls and benches through scattered trees. The mellowest way off the top, with small cliffs to dodge.",
+  "length": 1240,
+  "azimuth": 98.6,
+  "step": 5,
+  "half": 560,
+  "pre": 150,
+  "w": 225,
+  "h": 370,
+  "topFt": 5749,
+  "dropFt": 1167,
+  "trees": 28345,
+  "cover": 1.0,
+  "estimated": 0,
+  "photo": true,
+  "names": [
+   [
+    "Mount McCausland",
+    -4,
+    13
+   ],
+   [
+    "Smith Brook",
+    -119,
+    315
+   ]
+  ],
+  "built": {
+   "top": [
+    47.79683,
+    -121.1036
+   ],
+   "bottom": [
+    47.7949,
+    -121.0873
    ],
    "v": 4
   }

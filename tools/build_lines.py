@@ -6,7 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 import laspy, numpy as np, requests
 from PIL import Image
 from pyproj import Transformer
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
+from scipy.sparse import csr_matrix
+from scipy.sparse.linalg import spsolve
 SURVEYS = ['WA_CentralWildfire_1_D22', 'WA_EasternCascades_6_2019']   # newest first; older ones fill its gaps
 ROOT = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/'
 STEP, HALF, PRE, POST = 5, 560, 150, 460
@@ -68,13 +70,24 @@ def tops(chm):
         grid.setdefault((a, b), []).append((r, c)); keep.append((r, c, h[i]))
     return np.array(keep)
 
+def stretch(d, has):
+    """Carry the lidar's height correction across the gaps like a stretched sheet, so the two surveys meet without a step."""
+    h, w = d.shape; n = np.full((h, w), -1); n[~has] = np.arange((~has).sum()); R_, C_ = np.nonzero(~has); m = len(R_); out = d.copy()
+    if not m: return out
+    rows, cols, vals, rhs, deg = [], [], [], np.zeros(m), np.zeros(m)
+    for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        r, c = R_ + a, C_ + b; ok = (r >= 0) & (r < h) & (c >= 0) & (c < w); i = np.flatnonzero(ok); j = n[r[ok], c[ok]]; deg[i] += 1; q = j >= 0
+        rows.append(i[q]); cols.append(j[q]); vals.append(-np.ones(q.sum())); rhs[i[~q]] += d[r[ok], c[ok]][~q]
+    A = csr_matrix((np.concatenate(vals + [deg]), (np.concatenate(rows + [np.arange(m)]), np.concatenate(cols + [np.arange(m)]))), (m, m)); out[~has] = spsolve(A, rhs); return out
+
 os.makedirs('data/lines', exist_ok=True); out = []; only = sys.argv[1:]
 old = {l['id']: l for l in json.load(open('data/lines.json'))} if os.path.exists('data/lines.json') else {}
 for l in json.load(open('tools/line_defs.json')):
     t0 = time.time(); a, b = (np.array(to_utm.transform(*l[k][::-1])) for k in ('top', 'bottom')); d = b - a; L = float(np.hypot(*d)); u = d / L
     az = float(np.degrees(np.arctan2(u[0], u[1])) % 360); left = np.array([-u[1], u[0]])
-    want = dict(top=l['top'], bottom=l['bottom'], v=4)
-    if l['id'] in old and old[l['id']].get('built') == want and l['id'] not in only:
+    want = dict(top=l['top'], bottom=l['bottom'], v=5)
+    was = old.get(l['id'], {}); whole = was.get('built') == {**want, 'v': 4} and was['cover'] >= .995   # version 5 only changed how gaps are filled
+    if (was.get('built') == want or whole) and l['id'] not in only:
         out.append({**old[l['id']], **{k: l[k] for k in ('name', 'end', 'road', 'car', 'walk', 'note')}}); continue
     corner = [a + left * x + u * z for x in (-HALF, HALF) for z in (-PRE, L + POST)]; mx, my = utm_merc.transform(*np.array(corner).T)
     k0 = 1 / math.cos(math.radians(l['top'][0])); W, H = 2 * HALF, int((PRE + L + POST) // STEP) * STEP; gw, gh = W // STEP + 1, H // STEP + 1
@@ -99,7 +112,7 @@ for l in json.load(open('tools/line_defs.json')):
         new = (hit > 40) & ~seen; big = np.kron(new, np.ones((20, 20), bool))[:H + 1, :W + 1]; big = np.pad(big, ((0, H + 1 - big.shape[0]), (0, W + 1 - big.shape[1])), 'edge'); top = np.where(big, t1, top)
         cell = np.kron(new, np.ones((4, 4), bool))[:gh, :gw]; has = (gn > 0) & cell; ground = np.where(has, gs / np.maximum(gn, 1), ground); seen |= new
         if has.any(): off = np.median((ground - reg)[has]); print('  ', sv.name, 'nodes', len(keep), 'adds %.2f' % new.mean(), 'offset %.2f' % off, flush=True); assert abs(off) < 12
-    has = ~np.isnan(ground); ix = distance_transform_edt(~has, return_distances=False, return_indices=True); diff = np.nan_to_num(ground - reg); ground = np.where(has, ground, reg + diff[tuple(ix)]); inside = seen[:H // 20, :W // 20]; cover = float(inside.mean())
+    has = ~np.isnan(ground); ground = np.where(has, ground, reg + stretch(np.where(has, ground - reg, 0), has)); inside = seen[:H // 20, :W // 20]; cover = float(inside.mean())
     zz, xx = np.mgrid[0:H + 1, 0:W + 1]; chm = top - map_coordinates(ground, [zz / STEP, xx / STEP], order=1, mode='nearest'); chm[~np.isfinite(chm)] = 0; chm = np.clip(chm, 0, None); chm[chm > 65] = 0
     tr = tops(chm); print('  points', pts, 'lidar cover %.3f' % cover, 'trees', len(tr), 'median h', np.median(tr[:, 2]).round(1), 'max', tr[:, 2].max().round(1), 'canopy %.2f' % (chm > 3.5).mean(), flush=True)
     np.round(ground * 10).astype('<u2').tofile(f"data/lines/{l['id']}.u16")
