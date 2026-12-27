@@ -1,0 +1,30 @@
+name: Probe
+on: { push: { branches: ['probe/**'] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q shapely requests pillow
+      - run: |
+          python3 - <<'P'
+          import requests, json, io
+          from shapely.geometry import shape, Point
+          P={'skyline top':(-121.0945,47.7570),'skyline end':(-121.0885,47.7463),'yodelin top':(-121.0648,47.7632),'yodelin end':(-121.0762,47.7653),'heather top':(-121.1033,47.7567),'heather end':(-121.0940,47.7720)}
+          g=requests.get('https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson',timeout=120); print('boundaries',g.status_code,len(g.content))
+          for f in g.json()['features']:
+              s=shape(f['geometry']); hit=[k for k,v in P.items() if s.buffer(0).contains(Point(v))]
+              if hit: print(f['properties'].get('name'),f['properties'].get('count'),f['properties'].get('url'),hit)
+          b='-121.12,47.73,-121.05,47.78'
+          for u in ['https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer','https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer']:
+              r=requests.get(u+'/exportImage',params=dict(bbox=b,bboxSR=4326,imageSR=32610,size='1000,1000',format='jpg',f='image'),timeout=120); print(u.split('/')[-2],r.status_code,r.headers.get('content-type'),len(r.content))
+              if 'image' in r.headers.get('content-type',''):
+                  from PIL import Image, ImageStat; im=Image.open(io.BytesIO(r.content)).convert('RGB'); print(im.size,ImageStat.Stat(im).mean,ImageStat.Stat(im).stddev)
+          r=requests.get('https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer?f=json',timeout=60); print('geonames',r.status_code,[(l['id'],l['name']) for l in r.json().get('layers',[])][:40])
+          for i in range(0,20):
+              q=requests.get(f'https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer/{i}/query',params=dict(geometry='-121.16,47.705,-121.02,47.79',geometryType='esriGeometryEnvelope',inSR=4326,outSR=4326,outFields='*',f='json',where='1=1'),timeout=60)
+              try:
+                  fs=q.json().get('features',[])
+                  if fs: print(i,list(fs[0]['attributes'])[:12]); [print('  ',f['attributes'].get('gaz_name') or f['attributes'].get('GAZ_NAME'),f['attributes'].get('gaz_featureclass'),f.get('geometry')) for f in fs[:40]]
+              except Exception as e: print(i,e)
+          P
