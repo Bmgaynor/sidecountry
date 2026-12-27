@@ -34,6 +34,23 @@
   "note": "Short, treed and steeper than it looks from the ridge."
  },
  {
+  "id": "yodelin-back",
+  "name": "Yodelin backside",
+  "top": [
+   47.768767,
+   -121.052067
+  ],
+  "bottom": [
+   47.763959,
+   -121.037732
+  ],
+  "end": "Mill Creek",
+  "road": false,
+  "car": "Yodelin, over the ridge",
+  "walk": 1.5,
+  "note": "The other side of the ridge: longer, steeper and facing the morning sun."
+ },
+ {
   "id": "heather",
   "name": "Heather Ridge north bowl",
   "top": [
@@ -83,5 +100,22 @@
   "car": "Yodelin, up Nason Creek",
   "walk": 2.2,
   "note": "Open, steep and exposed the whole way. Known for big slides."
+ },
+ {
+  "id": "licht-sw",
+  "name": "Lichtenberg southwest face",
+  "top": [
+   47.787874,
+   -121.091408
+  ],
+  "bottom": [
+   47.778454,
+   -121.097751
+  ],
+  "end": "Valley floor",
+  "road": false,
+  "car": "Yodelin, up Nason Creek",
+  "walk": 2.4,
+  "note": "A broad face above Lake Valhalla. Steep at the top, then it eases."
  }
 ]

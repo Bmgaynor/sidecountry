@@ -1,0 +1,22 @@
+{
+ "box": [-121.50, 47.32, -120.62, 47.87],
+ "note": "Areas are placed by the public USGS name in `at`. Areas with a mountain can be played.",
+ "areas": [
+  {"id": "stevens", "name": "Stevens Pass north side", "mountain": "stevens", "ll": [47.7590, -121.0960], "road": "US 2"},
+  {"id": "yodelin", "name": "Yodelin", "mountain": "yodelin", "ll": [47.7655, -121.0570], "road": "US 2"},
+  {"id": "lichtenberg", "name": "Lichtenberg Mountain", "mountain": "lichtenberg", "at": "Lichtenberg Mountain", "road": "US 2"},
+  {"id": "nason", "name": "Nason Ridge", "at": "Rock Mountain", "near": [47.806, -120.96], "road": "US 2"},
+  {"id": "jimhill", "name": "Jim Hill Mountain", "at": "Jim Hill Mountain", "road": "US 2"},
+  {"id": "chiwaukum", "name": "Chiwaukum Mountains", "at": "Big Chiwaukum", "road": "US 2"},
+  {"id": "icicle", "name": "Icicle Creek", "at": "Cannon Mountain", "road": "Icicle Road"},
+  {"id": "stuart", "name": "Stuart Range", "at": "Mount Stuart", "road": "Teanaway or Icicle roads"},
+  {"id": "teanaway", "name": "Teanaway", "at": "Bean Peak", "road": "North Fork Teanaway Road"},
+  {"id": "hawkins", "name": "Salmon la Sac", "at": "Hawkins Mountain", "road": "SR 903"},
+  {"id": "jolly", "name": "Jolly Mountain", "at": "Jolly Mountain", "road": "SR 903"},
+  {"id": "blewett", "name": "Blewett Pass", "at": "Blewett Pass", "road": "US 97"},
+  {"id": "rampart", "name": "Rampart Ridge", "at": "Rampart Ridge", "road": "I-90"},
+  {"id": "amabilis", "name": "Amabilis Mountain", "at": "Amabilis Mountain", "road": "I-90"},
+  {"id": "kendall", "name": "Snoqualmie Pass", "at": "Kendall Peak", "road": "I-90"}
+ ],
+ "places": ["Leavenworth", "Skykomish", "Cle Elum", "Roslyn", "Stevens Pass", "Snoqualmie Pass", "Lake Wenatchee", "Cle Elum Lake", "Kachess Lake", "Keechelus Lake"]
+}

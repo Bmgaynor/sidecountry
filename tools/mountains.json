@@ -1,0 +1,48 @@
+[
+ {
+  "id": "stevens",
+  "name": "Stevens Pass north side",
+  "center": [
+   47.759,
+   -121.096
+  ],
+  "half": 1900,
+  "view": 170,
+  "lines": [
+   "skyline",
+   "heather"
+  ],
+  "blurb": "Across the highway from the ski area. The easiest place to start."
+ },
+ {
+  "id": "yodelin",
+  "name": "Yodelin",
+  "center": [
+   47.7655,
+   -121.057
+  ],
+  "half": 1900,
+  "view": 250,
+  "lines": [
+   "yodelin",
+   "yodelin-back"
+  ],
+  "blurb": "One ridge, two sides. The wind decides which one is loaded."
+ },
+ {
+  "id": "lichtenberg",
+  "name": "Lichtenberg Mountain",
+  "center": [
+   47.7845,
+   -121.0885
+  ],
+  "half": 1900,
+  "view": 175,
+  "lines": [
+   "licht-s",
+   "licht-sw",
+   "licht-ne"
+  ],
+  "blurb": "Three faces off one summit ridge, and all of them are big."
+ }
+]
