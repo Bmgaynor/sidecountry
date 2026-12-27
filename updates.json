@@ -1,10 +1,21 @@
 {
   "next": [
-    "Couloirs: narrow, steep and committing",
     "Terrain types: volcano, old growth, alpine bowl",
-    "Snowmobile bump back to the top"
+    "Snowmobile bump back to the top",
+    "Split run: two players on one screen"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:14:00Z",
+      "version": "0.22",
+      "title": "The couloir",
+      "done": [
+        "Every practice mountain now has a couloir: a steep chute between rock walls, marked on the map",
+        "Ski it from top to bottom without falling for a big bonus. A fall still gets you a small one",
+        "If it slides there is no side to escape to. Check the slope lens and the wind before you drop in",
+        "Fixed: avalanche debris no longer fills the whole screen when it rolls past the camera"
+      ]
+    },
     {
       "time": "2026-12-27T11:02:00Z",
       "version": "0.21",

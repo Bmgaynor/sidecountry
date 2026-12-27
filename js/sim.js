@@ -28,7 +28,7 @@ export class Sim {
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
-    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0; this.stack = null; this.hops = this.pillowed = this.gaps = this.row = 0; this.passed = []; this.gapT = -9; this.ice = this.mush = this.corn = 0; this.cornDist = 0; this.snowQuiet = 1.5;   // deep new snow, and light too flat to read
+    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0; this.inChute = null; this.chuteDone = false; this.stack = null; this.hops = this.pillowed = this.gaps = this.row = 0; this.passed = []; this.gapT = -9; this.ice = this.mush = this.corn = 0; this.cornDist = 0; this.snowQuiet = 1.5;   // deep new snow, and light too flat to read
     this.ev = []; this.trail = []; this.marks = null; this.spots = []; this.bank = 0; this.still = 0;
   }
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
@@ -110,6 +110,7 @@ export class Sim {
     if (t.rope && !this.out && p.z >= t.rope) this.boundary();
     if (t.thaw) this.feel(g, dt);
     if (this.stack && (p.z > this.stack.end + 6 || Math.abs(p.x - this.stack.x) > 20)) { if (this.hops > 1 && this.tumble <= 0) { this.add(60 * this.hops * this.hops, `${this.hops} pillows`); this.pillowed += this.hops; } this.stack = null; this.hops = 0; }
+    if (t.chute) this.couloir();
     this.trees(); this.track(dt); this.stability(dt); this.debris(dt); if (this.spots.length) this.regroup(dt);
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 6) {
@@ -128,6 +129,13 @@ export class Sim {
   }
   // What a turn is worth here
   get worth() { return 1 + 0.5 * this.deep + 0.7 * this.corn - 0.6 * this.ice - 0.5 * this.mush; }
+
+  // In at the top and out at the bottom, between the walls. Falling on the way still counts, for less
+  couloir() {
+    const { p, t } = this, c = t.chute, off = t.chuteAt(p.x, p.z);
+    if (!this.inChute) { if (!this.chuteDone && p.z > c.z + 8 && p.z < c.z + 40 && off < 8) { this.inChute = { falls: this.crashes }; this.emit('chute'); } return; }
+    if (p.z > c.end) { const clean = this.crashes === this.inChute.falls && !(this.nearest < 90); this.inChute = null; this.chuteDone = true; if (this.tumble <= 0) this.add(clean ? 900 : 300, clean ? 'Couloir, clean' : 'Couloir'); } else if (off > 24) this.inChute = null;
+  }
 
   // Out of the resort: through the gate is worth a little, over or under the rope is not
   boundary() {

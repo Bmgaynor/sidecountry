@@ -412,7 +412,7 @@ export class Renderer {
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(); let n = 0; this.cloudPos.fill(-9999);
     for (const d of s.snow) {
       if (n >= this.debMax) break;
-      const y = t.height(d.x, d.z), v = Math.hypot(d.vx, d.vz), r = d.r * clamp(d.life * 1.5, 0, 1), roll = (d.x + d.z) * 0.6;
+      const y = t.height(d.x, d.z), v = Math.hypot(d.vx, d.vz), r = d.r * clamp(d.life * 1.5, 0, 1) * clamp((Math.hypot(d.x - this.cam.position.x, d.z - this.cam.position.z) - 3) / 5, 0.01, 1), roll = (d.x + d.z) * 0.6;
       q.setFromEuler(e.set(roll, d.seed * 6, roll * 0.5)); m.compose(P.set(d.x, y + r * 0.35, d.z), q, S.set(r * 1.2, r * 0.8, r)); this.deb.setMatrixAt(n, m);
       const c = clamp(v / 12, 0, 1) * d.life; if (c > 0.15) for (let k = 0; k < 3; k++) { const w = this.clock.value * 1.3 + d.seed * 40 + k * 2.1; this.cloudPos.set([d.x - d.vx * k * 0.16 + Math.sin(w) * 1.8, y + 1 + c * (1.5 + k * 2.1) + Math.sin(w * 1.4), d.z - d.vz * k * 0.16 + Math.cos(w) * 1.8], (n * 3 + k) * 3); }
       n++;

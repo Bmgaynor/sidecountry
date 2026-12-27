@@ -60,11 +60,14 @@ export class Terrain {
       if (this.cliffs.some(c => z > c.z - 70 && z < c.z + 75)) continue;
       this.kickers.push({ x: Math.round((r() * 2 - 1) * 140 / CELL) * CELL, z: Math.round(z / CELL) * CELL, h: 1.7 + r() * 1.3 });
     }
+    // One couloir: a steep chute between rock walls, bending a little so you cannot see the bottom from the top
+    const d = rng(this.seed ^ 0x3c0171), z0 = Math.round((1240 + d() * 240) / CELL) * CELL, len = 170 + d() * 60; this.chute = { x: Math.round((d() < 0.5 ? -1 : 1) * (70 + d() * 60)), z: z0, len, end: z0 + len, bend: (d() < 0.5 ? -1 : 1) * (10 + d() * 10) };
+    this.kickers = this.kickers.filter(k => k.z < z0 - 60 || k.z > z0 + len + 60 || Math.abs(k.x - this.chute.x) > 90);
     // Pillow lines: boulders stacked down a face, buried into a staircase of soft bumps. Their own dice, so nothing else on the mountain moves
     this.pillows = []; const q = rng(this.seed ^ 0x9111c3), hill = (x, z) => Terrain.prototype.raw.call(this, x, z);
     for (let i = 0; i < 160 && this.pillows.length < 3; i++) {
       const rows = 4 + Math.floor(q() * 3), p = { x: Math.round((q() * 2 - 1) * 130 / CELL) * CELL, z: Math.round((270 + this.pillows.length * 560 + q() * 480) / CELL) * CELL, rows, h: 2.1 + q() * 0.6, end: 0 }; p.end = p.z + rows * PILLOW;
-      if (this.cliffs.some(c => p.end > c.z - 60 && p.z < c.z + 70) || this.kickers.some(k => Math.abs(k.x - p.x) < 28 && p.end > k.z - 40 && p.z < k.z + 50)) continue;
+      if (this.cliffs.some(c => p.end > c.z - 60 && p.z < c.z + 70) || this.kickers.some(k => Math.abs(k.x - p.x) < 28 && p.end > k.z - 40 && p.z < k.z + 50) || p.end > z0 - 60 && p.z < z0 + len + 60 && Math.abs(p.x - this.chute.x) < 90) continue;
       // A steep, even bit of hill that does not tip you off sideways
       const at = [0, 0.5, 1].map(f => p.z + (p.end - p.z) * f), fall = (hill(p.x, p.z) - hill(p.x, p.end)) / (p.end - p.z); if (fall < 0.5 || fall > 0.85 || at.some(z => Math.abs(hill(p.x + 9, z) - hill(p.x - 9, z)) > 4)) continue;
       this.pillows.push(p);
@@ -80,12 +83,14 @@ export class Terrain {
       loadedSide: right ? 'right' : 'left', faces: right ? 'east' : 'west',
     };
   }
+  // Metres from the middle of the couloir, or 999 when you are above or below it
+  chuteAt(x, z) { const c = this.chute; return !c || z < c.z || z > c.end ? 999 : Math.abs(x - c.x - c.bend * Math.sin((z - c.z) / c.len * Math.PI)); }
   pillowAt(x, z) { return this.pillows.find(p => z >= p.z - 2 && z < p.end + 2 && Math.abs(x - p.x) < 14) || null; }
   // The groomed lane down to the boundary gate
   groomed(x, z) { return z < this.rope - 6 && Math.abs(x) < LANE; }
   cliffAt(c, x) {
-    const s = this.s;
-    return { line: c.z + 32 * noise(x / 75, 0.5, s + c.n), h: c.h * smooth(-0.15, 0.3, noise(x / 60, 9.5, s + c.n + 7)) };
+    const s = this.s, u = this.chute, off = u && c.z > u.z - 120 && c.z < u.end + 60 ? smooth(60, 110, Math.abs(x - u.x)) : 1;   // no cliff bands across the couloir
+    return { line: c.z + 32 * noise(x / 75, 0.5, s + c.n), h: c.h * off * smooth(-0.15, 0.3, noise(x / 60, 9.5, s + c.n + 7)) };
   }
   raw(x, z) {
     const s = this.s;
@@ -110,6 +115,10 @@ export class Terrain {
       if (dz <= -18 || dz >= 3 || dx >= 9) continue;
       const t = dz <= 0 ? (dz + 18) / 18 : 1 - dz / 3;
       y += k.h * (dz <= 0 ? t * t : t) * (1 - smooth(4.5, 9, dx));
+    }
+    const ch = this.chute; if (ch && z > ch.z - 30 && z < ch.end + 320 && Math.abs(x - ch.x) < 130) {
+      const f = clamp((z - ch.z) / ch.len, 0, 1), a = Math.abs(x - ch.x - ch.bend * Math.sin(f * Math.PI)), env = smooth(ch.z - 20, ch.z + 26, z) * (1 - smooth(ch.end - 40, ch.end + 10, z));
+      y += env * 17 * smooth(6.5, 15, a) * (1 - smooth(21, 46, a)) - 36 * (smooth(ch.z - 6, ch.end, z) - 0.85 * smooth(ch.end + 10, ch.end + 310, z)) * (1 - smooth(60, 128, Math.abs(x - ch.x)));
     }
     for (const p of this.pillows) {
       const dz = z - p.z, dx = Math.abs(x - p.x); if (dz <= 0 || dz >= p.rows * PILLOW || dx >= 14) continue;
@@ -171,6 +180,7 @@ export class Terrain {
       if (p > dens) continue;
       if (this.kickers.some(q => Math.abs(q.x - x) < 8 && z > q.z - 34 && z < q.z + 48)) continue;
       if (this.cliffs.some(c => { if (z < c.z - 45 || z > c.z + 75) return false; const q = this.cliffAt(c, x); return q.h > 2 && z > q.line - 9 && z < q.line + 38; })) continue;
+      if (this.chute && z > this.chute.z - 45 && z < this.chute.end + 40 && Math.abs(x - this.chute.x) < 40) continue;
       if (this.pillows.some(q => Math.abs(q.x - x) < 18 && z > q.z - 30 && z < q.end + 30)) continue;
       const g = this.grad(x, z);
       if (this.slopeOf(g) > 43 || this.load(x, z, g) > 0.3) continue;

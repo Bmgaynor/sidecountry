@@ -339,3 +339,14 @@ test('pillow lines bounce, and threading two close trees pays only when they are
   const gap = (w, both = true) => { const s = new Sim(3), z = 600, x = s.p.x, y = -999, tree = q => ({ x: x + q, z, y, h: 1, r: 0.3, rot: 0 }), list = both ? [tree(-w / 2), tree(w / 2)] : [tree(w / 2)]; s.t.tile = (a, b) => (a === 0 && b === Math.floor(z / 48) ? list : []); s.p = { x, y: s.t.height(x, z - 12), z: z - 12 }; s.v = { x: 0, y: -5, z: 12 }; s.heading = 0; const g0 = s.gaps; for (let i = 0; i < 200; i++) { s.heading = 0; s.p.x = x; s.v.x = 0; s.grounded = true; s.step({}); } return s.gaps - g0; };
   assert.equal(gap(5), 1); assert.equal(gap(9), 0); assert.equal(gap(5, false), 0);
 });
+test('every practice mountain has a couloir: steep, walled in, and worth more clean', () => {
+  let paid = 0, slid = 0; for (let seed = 1; seed <= 12; seed++) {
+    const t = new Terrain(seed), c = t.chute, mid = f => c.x + c.bend * Math.sin(f * Math.PI), at = f => c.z + c.len * f; let top = 0;
+    for (let f = 0.1; f < 0.9; f += 0.05) top = Math.max(top, t.slope(mid(f), at(f))); assert.ok(top > 33, `seed ${seed} ${top}`);
+    const x = mid(0.45), z = at(0.45), rise = s => t.height(x + s * 15, z) - t.height(x, z); assert.ok(rise(1) + rise(-1) > 15, `seed ${seed} walls ${rise(1)} ${rise(-1)}`);
+    for (let a = Math.floor(c.z / 48); a <= c.end / 48; a++) for (let b = -4; b <= 4; b++) for (const k of t.tile(b, a)) assert.ok(k.z < c.z || k.z > c.end || t.chuteAt(k.x, k.z) > 9, 'nothing stands in the middle');
+    const s = new Sim(seed, t); s.p = { x: c.x, y: t.height(c.x, c.z - 25), z: c.z - 25 }; s.v = { x: 0, y: -5, z: 9 };
+    for (let i = 0; i < 5000 && !s.over && !s.chuteDone; i++) s.step({ brake: s.speed > 13, steer: Math.max(-1, Math.min(1, (s.heading - Math.atan2(mid(Math.min(1, Math.max(0, (s.p.z + 12 - c.z) / c.len))) - s.p.x, 12)) * 2.5)) }); if (s.chuteDone && s.score > 900) paid++; if (s.slides) slid++;
+  }
+  console.log(`couloirs: ${paid} of 12 clean, ${slid} slid`); assert.ok(paid >= 5 && slid >= 2, 'worth it on some days and a trap on others'); assert.equal(slope('yodelin', '2025-12-26').chute, null);
+});

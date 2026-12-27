@@ -157,6 +157,7 @@ function events() {
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
     if (e.type === 'skid') { r.shake = Math.max(r.shake, Math.min(0.22, e.speed * 0.012)); navigator.vibrate?.(25); }
     if (e.type === 'snow') toast(e.kind === 'corn' ? 'Corn!' : e.kind === 'ice' ? 'Frozen hard. Easy on the edges.' : 'Mush. Get off anything steep.', e.kind === 'corn' ? 'good' : 'info', 1900);
+    if (e.type === 'chute') toast('Into the couloir. The way out is down.', 'info', 2200);
     if (e.type === 'gate') { audio.blip(660); toast('Out the gate  +150', 'good', 1800); }
     if (e.type === 'rope') { audio.thump(110, 0.2, 0.5); toast('Caught the rope. Next time, use the gate.', 'bad', 2400); }
     if (e.type === 'bank') { audio.blip(880); r.bankSpot(sim.spots); toast(`Regrouped. ${e.n.toLocaleString()} banked`, 'good', 2000); navigator.vibrate?.(30); }
