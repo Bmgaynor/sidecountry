@@ -30,6 +30,7 @@ import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, side
 import { planText, signs, topText, weighUp } from '../js/planb.js';
 import { GAP, PULLS, WORRY, callText, logText, opinion, route, talkText } from '../js/talk.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay, streak } from '../js/daily.js';
+import { FIELDS, GRID, NEAR, PHASES, RANGE, Search, hint, parseBest as parseBeacon, result as beaconResult, signal, spiral } from '../js/beacon.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -539,4 +540,36 @@ test('plan B: the last look uses what the climb showed, and judges using it, not
   const g = (a, b, saw, pick, how = 'road') => planText({ a, b, saw, pick }, how); assert.equal(g(300, 0, true, 'a').good, false); assert.equal(g(300, 0, true, 'b').good, true); assert.equal(g(0, 0, false, 'a').good, true); assert.equal(g(0, 0, true, 'a').good, null); assert.equal(g(0, 300, false, 'b').good, false, 'a wilder backup is no backup'); assert.equal(g(300, 0, true, 'down', 'turned').good, true); assert.equal(g(300, 0, false, 'down', 'turned').good, null);
   for (const a of [0, 300]) for (const b of [0, 300]) for (const saw of [true, false]) for (const pick of ['a', 'b', 'down']) { const w = g(a, b, saw, pick); assert.ok(w.title && w.text.length > 40); assert.doesNotMatch(w.title + w.text, /undefined|NaN|null/); for (const how of ['caught', 'buried']) assert.equal(g(a, b, saw, pick, how), null); }
   const nws = json('nws-stevens.json').days, l = json('lines.json').find(q => q.id === 'licht-s'), t = new RealTerrain(l, grid(l.id), read(json('snotel-791.json').days, '2025-12-26', 0, nws['2025-12-26'])), w = weighUp(t, route(t, 'steep'), route(t, 'clean')); assert.ok(w.a > w.b);
+});
+// Searches by what the screen shows and nothing else: zigzags, follows the arrow, turns when the number climbs. A careful one also crosses for the lowest number before probing.
+function search(seed, level, careful = true, side = 'down') {
+  const s = new Search(seed, level), said = new Set(); let leg = 1, cool = 0, ax = null, n = 0, back = false, i = 0;
+  while (s.phase !== 'done' && s.time < 1500) {
+    let mv = null; said.add(hint(s));
+    if (s.phase === 'signal') { if (s.x > s.field.w - 14) leg = -1; if (s.x < 14) leg = 1; mv = level === 'full' ? [leg, 0.55] : [0, 1]; }
+    else if (s.phase === 'coarse') { cool -= 1 / 60; let a = s.arrow ?? s.face; if ((s.trend > 0 || s.read == null) && cool <= 0) { a = s.face + Math.PI; cool = 1.6; s.past = []; } mv = [Math.cos(a), Math.sin(a)]; }
+    else if (s.phase === 'fine') {
+      if (!careful) s.probe(); else { ax ??= s.face; if (!back) { mv = [Math.cos(ax), Math.sin(ax)]; back = s.trend > 0 || s.read == null; } else { mv = [s.low.x - s.x, s.low.y - s.y]; if (Math.hypot(...mv) < 0.03) { back = false; ax += Math.PI / 2; s.trend = 0; s.past = []; if (++n >= 6) s.probe(); } } }
+    } else if (s.phase === 'probe') s.probe(); else if (!s.side) s.start(side); else if (i++ % 27 === 0) s.scoop();
+    s.update(1 / 60, mv);
+  }
+  return [s, said];
+}
+test('beacon practice: the hints lead to the bag, care beats rushing, and it is never a person', () => {
+  const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1], words = new Set();
+  for (const level of Object.keys(FIELDS)) {
+    const fast = [], rash = [];
+    for (let k = 1; k <= 40; k++) {
+      const [s, said] = search(k * 977, level), f = s.field; assert.equal(s.phase, 'done', `${level} ${k}: stuck at ${s.phase}`); for (const w of said) words.add(w); fast.push(s.time); assert.ok(s.time < 150 && s.holes.length < 26);
+      assert.ok(s.bag.x > 4 && s.bag.x < f.w - 4 && s.bag.y > f.from - 1 && s.bag.y < f.l - 3); assert.ok(signal(s.bag, f.w / 2, 1).read > RANGE, 'silent at the start'); const r = beaconResult(s); assert.deepEqual(r.splits.map(q => q[0]), PHASES); assert.ok(r.splits.every(q => q[1] >= 0) && Math.abs(r.splits.reduce((a, q) => a + q[1], 0) - r.total) < 1e-6); words.add(r.tip);
+      if (k < 9) rash.push(search(k * 977, level, false)[0].time);
+    }
+    assert.ok(mid(rash) > mid(fast) * 2, `${level}: careful ${mid(fast)}, rushed ${mid(rash)}`);
+  }
+  assert.equal(search(77, 'full')[0].time, search(77, 'full')[0].time, 'the same field twice'); const [d, a, u] = ['down', 'at', 'up'].map(q => search(77, 'full', true, q)[0]); assert.ok(d.need < a.need && a.need < u.need, 'digging in from downhill is quickest'); for (const s of [a, u]) words.add(beaconResult(s).tip); assert.match(beaconResult(u).tip, /uphill/);
+  for (const w of words) assert.doesNotMatch(w, /undefined|NaN|victim|body|person|friend|buried/i); assert.ok(words.size > 8);
+  const holes = Array.from({ length: 49 }, (_, i) => spiral(i)); assert.deepEqual(holes[0], [0, 0]); assert.equal(new Set(holes.map(String)).size, 49); for (let i = 1; i < 49; i++) assert.ok(Math.abs(Math.hypot(holes[i][0] - holes[i - 1][0], holes[i][1] - holes[i - 1][1]) - GRID) < 1e-9); assert.ok(holes.every(q => Math.max(...q.map(Math.abs)) <= 3 * GRID + 1e-9), 'no gaps in the spiral');
+  const s = new Search(5); assert.equal(s.probe(), false, 'nothing to probe before the fine search'); assert.equal(s.scoop(), false); assert.ok(NEAR === 3);
+  assert.deepEqual(parseBeacon('{"small":41.2,"full":"9","x":3}'), { small: 41.2 }); for (const x of [null, '', '7', '[]', '{"small":-1}']) assert.deepEqual(parseBeacon(x), {});
+  const page = readFileSync(new URL('../beacon/index.html', import.meta.url), 'utf8'); assert.match(page, /not rescue training/); assert.match(page, /nwac\.us\/avalanche-education/); assert.match(page, /Not for trip planning/); assert.doesNotMatch(page, /lump/i, 'no Lump here');
 });

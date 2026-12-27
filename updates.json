@@ -5,6 +5,19 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T23:06:00Z",
+      "version": "0.42",
+      "title": "Beacon practice",
+      "done": [
+        "A practice beacon is buried in a bag by the parking lot. Go find it, from the link at the bottom of the start screen or from How to play",
+        "Follow the arrow, slow down when you're close, and cross back and forth for the lowest number",
+        "Probe in a spiral, then choose which side to dig from. It matters",
+        "You get a time for each step and one thing to work on. Your best times are saved",
+        "Two fields: a small one, and a full one with the bag buried deeper",
+        "It shows the order of the steps. It is not rescue training, and the page links to real classes"
+      ]
+    },
+    {
       "time": "2026-12-27T22:36:00Z",
       "version": "0.41",
       "title": "Slope lens stays on",

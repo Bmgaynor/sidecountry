@@ -176,6 +176,32 @@ async def main():
             if size == 'phone':   # The smallest screen with the largest text: the main buttons stay in reach
                 was = pg.viewport_size; await pg.evaluate("localStorage['sidecountry.settings']='{\"big\":true}'"); await pg.set_viewport_size({'width': 360, 'height': 640}); await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=heather&day=2025-12-26'); await pg.wait_for_function('window.__game')
                 inside = "ids=>ids.every(i=>{const b=document.getElementById(i).getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&b.right<=innerWidth})"; check(await fits() and await pg.evaluate(inside, ['plan', 'go']), 'large text on a small phone fits the start screen'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]', timeout=60000); check(await pg.evaluate(inside, ['mapEnd', 'mapBack']), 'and the map buttons stay in reach'); await pg.screenshot(path=f'{OUT}/walk_{size}_small.png'); await pg.evaluate("localStorage['sidecountry.settings']=''"); await pg.set_viewport_size(was)
+            # Beacon practice: found from How to play, walked by hand and by key, then the whole search to the end
+            await pg.goto('about:blank'); await pg.goto(URL + 'how-to/index.html'); await pg.click('#beacon a'); await pg.wait_for_selector('body[data-ready] #goSmall'); check(await fits() and 'not rescue training' in await pg.inner_text('main'), 'beacon practice says what it is not'); await shot('beacon')
+            await pg.evaluate("localStorage.removeItem('sidecountry.beacon')"); await pg.goto(URL + 'beacon/index.html?seed=77')
+            for level in ('Full', 'Small'):
+                await pg.click('#go' + level); check(await pg.is_disabled('#probe') and 'No signal' in await pg.inner_text('#say'), level + ' field: silent at first'); y = await pg.evaluate('__beacon.y'); w, h = pg.viewport_size['width'], pg.viewport_size['height']
+                if level == 'Full': await pg.mouse.move(w / 2, h * .62); await pg.mouse.down(); await pg.wait_for_timeout(900); await pg.mouse.up()
+                else: await pg.keyboard.down('ArrowDown'); await pg.wait_for_timeout(900); await pg.keyboard.up('ArrowDown')
+                check(await pg.evaluate('__beacon.y') > y + 1, 'hold to walk')
+                go = "(p)=>{const s=__beacon,b=s.bag;for(const [x,y] of p)for(let i=0;i<4000&&Math.hypot(b.x+x-s.x,b.y+y-s.y)>.03;i++)s.update(1/60,[b.x+x-s.x,b.y+y-s.y])}"
+                await pg.evaluate(go, [[3, -6]]); await pg.wait_for_timeout(1000); check('arrow' in await pg.inner_text('#say') or 'going up' in await pg.inner_text('#say'), 'then a signal and an arrow'); await pg.screenshot(path=f'{OUT}/walk_{size}_beacon1.png')
+                await pg.evaluate(go, [[-.9, .1], [.8, .1], [0, .1], [0, 1], [0, -.8], [.36, .1]]); await pg.wait_for_timeout(2200); check(await pg.is_enabled('#probe') and float(await pg.inner_text('#num')) <= 3, 'close enough to probe'); await pg.screenshot(path=f'{OUT}/walk_{size}_beacon2.png')
+                for _ in range(25):   # each press is one hole; wait for it to land before the next
+                    if await pg.is_visible('#sides'): break
+                    await pg.click('#probe'); await pg.wait_for_function("__beacon.busy<=0"); await pg.wait_for_timeout(150)
+                check(await pg.is_visible('#sides') and "That's the bag" in await pg.inner_text('#say'), 'the probe finds the bag'); await pg.click(f"[data-side={'up' if level == 'Full' else 'down'}]")
+                if level == 'Full': b = await pg.locator('#dig').bounding_box(); await pg.mouse.move(b['x'] + 60, b['y'] + 20); await pg.mouse.down(); await pg.wait_for_timeout(2000); await pg.evaluate('()=>{while(__beacon.scoops<__beacon.need-2)__beacon.scoop()}')
+                else: await pg.keyboard.press('Enter'); check(await pg.evaluate('__beacon.scoops') == 1, 'one press, one scoop'); await pg.keyboard.down('Space'); await pg.wait_for_timeout(1500)
+                await pg.screenshot(path=f'{OUT}/walk_{size}_beacon3{level[0]}.png'); await pg.wait_for_selector('#end:not([hidden])'); await pg.mouse.up(); await pg.keyboard.up('Space'); check(await pg.locator('#splits tr').count() == 5 and ('uphill' in await pg.inner_text('#tip')) == (level == 'Full'), 'five times and one tip: ' + await pg.inner_text('#tip')); await pg.wait_for_timeout(200); await pg.screenshot(path=f'{OUT}/walk_{size}_beacon4.png')
+                if level == 'Full': await pg.click('#again'); check(await pg.evaluate("__beacon.phase==='signal'&&__beacon.level==='full'"), 'and bury it again'); await pg.click('#quit')
+                else: await pg.click('#done')
+                check(level + ' field' in await pg.inner_text('#best'), 'the best time is kept')
+            if size == 'phone':   # Large text on a small screen, and held sideways
+                await pg.evaluate("localStorage['sidecountry.settings']='{\"big\":true}'"); was = pg.viewport_size
+                for i, (w, h) in enumerate(((360, 640), (740, 360))):
+                    await pg.set_viewport_size({'width': w, 'height': h}); await pg.reload(); await pg.wait_for_selector('body[data-ready]'); check(await fits(), 'beacon page fits'); await pg.click('#goSmall'); await pg.wait_for_timeout(500); check(await pg.evaluate("['probe','num','quit','steps','sound'].every(i=>{const b=document.getElementById(i).getBoundingClientRect();return b.top>=0&&b.left>=0&&b.bottom<=innerHeight&&b.right<=innerWidth})"), f'beacon field fits {w} by {h}'); await pg.screenshot(path=f'{OUT}/walk_{size}_beacon5{i}.png')
+                await pg.set_viewport_size(was); await pg.evaluate("localStorage.removeItem('sidecountry.settings')")
             # Snowpack test
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2025-12-26'); await pg.wait_for_function('window.__game'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.evaluate('window.__hold=true'); await pg.click('#mPit'); taps = 0
             while await pg.is_visible('#pitTap') and taps < 40: await pg.click('#pitTap'); taps += 1

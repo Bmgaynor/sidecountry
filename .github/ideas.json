@@ -188,5 +188,15 @@
   "title": "Beacon practice",
   "label": "idea",
   "body": "A small training field near the parking lot: a practice beacon is hidden in a bag under the snow, and you find it with a beacon, a probe and a shovel against the clock. Signal, coarse, fine, probe, in that order. Practice gear only, never a person, told soberly, with a link to real rescue classes."
- }
+ },
+ {
+   "title": "Call the danger yourself",
+   "label": "idea",
+   "body": "Before the brief shows its danger estimate, you make the call from the snowfall, wind and forecast alone, and say which sides you trust least. Then see how the game's own estimate compares. The season log tracks how your calls line up over time, too high or too low. Always labelled as the game's estimate, never a real rating."
+  },
+  {
+   "title": "Your season in one picture",
+   "label": "idea",
+   "body": "A season page you can save or send: days out, days you turned around or stayed home, which runs and aspects you skied, and how your calls held up month by month. Drawn on the device like the trip report, marked as a game. Good calls come first, not vertical or score."
+  }
 ]

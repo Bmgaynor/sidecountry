@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Beacon practice: Sidecountry</title><meta name="description" content="Find a practice beacon buried in a snowy field: signal, coarse, fine, probe, dig. A short game, not rescue training."><meta name="theme-color" content="#2f5fc4">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../look.css"><link rel="stylesheet" href="beacon.css"></head><body class="site">
+<div id="intro">
+<header class="hero"><div class="wrap"><nav class="nav" aria-label="Site"><a href="../index.html">Sidecountry</a><a href="../map/index.html">Map</a><a href="../how-to/index.html">How to play</a><a href="../log/index.html">What's new</a><a class="play" href="../index.html">Play</a></nav>
+<h1>Beacon practice</h1><p class="lead">There's a practice beacon in a bag, buried in the field by the parking lot. Find it and dig it up.</p></div></header>
+<main class="wrap">
+<div class="levels"><button class="btn main" id="goSmall" type="button">Small field</button><button class="btn" id="goFull" type="button">Full field, buried deeper</button><p id="best"></p></div>
+<ol class="five">
+<li><h2>Signal</h2><p>Cover the field in strips no more than 40 m apart until your beacon hears something.</p></li>
+<li><h2>Coarse</h2><p>Follow the arrow. It bends, because the signal does. If the number climbs, turn around.</p></li>
+<li><h2>Fine</h2><p>From 3 m, slow right down. Cross back and forth, then side to side, to find the lowest number.</p></li>
+<li><h2>Probe</h2><p>Start at the lowest number and spiral out, 25 cm between holes. When you hit the bag, leave the probe in.</p></li>
+<li><h2>Dig</h2><p>Choose where to start, then move snow.</p></li>
+</ol>
+<section class="sheet real"><h2>This is not rescue training</h2><p>Times here are shorter than real life, and real searches are cold, loud and hard. Everyone in a group needs a beacon, a shovel and a probe, and real practice with them. A one-day rescue class is where you learn it.</p>
+<p class="links"><a class="btn main" href="https://nwac.us/avalanche-education/" target="_blank" rel="noopener">Rescue classes at NWAC</a><a class="btn" href="https://avysavvy.avalanche.ca/en-ca/signal-search" target="_blank" rel="noopener">The steps, from Avalanche Canada</a></p></section>
+</main>
+<footer class="foot2 wrap"><p class="links"><a href="../index.html">Play</a><a href="../map/index.html">Map</a><a href="../how-to/index.html">How to play</a><a href="../log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml">Report a bug</a></p>
+<p><strong>Game only. Not for trip planning.</strong> <a href="https://nwac.us/" target="_blank" rel="noopener">Today's real forecast: NWAC</a></p><p>Search steps follow <a href="https://avysavvy.avalanche.ca/en-ca/fine-search">Avalanche Canada</a> and the <a href="https://www.alpine-rescue.org/articles/1681--phases-in-an-avalanche-search-recommendation-009-2008-updated-2025">International Commission for Alpine Rescue</a>.</p></footer>
+</div>
+
+<div id="game" hidden>
+  <canvas id="field" aria-label="The practice field from above. Hold where you want to walk, or use the arrow keys."></canvas>
+  <div id="top"><button class="btn" id="quit" type="button">Leave</button><ol id="steps" aria-label="Steps"></ol><button class="btn" id="sound" type="button" aria-pressed="false">Sound on</button></div>
+  <div id="panel">
+    <div id="device"><b id="num">--</b><span id="time">0:00</span></div>
+    <p id="say" role="status"></p>
+    <div id="acts"><button class="btn main" id="probe" type="button">Probe here</button><span id="sides" hidden><button class="btn" data-side="up" type="button">Uphill of it</button><button class="btn" data-side="at" type="button">Right at the probe</button><button class="btn" data-side="down" type="button">Downhill of it</button></span><button class="btn main" id="dig" type="button" hidden>Hold to dig</button></div>
+  </div>
+  <section id="end" aria-labelledby="endHead" hidden><div class="sheet"><h2 id="endHead" tabindex="-1">Beacon found</h2><p id="total"></p><table><tbody id="splits"></tbody></table><p id="tip"></p><div class="acts"><button class="btn main" id="again" type="button">Bury it again</button><button class="btn" id="done" type="button">Leave the field</button></div><p class="small">Game times, quicker than real life. <a href="https://nwac.us/avalanche-education/" target="_blank" rel="noopener">Take a real rescue class</a>.</p></div></section>
+</div>
+<script type="module" src="../js/field.js"></script></body></html>
