@@ -13,6 +13,7 @@ import { lump } from './lump.js';
 import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
 import { Sled, bumpBonus, bumpHill } from './sled.js';
+import { IDLE, fresh, readPad } from './pad.js';
 import { Audio } from './audio.js';
 import { timber, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
@@ -150,11 +151,21 @@ const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('t
 
 let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e.textContent = text; e.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, ms); }
 
+// A controller: stick to steer, left trigger brakes, right trigger tucks. In menus, A presses and the pad moves between buttons
+let pad = IDLE, padNap = 0;
+function pads(dt) {
+  const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
+  if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
+  if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', guest: 'guest', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
+  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet') title(); }
+}
 function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
-  return { steer: (R ? 1 : 0) - (L ? 1 : 0), brake: keys.has('ArrowDown') || keys.has('KeyS') || (touch.l && touch.r), tuck: keys.has('ArrowUp') || keys.has('KeyW'), pop: keys.has('Space') || touch.pop, skid: keys.has('KeyX') || keys.has('Slash') || touch.skid };
+  return { steer: (R ? 1 : 0) - (L ? 1 : 0) || pad.steer, brake: pad.brake || keys.has('ArrowDown') || keys.has('KeyS') || (touch.l && touch.r), tuck: pad.tuck || keys.has('ArrowUp') || keys.has('KeyW'), pop: padNap <= 0 && pad.pop || keys.has('Space') || touch.pop, skid: keys.has('KeyX') || keys.has('Slash') || touch.skid || pad.skid };
 }
-const lensOn = () => lensLock || touch.lens || keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
+const lensOn = () => lensLock || pad.lens || touch.lens || keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
 
 function events() {
   for (const e of sim.ev) {
@@ -302,6 +313,7 @@ function loop(now) {
   const ms = Math.min(100, now - last); last = now; tick(ms / 1000); if (state === 'play') r.adapt(ms);
 }
 function tick(dt, forced) {
+  pads(dt);
   const inp = forced || input();
   if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (pal && !sim.over) { const d = Math.min(0.1, dt); pal.step(d); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');

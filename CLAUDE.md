@@ -12,6 +12,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/tour.js` the climb, its warning signs, and `verdict()`, which judges the decision and never the luck. Pure.
 - Practice mountain only: `KINDS` in `terrain.js` sets its character (`kind=` in links; none means classic, and classic seeds should not change shape without good reason). `terrain.js` also makes `pillows` and one `chute`, the couloir (never on real terrain, which must stay as surveyed). Tree gaps count everywhere, in `sim.thread()`.
 - `js/sled.js` the snowmobile ride back up. Pure, and practice mountain only: never on real lines.
+- `js/pad.js` game controllers (standard layout). Pure; `pads()` in `main.js` polls it and drives the menus.
 - `js/safe.js` safe spots, chosen from slope, wind side and what hangs above, never from where the slab really is. Stopping in one banks the score. Pure.
 - `js/partner.js` Robin, the ski partner: follows, waits, calls hazards from slope and wind side only. Silent during a slide, never caught or hurt. Pure.
 - `js/pit.js` the snowpack test: taps to break a column. Pure. Reads the slab in the ground at one spot, varies, and sometimes misses. A quiet result must never read as safe.

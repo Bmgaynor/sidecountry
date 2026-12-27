@@ -1,10 +1,20 @@
 {
   "next": [
-    "Split run: two players on one screen",
-    "Gamepad support",
-    "Accessibility: colour-blind lens, remappable keys, larger display"
+    "Accessibility: colour-blind lens, remappable keys, larger display",
+    "Split run: two players on one screen"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T11:24:00Z",
+      "version": "0.25",
+      "title": "Controller support",
+      "done": [
+        "Plug in or pair a game controller and just start skiing",
+        "Left stick to turn, left trigger to brake, right trigger to tuck, A to jump, B or X to skid",
+        "The bumpers show the slope lens, Y opens the map and Start pauses",
+        "Menus work from the controller too"
+      ]
+    },
     {
       "time": "2026-12-27T11:23:00Z",
       "version": "0.24",
