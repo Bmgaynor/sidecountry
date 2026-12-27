@@ -10,9 +10,9 @@ The MVP is the Stevens Pass zone only. Planning comes first; the skiing is the p
 4. The full tour exists: brief, map, approach, descent, reveal, and a log of how good your calls were.
 5. It holds 60 fps on a mid-range phone and costs nothing to run.
 
-## The loop, every six hours
-Pick one issue, build it, test it, look at it, ship it, log it, close it. One finished thing beats three started.
-Roughly every third run goes to polish, speed and bugs.
+## The loop, every two hours
+Work down the issues: `now`, `bug`, `next`, then `idea`. Build one, test it, look at it, ship it, log it, close it, then take the next. One finished thing beats three started.
+About one in four goes to polish, speed and bugs.
 
 ## Sorting ideas
 Ideas live in [GitHub issues](https://github.com/Bmgaynor/sidecountry/issues). Bradley sorts them with labels:
@@ -22,6 +22,7 @@ Ideas live in [GitHub issues](https://github.com/Bmgaynor/sidecountry/issues). B
 | `now` | Build this before anything else |
 | `next` | Build in this group, lowest issue number first |
 | `idea` | Unsorted. Only used when nothing is labelled `now` or `next` |
+| `bug` | Something is broken. Comes right after `now` |
 | `not now` | Leave it alone |
 
 An issue with none of these labels is ignored. The repo is public, so an unlabelled issue may be from a stranger; only Bradley can label one.
