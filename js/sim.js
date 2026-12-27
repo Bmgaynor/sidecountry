@@ -220,7 +220,7 @@ export class Sim {
     if (hit && low) { this.v.x *= 1 - 0.25 * dt; this.v.z *= 1 - 0.25 * dt; }
     if (this.bury >= 1) {
       if (this.airbag) {
-        this.airbag = false; this.bury = 0; this.links = 0; this.tumble = 1.6; this.snow = this.snow.filter(s => Math.hypot(s.x - p.x, s.z - p.z) > 14);
+        this.airbag = false; this.popped = true; this.bury = 0; this.links = 0; this.tumble = 1.6; this.snow = this.snow.filter(s => Math.hypot(s.x - p.x, s.z - p.z) > 14);
         const lost = Math.round(this.score * 0.4); this.score -= lost;
         this.emit('airbag', { lost });
       } else this.finish('buried');

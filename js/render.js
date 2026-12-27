@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.min.js';
+import { STOCK, SWATCH } from './skier.js';
 import { CELL, smooth, lerp, clamp, rng } from './terrain.js';
 
 const TILE = 48, N = TILE / CELL;
@@ -119,30 +120,42 @@ export class Renderer {
     this.scene.add(this.shadowMesh, this.treeMesh);
   }
 
-  makeSkier() {
-    const mat = c => new T.MeshLambertMaterial({ color: c });
-    const box = (w, h, d, c, x, y, z, parent) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); parent.add(m); return m; };
-    const root = this.skier = new T.Group(), lean = this.leanG = new T.Group(), body = this.body = new T.Group();
-    root.add(lean); lean.add(body);
+  // The skier is seven little meshes, each baked from boxes with the colours in its corners, so extra detail costs no extra draws
+  makeSkier(look = STOCK) {
+    if (this.skier) { this.scene.remove(this.skier); this.skier.traverse(m => m.geometry?.dispose()); }
+    const C = k => SWATCH[look[k]], shade = (c, f) => new T.Color(c).multiplyScalar(f).getHex(), DARK = 0x20242e, mat = this.skierMat ??= new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const paint = (g, c) => { const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
+    // top: how much narrower the upper end is
+    const box = (w, h, d, c, x, y, z, rx = 0, top = 1) => { const g = new T.BoxGeometry(w, h, d), p = g.attributes.position; if (top !== 1) for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * top, p.getY(i), p.getZ(i) * top); if (rx) g.rotateX(rx); g.translate(x, y, z); return paint(g, c); };
+    const ball = (r, c, x, y, z, sy = 1, a = 10, b = 7) => { const g = new T.SphereGeometry(r, a, b); g.scale(1, sy, 1); g.translate(x, y, z); return paint(g, c); };
+    const add = (parent, parts, x = 0, y = 0, z = 0) => { const m = new T.Mesh(T.mergeGeometries(parts), mat); m.position.set(x, y, z); parent.add(m); return m; };
+    const root = this.skier = new T.Group(), lean = this.leanG = new T.Group(), body = this.body = new T.Group(); root.add(lean); lean.add(body);
+    const ski = C('skis'), trim = look.skis === 'white' || look.skis === 'yellow' ? DARK : 0xf5f1e6, coat = C('jacket'), low = shade(coat, 0.72), leg = C('pants'), knee = shade(leg, 0.7), hat = C('hatColor'), stripe = look.jacket === 'yellow' || look.jacket === 'white' ? 0xd8432a : 0xf4c430;
     this.skis = [-1, 1].map(s => {
       const k = new T.Group(); k.position.x = s * 0.17; lean.add(k);
-      box(0.125, 0.035, 1.75, 0xd8432a, 0, 0.05, 0.08, k); const tip = box(0.125, 0.03, 0.26, 0xd8432a, 0, 0.12, 1.03, k); tip.rotation.x = -0.55;
-      box(0.14, 0.2, 0.32, 0x20242e, 0, 0.17, -0.02, k);
-      const shin = box(0.15, 0.46, 0.18, 0x27364f, 0, 0.45, 0.04, k); shin.rotation.x = 0.22; return k;
+      add(k, [box(0.135, 0.035, 1.75, ski, 0, 0.05, 0.08), box(0.135, 0.03, 0.27, ski, 0, 0.12, 1.03, -0.55), box(0.12, 0.03, 0.16, ski, 0, 0.09, -0.85, 0.5), box(0.05, 0.012, 1.5, trim, 0, 0.073, 0.08), box(0.137, 0.012, 0.12, trim, 0, 0.073, 0.72),
+        box(0.13, 0.05, 0.42, DARK, 0, 0.09, -0.02), box(0.155, 0.17, 0.33, 0x39404f, 0, 0.18, 0), box(0.15, 0.13, 0.2, 0x39404f, 0, 0.31, -0.04, 0.2, 0.92), box(0.16, 0.03, 0.21, stripe, 0, 0.27, -0.01, 0.2), box(0.2, 0.36, 0.22, leg, 0, 0.5, 0.05, 0.22, 0.82)]); return k;
     });
-    this.thighs = [-1, 1].map(s => { const m = box(0.18, 0.44, 0.21, 0x27364f, s * 0.15, 0.8, -0.03, body); m.rotation.x = -0.35; return m; });
+    this.thighs = [-1, 1].map(s => { const m = add(body, [box(0.21, 0.42, 0.24, leg, 0, 0, 0, 0, 1.08), box(0.17, 0.13, 0.05, knee, 0, -0.16, 0.12)], s * 0.15, 0.8, -0.03); m.rotation.x = -0.35; return m; });
     const torso = this.torso = new T.Group(); torso.position.set(0, 0.96, -0.1); body.add(torso);
-    box(0.44, 0.58, 0.27, 0xf07a1c, 0, 0.3, 0, torso); box(0.36, 0.5, 0.2, 0x1f4a52, 0, 0.32, -0.23, torso);
-    box(0.38, 0.05, 0.02, 0xf4d35e, 0, 0.42, -0.34, torso);
-    const head = new T.Mesh(new T.SphereGeometry(0.155, 12, 9), mat(0xf5f1e6)); head.position.set(0, 0.77, 0.03); torso.add(head);
-    box(0.25, 0.09, 0.08, 0x18202c, 0, 0.77, 0.14, torso);
+    const t = [box(0.45, 0.24, 0.3, low, 0, 0.11, 0, 0, 0.96), box(0.43, 0.36, 0.28, coat, 0, 0.41, 0, 0, 1.08), box(0.47, 0.05, 0.31, stripe, 0, 0.27, 0), box(0.03, 0.5, 0.02, DARK, 0, 0.3, 0.155), box(0.24, 0.12, 0.24, low, 0, 0.62, 0.01, 0, 0.85)];
+    const bag = C('packColor');
+    if (look.pack !== 'none') {
+      const big = look.pack === 'airbag'; t.push(box(0.055, 0.42, 0.03, shade(bag, 0.6), -0.13, 0.4, 0.165), box(0.055, 0.42, 0.03, shade(bag, 0.6), 0.13, 0.4, 0.165));
+      if (big) t.push(box(0.37, 0.54, 0.22, bag, 0, 0.32, -0.25, 0, 0.88), box(0.3, 0.2, 0.08, shade(bag, 0.75), 0, 0.2, -0.38), box(0.38, 0.05, 0.02, 0xf4d35e, 0, 0.44, -0.355), box(0.07, 0.1, 0.05, 0xe0382b, 0.13, 0.42, 0.19), box(0.05, 0.32, 0.05, 0xb9c2cf, 0.22, 0.42, -0.3), box(0.13, 0.05, 0.06, 0xf07a1c, 0.22, 0.6, -0.3));
+      else t.push(box(0.3, 0.38, 0.15, bag, 0, 0.36, -0.21, 0, 0.85), box(0.32, 0.08, 0.17, shade(bag, 0.75), 0, 0.56, -0.2), box(0.2, 0.1, 0.05, shade(bag, 0.75), 0, 0.28, -0.3));
+    }
+    // Head: buff, goggles, then whatever goes on top
+    t.push(ball(0.145, low, 0, 0.75, 0.03), box(0.27, 0.105, 0.07, DARK, 0, 0.79, 0.145), box(0.23, 0.07, 0.03, 0xf4a53a, 0, 0.79, 0.175), box(0.325, 0.045, 0.27, DARK, 0, 0.79, 0.01));
+    if (look.hat === 'pom') t.push(ball(0.165, hat, 0, 0.83, 0.02, 0.95), box(0.33, 0.07, 0.33, shade(hat, 0.72), 0, 0.85, 0.02), ball(0.075, look.hatColor === 'white' ? 0xd8432a : 0xf5f1e6, 0, 1.02, 0.01));
+    else { t.push(ball(0.172, hat, 0, 0.82, 0.015, 0.95, 12, 8), box(0.24, 0.03, 0.09, shade(hat, 0.72), 0, 0.875, 0.16)); if (look.hat === 'fin') for (let i = 0; i < 4; i++) t.push(box(0.045, 0.07, 0.2 - i * 0.045, i < 3 ? shade(hat, 0.72) : 0xf5f1e6, 0, 0.99 + i * 0.06, -0.02 - i * 0.035)); }
+    add(torso, t);
     this.arms = [-1, 1].map(s => {
       const a = new T.Group(); a.position.set(s * 0.27, 0.5, 0); torso.add(a);
-      box(0.13, 0.36, 0.14, 0xf07a1c, 0, -0.15, 0.05, a); box(0.115, 0.115, 0.34, 0xf07a1c, 0, -0.32, 0.18, a); box(0.12, 0.12, 0.12, 0x1a1d25, 0, -0.32, 0.38, a);
-      const pole = box(0.022, 1.12, 0.022, 0xb9c2cf, s * 0.03, -0.74, 0.2, a); pole.rotation.x = 0.5; a.rotation.z = s * 0.28; return a;
+      add(a, [box(0.15, 0.36, 0.16, coat, 0, -0.14, 0.05, 0, 1.08), box(0.125, 0.125, 0.32, coat, 0, -0.32, 0.18), box(0.14, 0.14, 0.05, stripe, 0, -0.32, 0.31), box(0.13, 0.14, 0.14, DARK, 0, -0.32, 0.4), box(0.022, 1.12, 0.022, 0xb9c2cf, s * 0.03, -0.74, 0.2, 0.5), box(0.034, 0.13, 0.034, ski, s * 0.03, -0.3, 0.43, 0.5), box(0.11, 0.015, 0.11, DARK, s * 0.03, -1.2, -0.05, 0.5)]); a.rotation.z = s * 0.28; return a;
     });
-    this.bag = new T.Mesh(new T.SphereGeometry(0.62, 14, 10), mat(0xe0382b)); this.bag.scale.set(1, 0.85, 0.5); this.bag.position.set(0, 0.62, -0.42); this.bag.visible = false; torso.add(this.bag);
-    root.scale.setScalar(1.12); this.scene.add(root);
+    this.bag = new T.Mesh(new T.SphereGeometry(0.62, 14, 10), new T.MeshLambertMaterial({ color: 0xe0382b })); this.bag.scale.set(1, 0.85, 0.5); this.bag.position.set(0, 0.62, -0.42); this.bag.visible = false; torso.add(this.bag);
+    root.scale.setScalar(1.12); this.scene.add(root); if (this.blob) return;
     const g = new T.CircleGeometry(0.75, 16); g.rotateX(-Math.PI / 2);
     this.blob = new T.Mesh(g, this.shadowMat); this.scene.add(this.blob);
   }
@@ -290,7 +303,7 @@ export class Renderer {
     this.body.position.y = -crouch * 0.22; this.torso.rotation.set(0.32 + crouch * 0.75, -this.lean * 0.35, -this.lean * 0.3);
     this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
     this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17); });
-    this.bag.visible = !s.airbag;
+    this.bag.visible = !!s.popped;
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
 
     // Tracks and spray
@@ -328,7 +341,10 @@ export class Renderer {
     this.deb.count = n; this.deb.instanceMatrix.needsUpdate = true; this.cloudGeo.attributes.position.needsUpdate = true;
 
     // Camera
-    if (o.title) {
+    if (o.closet) {
+      const tall = this.cam.aspect < 1, a = o.calm ? 0.6 : 0.5 + this.clock.value * 0.45, R = tall ? 4.6 : 4.2, b = tall ? 0 : -0.95, y = tall ? p.y - 0.35 : p.y + 0.9;
+      this.skier.rotation.set(0, a, 0); this.cam.position.set(p.x, p.y + 1.7, p.z + R); this.cam.fov = 45; this.cam.lookAt(p.x + b, y, p.z); this.blob.quaternion.identity(); this.first = true;
+    } else if (o.title) {
       const a = Math.PI + Math.sin(this.clock.value * 0.11) * 0.5, R = 15; const cx = p.x + Math.sin(a) * R, cz = p.z + Math.cos(a) * R;
       this.cam.position.set(cx, Math.max(t.height(cx, cz) + 3, p.y + 7), cz); this.cam.lookAt(p.x, p.y + 1, p.z + 14); this.cam.fov = this.baseFov; this.first = true;
     } else {
