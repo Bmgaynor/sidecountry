@@ -42,6 +42,9 @@ async def main():
                 r = await pg.evaluate(SKI, 420); check(r[1] in ('road', 'buried'), f'the run ends ({r[1]}, {r[2]} s, {r[3]} points)'); await pg.wait_for_timeout(1500)
             check(await pg.evaluate('__game.state') == 'over' and await pg.is_visible('#reveal') and len(await pg.inner_text('#callText')) > 20, 'the day is revealed and the call is judged')
             if star: await pg.evaluate("document.getElementById('over').scrollTop=0"); await snap(pg, 'reveal')
+            await pg.click('#trip'); await pg.wait_for_function("document.getElementById('tripSay').textContent.startsWith('Made on')", timeout=60000); check(await pg.evaluate("(i=>i.naturalWidth===1080&&i.naturalHeight>900)(document.getElementById('tripPic'))"), 'the day makes a trip report')
+            async with pg.expect_download() as d: await pg.click('#tripSave')
+            await (await d.value).save_as(f'{OUT}/trip_{run}.png'); await pg.click('#tripBack')
             if st == 'over':   # the climb ended the day, so ski this run once anyway
                 await pg.evaluate(f'window.__hold=true;window.__bot={BOT};__game.drop()'); r = await pg.evaluate(SKI, 420); check(r[1] in ('road', 'buried'), f'without the climb the run ends ({r[1]}, {r[2]} s, {r[3]} points)'); await pg.wait_for_timeout(1500)
             check(await pg.evaluate("JSON.parse(localStorage['sidecountry.log']).length") == i + 1, 'the season log has it'); await pg.evaluate('window.__hold=false')

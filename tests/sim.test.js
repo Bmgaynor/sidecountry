@@ -24,6 +24,7 @@ import { IDLE, fresh, readPad } from '../js/pad.js';
 import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/second.js';
+import { reportText, wrap } from '../js/report.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -449,4 +450,10 @@ test('two runs compare on the same day, and the calmer mark follows angle and wi
   assert.equal(get(versus(R('yodelin'), R('mcc-e'), { day }), 'On the loaded side').calm, 0, 'a west wind loads the east side'); assert.equal(get(versus(R('yodelin'), R('mcc-e'), { day: { ...day, windFrom: 90 } }), 'On the loaded side').calm, 1);
   assert.match(versusText(R('yodelin'), R('mcc-e'), day), /^A real trade. mcc-e is gentler, but more/); assert.match(versusText(R('licht-s'), R('licht-sw'), day), /Staying home/); assert.match(versusText(R('skyline'), R('licht-s')), /^skyline is gentler\..*weigh the wind/);
   const b = read(json('snotel-791.json').days, '2026-04-25', 0, json('nws-stevens.json').days['2026-04-25']), th = h => new Thaw(b, weather(b), 180, h); assert.ok(sunOnRun(R('licht-ne'), th(10)).hours > sunOnRun(R('yodelin'), th(10)).hours + 1, 'the east side gets the morning sun'); assert.match(versus(R('licht-ne'), R('yodelin'), { day: b, thaw: th(10), corn: true }).find(r => /snow/.test(r.name)).said[1], / h, (ice|corn|mush)$/);
+});
+
+test('a trip report always says when it was and that it is a game, and its words fit', () => {
+  const l = json('lines.json')[0], t = new RealTerrain(l, grid(l.id), read(json('snotel-791.json').days, '2025-12-26', 0, json('nws-stevens.json').days['2025-12-26']));
+  for (const how of ['road', 'home', 'turned', 'caught', 'buried']) { const r = reportText(t, { title: 'Good plan', text: 'x', how, score: 1234, time: 65 }); assert.equal(r.date, 'Friday, December 26, 2025'); assert.match(r.warn, /Game only\. Not for trip planning\./); assert.ok(r.foot.length > 5); for (const v of Object.values(r)) assert.doesNotMatch(String(v), /undefined|NaN|null/); }
+  assert.match(reportText(t, { how: 'road', score: 1234, time: 65 }).foot, /1:05 for 1,234/); const w = wrap('one two three four', 9, s => s.length); assert.deepEqual(w, ['one two', 'three', 'four']); assert.deepEqual(wrap('', 9, s => s.length), []);
 });

@@ -22,6 +22,7 @@ import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from './goals.js';
 import { better, flat, lookBack } from './second.js';
+import { drawReport, reportText } from './report.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -206,7 +207,7 @@ function pads(dt) {
   const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
   if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
   if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
   else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet') title(); else if (state === 'settings') setState(setFrom); }
 }
@@ -245,9 +246,10 @@ function askWait() { if (!duo && state === 'play' && pal?.ask()) { toast(`${NAME
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('call').hidden = !t.real; $('goal').hidden = true; missed = null; $('oMap').textContent = 'Plan a line'; if (!t.real) return;
+  const t = sim.t; $('call').hidden = !t.real; $('goal').hidden = true; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
+  trip = { t, title: v.title, text: v.text, how, good: v.good, score: sim.score, time: sim.time, trail: how === 'road' || how === 'buried' ? [...sim.trail] : [], up: climb?.walked || [], mood: grim ? '' : how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral' };
   const old = log(), first = !old.some(e => e.day === st.day), skied = how === 'road' ? tally(t, sim.trail) : {};
   const won = award(parseGoals(store.get('goals')), earned({ how, good: v.good, slides: sim.slides, level: t.dayInfo.reveal.level, first, kind: t.weather.kind, ...skied, held: sim.held, mountain: st.home(st.line) }), st.line, st.day);
   if (won.moved.length) { store.set('goals', JSON.stringify(won.have)); $('goal').hidden = false; $('goalText').replaceChildren(...won.moved.map(g => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = g.name; p.append(done(won.have, g) ? 'Season goal done: ' : `Season goal, ${count(won.have, g)} of ${g.need}: `, b); return p; })); }
@@ -321,6 +323,19 @@ function endDay(how) {
   $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = $('flyover').hidden = $('bump').hidden = true; $('again').textContent = 'Try this day again';
   judge(how); reveal(); setState('over'); $('again').focus();
 }
+// The trip report: a picture of the day, drawn on this device and only sent if you send it
+let trip = null, tripFile = null;
+async function report() {
+  if (!trip) return; const o = trip, c = document.createElement('canvas'); setState('report'); $('report').scrollTop = 0; $('tripSay').textContent = 'Drawing it.'; $('tripPic').style.visibility = 'hidden'; $('tripSend').hidden = $('tripSave').hidden = true; tripFile = null; $('tripBack').focus({ preventScroll: true });
+  try {
+    await Promise.all(['40px "Bagel Fat One"', '500 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '800 40px "Barlow Condensed"'].map(f => document.fonts.load(f))); let pic = null;
+    if (o.mood) { pic = new Image(); pic.src = 'data:image/svg+xml,' + encodeURIComponent(lump(o.mood, 340).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')); await pic.decode(); }
+    const words = reportText(o.t, o); drawReport(c, o.t, { ...words, good: o.good, trail: o.trail, up: o.up, lump: pic }, set.alt); const blob = await new Promise(ok => c.toBlob(ok, 'image/png')); if (trip !== o) return;
+    tripFile = new File([blob], `sidecountry-${o.t.meta.id}-${o.t.dayInfo.day}.png`, { type: 'image/png' }); if ($('tripPic').src) URL.revokeObjectURL($('tripPic').src); $('tripPic').src = URL.createObjectURL(blob); $('tripPic').alt = `${words.name}, ${words.date}. ${words.title}. ${words.text}`; $('tripPic').style.visibility = '';
+    let send = false; try { send = !!navigator.canShare?.({ files: [tripFile] }); } catch { /* cannot send files */ } $('tripSend').hidden = !send; $('tripSave').hidden = false; $('tripSave').classList.toggle('main', !send); $('tripSay').textContent = 'Made on this device. Nobody sees it unless you send it.';
+  } catch { $('tripSay').textContent = 'The picture could not be drawn on this device.'; }
+}
+function tripSave() { if (!tripFile) return; const a = document.createElement('a'); a.href = URL.createObjectURL(tripFile); a.download = tripFile.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 // Season goals: what is left, and the day each mark was earned
 function goalList() {
   const have = parseGoals(store.get('goals')), n = GOALS.filter(g => done(have, g)).length, name = (g, k) => (g.id === 'corn' ? `${k[0].toUpperCase()}${k.slice(1)}` : g.id === 'round' ? st.peaks[k] || k : '');
@@ -406,7 +421,7 @@ if (r) {
   addEventListener('resize', () => { r.resize(); if (duo) r2.resize(); });
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
-  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
+  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('tripBack').onclick = () => setState('over'); $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };

@@ -1,9 +1,20 @@
 {
   "next": [
-    "The idea list is empty. New ideas are on GitHub to sort",
+    "Two days in a row: plan a whole weekend",
     "More polish and speed on phones"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T15:10:00Z",
+      "version": "0.33",
+      "title": "Trip report",
+      "done": [
+        "At the end of a day at Stevens Pass, tap Trip report for one picture of it",
+        "It shows the map with your way up and down, the morning brief, what the day did, and the verdict on your call",
+        "Save it, or send it straight from a phone. It is drawn on your device and never uploaded",
+        "Every picture carries its date and says it is a game"
+      ]
+    },
     {
       "time": "2026-12-27T14:47:00Z",
       "version": "0.32",
