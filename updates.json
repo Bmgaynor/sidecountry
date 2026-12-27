@@ -1,11 +1,11 @@
 {
   "next": [
-    "Polish and speed on phones",
-    "New ideas are waiting to be sorted on GitHub"
+    "The idea list is empty. New ideas are on GitHub to sort",
+    "More polish and speed on phones"
   ],
   "updates": [
     {
-      "time": "2026-12-27T14:30:00Z",
+      "time": "2026-12-27T13:04:00Z",
       "version": "0.30",
       "title": "Smoother on phones",
       "done": [
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "time": "2026-12-27T14:10:00Z",
+      "time": "2026-12-27T12:44:00Z",
       "version": "0.29",
       "title": "Season goals",
       "done": [
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "time": "2026-12-27T13:30:00Z",
+      "time": "2026-12-27T12:38:00Z",
       "version": "0.28",
       "title": "Sun and wind on the big map",
       "done": [

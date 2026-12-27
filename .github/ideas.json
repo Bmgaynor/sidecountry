@@ -138,5 +138,15 @@
   "title": "Season goals",
   "label": "idea",
   "body": "A few small goals that reward good calls: a clean storm day in the timber, corn on three different aspects, a day you turned around and were right."
+ },
+ {
+  "title": "Second look: ski a day you got wrong",
+  "label": "idea",
+  "body": "From the season log, reopen a day where the call went badly. Show the line you took and where it crossed loaded slopes, then let you plan a better one."
+ },
+ {
+  "title": "Compare two runs side by side",
+  "label": "idea",
+  "body": "On the big map, put two runs next to each other for the same day: dial, steepness, loaded share, sun and timber. Makes picking the run a real choice."
  }
 ]
