@@ -61,7 +61,7 @@ const link = () => (st.on ? `?line=${st.line}&day=${st.day}${at()}` : `?seed=${s
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
 const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false;
-const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false, skid: false };
+const keys = new Set(), touch = { l: false, r: false, pop: false, skid: false };
 audio.mute(store.get('mute') === '1');
 
 function setState(s) { state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
@@ -262,7 +262,7 @@ function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
   return { steer: (R ? 1 : 0) - (L ? 1 : 0) || pad.steer, brake: pad.brake || keys.has('ArrowDown') || keys.has('KeyS') || (touch.l && touch.r), tuck: pad.tuck || keys.has('ArrowUp') || keys.has('KeyW'), pop: padNap <= 0 && pad.pop || keys.has('Space') || touch.pop, skid: keys.has('KeyX') || keys.has('Slash') || touch.skid || pad.skid };
 }
-const lensOn = () => lensLock || pad.lens || touch.lens || keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
+const lensOn = () => lensLock || pad.lens || keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyE');
 
 function events() {
   for (const e of sim.ev) {
@@ -456,12 +456,12 @@ function hud() {
   if (near < 90) { let x = 0, z = 0; for (const d of sim.snow) { x += d.x; z += d.z; } const n = sim.snow.length || 1, q = Math.atan2(x / n - sim.p.x, z / n - sim.p.z) - r.camYaw; c.firstElementChild.style.transform = `rotate(${-q}rad)`; c.lastElementChild.textContent = `Slide ${Math.round(near * 3.28)} ft`; }
   // Arrow points where the wind is blowing, relative to the view
   const a = Math.atan2(sim.t.wind.x, sim.t.wind.z) - r.camYaw; $('windArrow').style.transform = `rotate(${-a}rad)`;
-  body.classList.toggle('lens', lensOn());
+  body.classList.toggle('lens', lensOn()); $('bLens').classList.toggle('on', lensLock); $('bLens').setAttribute('aria-pressed', lensLock);
 }
 // Two reminders on the way down, once each, and never over a warning
 function nudge() {
   if (sim.over || sim.replay || sim.snow.length || sim.stress > 0.06) return; if (!guide.a && sim.time > 4) { guide.a = 1; toast('Your line is flagged. Follow it down.', 'info', 3000); }
-  if (!guide.b && sim.time > 13) { guide.b = 1; toast(coarse ? 'Hold Slope lens to see loaded snow.' : `Hold ${keyName(set.keys.lens)} to see loaded snow.`, 'info', 3000); }
+  if (!guide.b && sim.time > 13) { guide.b = 1; toast(coarse ? 'Tap Slope lens to see loaded snow.' : `Hold ${keyName(set.keys.lens)} to see loaded snow.`, 'info', 3000); }
 }
 function loop(now) {
   requestAnimationFrame(loop); if (window.__hold) return;
@@ -549,7 +549,8 @@ if (r) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   addEventListener('resize', () => { r.resize(); if (duo) r2.resize(); });
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
-  hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); hold('bLens', 'lens');
+  hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); // The lens stays on until you tap it again, so both thumbs are free to turn. On pointerdown, because a second finger never makes a click
+  $('bLens').addEventListener('pointerdown', e => { e.preventDefault(); lensLock = !lensLock; }); $('bLens').addEventListener('click', e => { if (!e.detail) lensLock = !lensLock; }); $('bLens').addEventListener('contextmenu', e => e.preventDefault());
   for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };

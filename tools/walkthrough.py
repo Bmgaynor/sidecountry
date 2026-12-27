@@ -89,6 +89,12 @@ async def main():
             await pg.reload(); await pg.wait_for_function('window.__game'); check(await pg.evaluate("document.body.classList.contains('alt')&&document.body.classList.contains('big')"), 'settings are remembered'); await pg.screenshot(path=f'{OUT}/walk_{size}_big.png'); await pg.evaluate(f'window.__hold=true;window.__bot={BOT}'); await pg.click('#go')
             if size == 'desk': await pg.keyboard.down('j'); await pg.evaluate('for(let i=0;i<30;i++)__game.tick(1/60)'); await pg.keyboard.up('j'); check(await pg.evaluate('__game.sim.heading') > .2, 'the new key steers')
             await pg.evaluate(SKI, 6); await pg.evaluate('__game.setLens(true);for(let i=0;i<30;i++)__game.tick(1/60,__bot())'); await pg.wait_for_timeout(200); await pg.screenshot(path=f'{OUT}/walk_{size}_clearlens.png'); await pg.evaluate("localStorage.removeItem('sidecountry.settings')")
+            if size == 'phone':   # The slope lens stays on while the other thumb turns
+                await pg.evaluate("__game.setLens(false);__game.drop();window.__hold=true;__game.tick(1/60)"); cdp = await pg.context.new_cdp_session(pg); b = await pg.locator('#bLens').bounding_box(); turn, lens = {'x': 330, 'y': 420, 'id': 1}, {'x': b['x'] + b['width'] / 2, 'y': b['y'] + b['height'] / 2, 'id': 2}
+                async def touch(kind, *p): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': list(p)})
+                async def both(): await touch('touchStart', turn); await touch('touchStart', turn, lens); await pg.evaluate('for(let i=0;i<30;i++)__game.tick(1/60)'); await touch('touchEnd')
+                await both(); check(await pg.evaluate("document.body.classList.contains('lens')") and await pg.get_attribute('#bLens', 'aria-pressed') == 'true' and abs(await pg.evaluate('__game.sim.heading')) > .2, 'one tap keeps the slope lens on while the other thumb turns'); await pg.screenshot(path=f'{OUT}/walk_{size}_lenson.png')
+                await both(); check(not await pg.evaluate("document.body.classList.contains('lens')") and await pg.get_attribute('#bLens', 'aria-pressed') == 'false', 'and a second tap puts it away')
             # Two players, on a computer
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2026-02-15'); await pg.wait_for_function('window.__game')
             if size == 'phone': check(not await pg.is_visible('#two'), 'no split screen on a phone')

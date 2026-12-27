@@ -5,6 +5,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T22:36:00Z",
+      "version": "0.41",
+      "title": "Slope lens stays on",
+      "done": [
+        "On a phone, tap Slope lens to turn it on and tap again to turn it off, so both thumbs are free to turn",
+        "The button is yellow while the lens is on"
+      ]
+    },
+    {
       "time": "2026-12-27T22:00:00Z",
       "version": "0.40",
       "title": "Plan B at the top",
