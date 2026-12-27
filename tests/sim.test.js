@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
@@ -150,6 +151,16 @@ test('a suggested track reaches the top, skins well and is not avalanche advice'
   }
   assert.ok(exposed > 0);
   const t = new RealTerrain(lines[0], grid('skyline'), read(days, '2025-12-26'), trees('skyline')), p = [upStart(t)]; assert.equal(addUp(t, p, 2, t.length - 3), false); assert.ok(addUp(t, p, 0, t.length - 200)); assert.ok(addUp(t, p, 20, 20)); assert.ok(reached(p));
+});
+test('a run is weighed against the day, and its measurements hold together', () => {
+  assert.equal(weigh(1, 'complex'), 'care'); assert.equal(weigh(3, 'complex'), 'no'); assert.equal(weigh(2, 'simple'), 'fits'); assert.equal(weigh(5, 'simple'), 'no');
+  assert.deepEqual(loadedSides(270), [1, 2, 3]); assert.deepEqual(loadedSides(200), [7, 0, 1]);
+  const { runs, mountains } = json('map/runs.json'), front = runs.yodelin, back = runs['yodelin-back'];
+  assert.deepEqual(mountains.flatMap(m => m.lines).sort(), lines.map(l => l.id).sort());
+  for (const l of lines) { const r = runs[l.id]; assert.ok(Math.abs(r.topFt - l.topFt) < 40 && Math.abs(r.dropFt - l.dropFt) < 160, l.id); assert.ok(r.max > r.avg && r.max < 60); assert.ok(Math.abs(r.faces.reduce((a, b) => a + b, 0) - 1) < 0.05); }
+  // The two sides of Yodelin load on opposite winds: that is the choice
+  assert.ok(loadedShare(back.faces, 270) > loadedShare(front.faces, 270) + 0.4); assert.ok(loadedShare(front.faces, 100) > loadedShare(back.faces, 100) + 0.4);
+  assert.match(dial(back.faces, 270), /d8432a/); assert.doesNotMatch(dial(back.faces), /f4c430/);
 });
 test('the log judges decisions, not luck', () => {
   const day = L => ({ reveal: { level: L, name: 'x' } });

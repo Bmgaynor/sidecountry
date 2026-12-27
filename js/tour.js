@@ -72,7 +72,7 @@ export function events(t, up) {
 }
 
 // Judges the decision, not the luck. `suspect` is metres spent on or under suspect slopes, up and down.
-export function verdict(day, how, suspect = 0, slides = 0) {
+export function verdict(day, how, suspect = 0, slides = 0, fit = '') {
   const L = day.reveal.level, name = day.reveal.name, ft = Math.round(suspect * FT / 10) * 10, risk = suspect * [0, 0, 0.3, 1, 2, 3][L];
   if (how === 'buried' || how === 'caught') return { good: false, title: 'The slope decided', text: `The day turned out ${name}. That slope was the wrong place to be.` };
   if (how === 'home' || how === 'turned') {
@@ -83,6 +83,6 @@ export function verdict(day, how, suspect = 0, slides = 0) {
   }
   if (slides) return { good: false, title: 'Too close', text: `You set off a slide and skied out of it. The day was ${name}.` };
   if (risk > 130) return { good: false, title: 'You got away with it', text: `You spent ${ft.toLocaleString()} ft on or under suspect slopes, and it turned out ${name}. Clean runs like this one teach the wrong lesson.` };
-  return { good: true, title: 'Good plan', text: suspect > 20 ? `Only ${ft.toLocaleString()} ft of suspect slope, on a day that turned out ${name}.` : `You kept off suspect slopes. The day turned out ${name}.` };
+  return { good: true, title: 'Good plan', text: suspect > 20 ? `Only ${ft.toLocaleString()} ft of suspect slope, on a day that turned out ${name}.` : `You kept off suspect slopes. The day turned out ${name}.` + (fit === 'no' ? ' It was still a lot of terrain for the danger in the brief, with little room for a misread.' : '') };
 }
 export const clock = h => { const m = Math.round(h * 60), a = Math.floor(m / 60) % 24; return `${a % 12 || 12}:${String(m % 60).padStart(2, '0')} ${a < 12 ? 'AM' : 'PM'}`; };

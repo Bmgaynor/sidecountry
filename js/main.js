@@ -3,6 +3,7 @@ import { RealTerrain } from './realterrain.js';
 import { above, verdict } from './tour.js';
 import { spot } from './plan.js';
 import { playable, sameDayLastYear, read, RATINGS } from './days.js';
+import { dial, RATING, weighText } from './runs.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { PlanMap } from './planmap.js';
@@ -18,8 +19,8 @@ const params = new URLSearchParams(location.search), st = { on: !query, lines: [
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
-  const [lines, snow, nws] = await Promise.all([get('data/lines.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} }))]);
-  st.nws = nws.days;
+  const [lines, runs, snow, nws] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} }))]);
+  st.nws = nws.days; st.runs = runs.runs; st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
   st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
@@ -51,6 +52,12 @@ function showForecast(b) {
   const at = new Date(c.issued + 'Z'); $('nwsHead').textContent = `Read the forecast issued at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(at)}`;
   $('nwsText').replaceChildren(...[c.headline && ['', c.headline], ...c.periods].filter(Boolean).map(([n, t]) => { const p = document.createElement('p'); if (n) { const e = document.createElement('b'); e.textContent = n[0] + n.slice(1).toLowerCase() + '. '; p.append(e); } p.append(t); return p; }));
 }
+// The run you picked: which way it faces, how steep it is, and how it sits with the day
+function showRun(b) {
+  const l = st.lines.find(q => q.id === st.line), r = st.runs[st.line], w = weighText(b.danger, r, b.windFrom); $('runDial').innerHTML = dial(r.faces, b.windFrom, 96);
+  $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain.`;
+  $('fit').textContent = w.text; $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}#${st.home(st.line)}/${st.line}`;
+}
 function brief() {
   const f = sim.t.forecast();
   if (st.on) {
@@ -62,11 +69,11 @@ function brief() {
     $('wind').textContent = skyLine(b, f);
     showForecast(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
-    $('lines').replaceChildren(...st.lines.map(l => { const e = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); e.type = 'button'; e.setAttribute('aria-pressed', l.id === st.line); n.textContent = l.name; s.textContent = `${l.topFt.toLocaleString()} ft, drops ${l.dropFt.toLocaleString()}`; e.append(n, s); e.onclick = async () => { $('note').textContent = 'Loading the mountain.'; try { await st.fetch(l.id); st.line = l.id; title(); } catch { $('note').textContent = 'That line did not load. Check your connection and tap it again.'; } }; return e; }));
+    showRun(b);
     $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
   }
-  $('snow').textContent = $('note').textContent = ''; $('nws').hidden = true; $('lines').replaceChildren();
+  $('snow').textContent = $('note').textContent = ''; $('nws').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
   $('wind').textContent = `Wind from the ${f.windFrom}`;
@@ -116,7 +123,7 @@ const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch {
 function judge(how) {
   const t = sim.t; $('call').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
-  const v = verdict(t.dayInfo, how, m, sim.slides); $('callTitle').textContent = v.title; $('callText').textContent = v.text; $('call').dataset.good = v.good;
+  const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; $('call').dataset.good = v.good;
   const all = log().filter(e => !(e.day === st.day && e.line === st.line)); all.push({ day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }); store.set('log', JSON.stringify(all.slice(-200)));
 }
 function reveal() {

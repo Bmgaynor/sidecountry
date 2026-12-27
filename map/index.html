@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pick a run: Sidecountry</title><meta name="description" content="A map of Washington's east side from Stevens to Snoqualmie. Pick a mountain, pick a run, and plan it in Sidecountry."><meta name="theme-color" content="#e4ecf9">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="map.css"></head><body>
+<header><a class="home" id="home" href="../index.html">Sidecountry</a><p id="day" hidden></p></header>
+<main id="all">
+  <h1>Pick a mountain</h1>
+  <p class="lead">Stevens to Snoqualmie. Yellow areas are in the game.</p>
+  <div id="scroll" tabindex="0" aria-label="Map, scrolls sideways"><div id="relief"><img src="../data/map/relief.jpg" alt=""><svg id="roads" aria-hidden="true" preserveAspectRatio="none"></svg><div id="marks"></div></div></div>
+  <section id="area" aria-live="polite" hidden></section>
+  <h2>Runs you can ski</h2><div id="table"></div>
+  <h2>Not in the game yet</h2><ul id="later"></ul>
+</main>
+<main id="one" hidden>
+  <button id="back" type="button">All mountains</button>
+  <h1 id="mName"></h1><p class="lead" id="mBlurb"></p>
+  <div id="stage"><canvas id="gl" aria-label="3D mountain. Drag to turn it."></canvas><div id="tags"></div><p id="read" role="status"></p></div>
+  <div class="tools"><button id="slope" type="button" aria-pressed="false">Slope color</button><span class="key" id="key" hidden><i class="a27">27°</i><i class="a30">30°</i><i class="a35">35°</i><i class="a45">45°+</i></span><span id="hint">Drag to turn. Tap a run, or tap the snow to read its angle.</span></div>
+  <div id="picks" role="group" aria-label="Runs"></div>
+  <section id="run" aria-live="polite"></section>
+</main>
+<footer><p><strong>Game only. Not for trip planning.</strong> <a href="https://nwac.us/" target="_blank" rel="noopener">Today's real forecast: NWAC</a></p>
+<p>Angles are measured on USGS lidar and are the steepest 30 m stretch of the line the game draws. Ratings are the game's own. Terrain, names and photos: USGS. Highways: US Census.</p></footer>
+<script type="module" src="../js/atlas.js"></script></body></html>
