@@ -3,6 +3,7 @@
 export const CELL = 3;          // metres between height samples
 export const LENGTH = 2200;     // z of the road
 export const HALF_WIDTH = 270;  // skiable half width before the side walls
+export const ROPE = 168, LANE = 18, GATE_HALF = 8;   // practice mountain: the boundary rope, half the groomed lane, half the gap in the rope
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -42,7 +43,7 @@ export class Terrain {
   constructor(seed) {
     this.seed = seed >>> 0;
     // Shape of the zone. Real terrain overrides these.
-    this.length = LENGTH; this.half = HALF_WIDTH; this.azimuth = 0; this.calm = [120, 130];
+    this.length = LENGTH; this.half = HALF_WIDTH; this.azimuth = 0; this.calm = [ROPE, 130]; this.rope = ROPE;
     const r = rng(this.seed);
     this.s = Math.floor(r() * 1e6);
     this.phase = r() * 6.28;
@@ -70,6 +71,8 @@ export class Terrain {
       loadedSide: right ? 'right' : 'left', faces: right ? 'east' : 'west',
     };
   }
+  // The groomed lane down to the boundary gate
+  groomed(x, z) { return z < this.rope - 6 && Math.abs(x) < LANE; }
   cliffAt(c, x) {
     const s = this.s;
     return { line: c.z + 32 * noise(x / 75, 0.5, s + c.n), h: c.h * smooth(-0.15, 0.3, noise(x / 60, 9.5, s + c.n + 7)) };
@@ -148,7 +151,7 @@ export class Terrain {
       const x = tx * 48 + (i + 0.15 + r() * 0.7) * 6, z = tz * 48 + (j + 0.15 + r() * 0.7) * 6;
       const p = r(), size = r();
       if (z > this.length - 22 || Math.abs(x) > this.half + 60 || (this.real ? Math.hypot(x, z) < 30 : z < 45)) continue;
-      if (!this.real && Math.abs(x) < 16 && z < 190) continue;
+      if (!this.real && (Math.abs(x) < LANE + 4 && z < 200 || Math.abs(z - this.rope) < 5)) continue;
       const dens = this.treeDensity(x, z, noise(x / 85, z / 125, this.s + 21));
       if (p > dens) continue;
       if (this.kickers.some(q => Math.abs(q.x - x) < 8 && z > q.z - 34 && z < q.z + 48)) continue;

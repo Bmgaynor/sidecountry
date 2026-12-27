@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.min.js';
 import { STOCK, SWATCH } from './skier.js';
 import { RADIUS } from './safe.js';
-import { CELL, smooth, lerp, clamp, rng } from './terrain.js';
+import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
 
 const TILE = 48, N = TILE / CELL;
 const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize();
@@ -14,7 +14,7 @@ export class Renderer {
     this.cam = new T.PerspectiveCamera(62, 1, 0.3, 2400);
     this.scene.add(new T.HemisphereLight(0xcfe0ff, 0xb4c4e6, 2.0));
     const sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
-    this.lens = { value: 0 }; this.clock = { value: 0 };
+    this.lens = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 };
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0;
@@ -66,11 +66,11 @@ export class Renderer {
   materials() {
     const m = this.snowMat = new T.MeshLambertMaterial({ color: 0xf1f5ff });
     m.onBeforeCompile = s => {
-      s.uniforms.uLens = this.lens;
+      s.uniforms.uLens = this.lens; s.uniforms.uGroom = this.groom;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 info; varying vec2 vInfo; varying vec3 vW;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=info; vW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec2 vInfo; varying vec3 vW; uniform float uLens;
+        varying vec2 vInfo; varying vec3 vW; uniform float uLens, uGroom;
         float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -79,6 +79,9 @@ export class Renderer {
         // wind-scoured snow is rough; loaded pillows are smooth and slightly blue
         diffuseColor.rgb*=1.-nearF*(.13*(1.-load))*(1.-tex);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.03),load*.75);
+        // corduroy: fine ridges down the groomed lane, fading to plain packed snow in the distance
+        if(vW.z<uGroom){ float lane=(1.-smoothstep(${(LANE-.5).toFixed(1)},${(LANE+.3).toFixed(1)},abs(vW.x)))*(1.-smoothstep(uGroom-3.,uGroom,vW.z)), cw=fwidth(vW.x*3.4), cord=.5+.5*sin(vW.x*21.36);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.905,.985)*(1.-.17*cord*(1.-smoothstep(.12,.5,cw))),lane); }
         float rock=smoothstep(50.,57.,vInfo.x+(vn(vW.xz*.9+vW.y*.6)-.5)*9.);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.20,.23)*(.7+.6*vn(vW.xy*vec2(.8,2.2))),rock);
         if(uLens>.001){ float a=vInfo.x; vec3 c=vec3(.93,.95,.98);
@@ -200,7 +203,7 @@ export class Renderer {
 
   // Build everything that depends on the seed
   load(sim) {
-    this.sim = sim; this.t = sim.t;
+    this.sim = sim; this.t = sim.t; this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
     for (const c of this.chunks?.values() || []) { this.scene.remove(c); c.geometry.dispose(); }
     this.chunks = new Map(); this.queue = [];
     this.trackPos.fill(0); this.trackGeo.attributes.position.needsUpdate = true; this.trackLast = null;
@@ -238,15 +241,15 @@ export class Renderer {
       if (t.meta.road) { const y = t.height(7, t.length + 9); box(5.4, 1.5, 2.4, 0x2f7f86, 7, y + 1.25, t.length + 9); box(3.7, 0.75, 2.2, 0xf3ead7, 7.4, y + 2.3, t.length + 9); }
       this.roadFrom = 0; return G;
     }
-    // Boundary rope with an open gate
-    const zr = 22;
-    for (let x = -72; x <= 72; x += 8) {
+    // Boundary rope with an open gate, right across the hill
+    const zr = t.rope, W = 312, posts = [], ropes = [[], []], M = new T.Matrix4(), Q = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), many = (g, c, list) => { const m = new T.InstancedMesh(g, mat(c), list.length); list.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false; G.add(m); };
+    for (let x = -W; x <= W; x += 8) {
       if (x === 0) continue;
-      const y = t.height(x, zr); box(0.12, 1.7, 0.12, 0xe8641b, x, y + 0.85, zr);
-      const nx = x + 8; if (x === -8 || nx > 72) continue;
-      const y2 = t.height(nx, zr);
-      for (let k = 0; k < 4; k++) { const u = (k + 0.5) / 4; const r = box(2.02, 0.05, 0.05, k % 2 ? 0x20242e : 0xf4c430, x + 8 * u, lerp(y, y2, u) + 1.35 - Math.sin(u * Math.PI) * 0.18, zr); r.rotation.z = Math.atan2(y2 - y, 8); }
+      const y = t.height(x, zr), nx = x + 8; posts.push(M.clone().makeTranslation(x, y + 0.85, zr)); if (nx === 0 || nx > W) continue;
+      const y2 = t.height(nx, zr); Q.setFromAxisAngle(Z, Math.atan2(y2 - y, 8));
+      for (let k = 0; k < 4; k++) { const u = (k + 0.5) / 4; ropes[k % 2].push(M.clone().compose(new T.Vector3(x + 8 * u, lerp(y, y2, u) + 1.35 - Math.sin(u * Math.PI) * 0.18, zr), Q, new T.Vector3(Math.hypot(1, (y2 - y) / 8), 1, 1))); }
     }
+    many(new T.BoxGeometry(0.12, 1.7, 0.12), 0xe8641b, posts); many(new T.BoxGeometry(2.02, 0.07, 0.07), 0xf4c430, ropes[0]); many(new T.BoxGeometry(2.02, 0.07, 0.07), 0x20242e, ropes[1]);
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; const q = c.getContext('2d');
     q.fillStyle = '#f4c430'; q.fillRect(0, 0, 512, 256); q.fillStyle = '#14202e'; q.textAlign = 'center';
     q.font = '800 82px "Barlow Condensed", sans-serif'; q.fillText('BOUNDARY GATE', 256, 100); q.font = '700 46px "Barlow Condensed", sans-serif'; q.fillText('No patrol past this point', 256, 172); q.fillText('Check your partner', 256, 224);

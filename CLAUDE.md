@@ -3,13 +3,14 @@ Browser backcountry ski game about planning: real Stevens Pass terrain on real d
 Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progress page: `/log/`).
 
 ## Layout
-- `js/terrain.js` seeded heightfield, wind loading, trees. Pure.
+- `js/terrain.js` seeded heightfield (the practice mountain, with its groomer, rope and gate), wind loading, trees. Pure.
 - `js/sim.js` physics, scoring, avalanche. Pure, fixed 120 Hz step, no `Math.random()`.
 - `js/days.js` past days from SNOTEL: `read()` gives the morning brief and, separately, `reveal`. Pure. The brief must never use anything recorded after that morning; a test checks it.
 - `js/realterrain.js` a real line: ground and trees from USGS lidar, plus that day's wind. Lines are defined in `tools/line_defs.json`; pushing a change runs `tools/region.py` and `tools/build_lines.py` in the Terrain workflow, which commits `data/lines*`. `tools/fetch_stevens.py` (snow, forecasts) runs in the Data workflow. Claude's workspace cannot reach those sources directly.
 - `js/tour.js` the climb, its warning signs, and `verdict()`, which judges the decision and never the luck. Pure.
 - `js/safe.js` safe spots, chosen from slope, wind side and what hangs above, never from where the slab really is. Stopping in one banks the score. Pure.
 - `js/partner.js` Robin, the ski partner: follows, waits, calls hazards from slope and wind side only. Silent during a slide, never caught or hurt. Pure.
+- `js/pit.js` the snowpack test: taps to break a column. Pure. Reads the slab in the ground at one spot, varies, and sometimes misses. A quiet result must never read as safe.
 - `js/gpx.js` reads a player's own GPX track, finds its run and turns the descent into a plan. Pure. The track stays in localStorage (`sidecountry.gpx`): never uploaded, never in backups.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.

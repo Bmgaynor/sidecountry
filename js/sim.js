@@ -1,5 +1,5 @@
 // Pure game simulation: no DOM, no rendering. Fixed step.
-import { Terrain, clamp, rng } from './terrain.js';
+import { GATE_HALF, Terrain, clamp, rng } from './terrain.js';
 import { walk } from './plan.js';
 import { BONUS, RADIUS } from './safe.js';
 export const DT = 1 / 120;
@@ -99,6 +99,7 @@ export class Sim {
     if (t.real && Math.abs(p.x) > t.half) { p.x = Math.sign(p.x) * t.half; v.x = 0; }
 
     if (down) { this.tumble -= dt; if (this.tumble <= 0) { this.heading = Math.atan2(v.x, v.z) || 0; this.grace = 1.2; } }
+    if (t.rope && !this.out && p.z >= t.rope) this.boundary();
     this.trees(); this.track(dt); this.stability(dt); this.debris(dt); if (this.spots.length) this.regroup(dt);
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 6) {
@@ -107,6 +108,14 @@ export class Sim {
     }
     this.top = Math.max(this.top, this.speed);
     if (p.z >= t.length && !this.over) this.finish('road');
+  }
+
+  // Out of the resort: through the gate is worth a little, over or under the rope is not
+  boundary() {
+    const { p, v } = this; this.out = true;
+    if (Math.abs(p.x) < GATE_HALF) { this.score += 150; this.emit('gate'); return; }
+    if (p.y - this.t.height(p.x, p.z) > 1.4) return;
+    v.x *= 0.3; v.y *= 0.3; v.z *= 0.3; this.links = 0; this.emit('rope');
   }
 
   ski(input, n, down) {
@@ -122,8 +131,9 @@ export class Sim {
     const side = Math.hypot(sx, sy, sz);
     const keep = Math.exp(-(down ? 0.6 : 5.2) * dt), lost = side * (1 - keep);
     if (!down) f += Math.sign(f || 1) * lost * 0.62;           // carving hands most of the skid back as glide
-    const powder = this.fresh ? 1 : 0.7;
-    let drag = 0.35 * powder + (input.tuck ? 0.0052 : 0.0092) * f * f;
+    // The groomer is a slow zone: time to look at the gate, not a race to it
+    const powder = this.groomed ? 0.35 : this.fresh ? 1 : 0.7;
+    let drag = 0.35 * powder + (this.groomed ? 0.021 : input.tuck ? 0.0052 : 0.0092) * f * f;
     if (input.brake) drag += 7.5;
     drag += 13 * this.kick * Math.min(1, sp / 6);
     if (down) drag += 5;
@@ -191,10 +201,10 @@ export class Sim {
 
   track(dt) {
     const { p } = this;
-    const d = this.speed * dt; this.dist += d;
+    const d = this.speed * dt; this.dist += d; this.groomed = this.t.groomed(p.x, p.z);
     if (!this.grounded) return;
     const k = Math.floor(p.x / 2) * 100003 + Math.floor(p.z / 2), seen = this.visited.get(k);
-    this.fresh = seen === undefined || this.time - seen < 1;
+    this.fresh = !this.groomed && (seen === undefined || this.time - seen < 1);
     if (seen === undefined) this.visited.set(k, this.time);
     if (this.fresh && this.tumble <= 0) { this.freshDist += d; this.score += d * 0.6 * this.mult; }
   }

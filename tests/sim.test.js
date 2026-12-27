@@ -13,6 +13,7 @@ import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
+import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -258,4 +259,22 @@ test('a GPX track lands on the right run, in the right place', () => {
   const far = parseGpx(`<gpx><trk><trkseg>${pt([46.85, -121.76])}${pt([46.86, -121.75])}</trkseg></trk></gpx>`); assert.equal(bestRun(far, lines, 'skyline'), null); assert.ok(nearest(far, lines).metres > 9e4);
   for (const bad of ['', 'hello', '<gpx></gpx>', '<gpx><wpt lat="47" lon="-121"/></gpx>', '<gpx><trkseg><trkpt lat="999" lon="1"/><trkpt lat="x" lon="1"/></trkseg></gpx>', null]) assert.equal(parseGpx(bad), null);
   assert.deepEqual(checkTrack(JSON.parse(JSON.stringify(o))), o); for (const bad of [null, {}, { name: 'x', segs: [[1, 2]] }, { name: 'x', segs: [[[1, 'a'], [1, 2]]] }]) assert.equal(checkTrack(bad), null);
+});
+
+test('the practice mountain starts on a groomer, and the gate is the way out', () => {
+  const t = new Terrain(7), go = (x, air = 0) => { const s = new Sim(7, t); s.p = { x, y: t.height(x, 160) + air, z: 160 }; s.v = { x: 0, y: air ? 0 : t.grad(x, 160).z * 14, z: 14 }; s.grounded = !air; s.links = 5; for (let i = 0; i < 90; i++) s.step({}); return s; };
+  for (let z = 0; z < 190; z += 3) for (let x = -18; x <= 18; x += 3) { if (z < 162) assert.equal(t.load(x, z), 0); for (const q of t.tile(Math.floor(x / 48), Math.floor(z / 48))) assert.ok(Math.abs(q.x) >= 22 || q.z >= 200, 'the lane is clear'); }
+  const gate = go(0), rope = go(40), over = go(40, 6); assert.ok(gate.ev.some(e => e.type === 'gate') && gate.speed > 10); assert.ok(rope.ev.some(e => e.type === 'rope') && rope.speed < gate.speed - 3); assert.ok(!over.ev.some(e => e.type === 'rope' || e.type === 'gate'), 'jumping it is allowed');
+  const lane = new Sim(7, t); for (let i = 0; i < 360; i++) lane.step({}); assert.equal(lane.freshDist, 0, 'packed snow is not untracked snow'); assert.ok(lane.p.z < 160);
+  assert.equal(new Sim(1, new RealTerrain(JSON.parse(readFileSync(new URL('../data/lines.json', import.meta.url)))[0], new Uint16Array(readFileSync(new URL('../data/lines/skyline.u16', import.meta.url)).buffer.slice(0)), { day: '2025-12-26', danger: { level: 2, name: 'Moderate' }, k: 1, windFrom: 270 })).t.rope, 0, 'no resort on the real runs');
+});
+
+test('a snowpack test reads the slab under it, repeats itself, and is never a promise', () => {
+  let loaded = [], quiet = [], missed = 0, falseAlarm = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const t = new Terrain(seed), q = pitSpot(t); assert.ok(q.z > t.rope && Math.abs(q.x) <= 150); assert.deepEqual(dig(t, q.x, q.z), dig(t, q.x, q.z));
+    for (let z = 200; z < 1900; z += 37) for (let x = -200; x <= 200; x += 25) { const l = t.load(x, z), p = dig(t, x, z); if (p.taps != null) assert.ok(p.taps >= 2 && p.taps <= 30); if (l > 0.5) { loaded.push(p.taps ?? 31); if (p.taps == null) missed++; } if (l === 0 && !t.lee(t.grad(x, z))) { quiet.push(p.taps ?? 31); if (p.taps != null) falseAlarm++; assert.ok(p.taps == null || p.taps > 20); } }
+  }
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length; assert.ok(loaded.length > 50 && mean(loaded) < 18 && mean(quiet) > 28, `${mean(loaded)} ${mean(quiet)}`); assert.ok(missed > 0 && missed < loaded.length * 0.2, 'sometimes it misses'); assert.ok(falseAlarm > 0);
+  assert.match(pitText({ taps: null }), /never makes a slope safe/); assert.match(pitText({ taps: 7, clean: true }), /tap 7, clean/); assert.equal(force(10), 'From the wrist'); assert.equal(force(11), 'From the elbow'); assert.equal(force(30), 'From the shoulder');
 });

@@ -147,6 +147,8 @@ function events() {
     if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
     if (e.type === 'skid') { r.shake = Math.max(r.shake, Math.min(0.22, e.speed * 0.012)); navigator.vibrate?.(25); }
+    if (e.type === 'gate') { audio.blip(660); toast('Out the gate  +150', 'good', 1800); }
+    if (e.type === 'rope') { audio.thump(110, 0.2, 0.5); toast('Caught the rope. Next time, use the gate.', 'bad', 2400); }
     if (e.type === 'bank') { audio.blip(880); r.bankSpot(sim.spots); toast(`Regrouped. ${e.n.toLocaleString()} banked`, 'good', 2000); navigator.vibrate?.(30); }
     if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
@@ -259,8 +261,8 @@ function hud() {
   $('speed').textContent = Math.round(sim.speed * 2.237);
   if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = '';
   if (sim.speed > 15.5 && !sim.replay && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : 'Too fast? Press X to skid.', 'info', 3000); }
-  const q = sim.spots.find(s => !s.done && s.z > sim.p.z - 14), far = q ? Math.hypot(q.x - sim.p.x, q.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < 160);
-  if (far < 160) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(q.x - sim.p.x, q.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
+  const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), far = q ? Math.hypot(q.x - sim.p.x, q.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < 160);
+  if (far < 160) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(q.x - sim.p.x, q.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
   $('bWait').hidden = !pal?.canAsk;
   $('drop').style.transform = `translateY(${Math.max(0, Math.min(1, sim.p.z / sim.t.length)) * 100}%)`;
   $('stress').style.opacity = sim.stress > 0.06 ? 1 : 0; $('stressBar').style.transform = `scaleX(${sim.stress})`; $('stress').classList.toggle('hot', sim.stress > 0.42);
@@ -287,10 +289,10 @@ if (r) {
     if (e.metaKey || e.ctrlKey) return;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && state === 'play') e.preventDefault();
     if (e.repeat) return; keys.add(e.code);
-    if (e.code === 'Escape' && state === 'map') closeMap(false);
+    if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else closeMap(false); }
     else if (e.code === 'Escape' || e.code === 'KeyP') pause(state === 'play');
     if (e.code === 'KeyF') askWait();
-    if (e.code === 'KeyM') state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
+    if (e.code === 'KeyM' && !map.hole) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
     if (e.code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
   });
   addEventListener('keyup', e => keys.delete(e.code));
@@ -310,6 +312,7 @@ if (r) {
   map.recall = t => { if (!t.real) return null; try { const [p, u] = JSON.parse(store.get('plan.' + t.meta.id)).map(a => a.slice(0, 200).map(([x, z]) => { if (!Number.isFinite(x + z) || Math.abs(x) > t.half || z > t.length + 1 || z < -30) throw 0; return { x, z }; })); return p.length && u.length ? { pts: p, ups: u } : null; } catch { return null; } };
   try { map.track = checkTrack(JSON.parse(store.get('gpx'))); } catch { map.track = null; }
   $('mGpx').onclick = () => $('gpxFile').click(); $('gpxFile').onchange = e => { if (e.target.files[0]) openGpx(e.target.files[0]); e.target.value = ''; }; $('trkDrop').onclick = () => { store.set('gpx', ''); map.setTrack(null); map.draw(); };
+  map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
   $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };

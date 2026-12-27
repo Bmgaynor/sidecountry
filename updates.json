@@ -1,10 +1,22 @@
 {
   "next": [
-    "A groomed run and a rope line before the gate",
-    "A snowpack test before you drop in",
-    "Storm days: snowfall and flat light"
+    "Storm days: snowfall and flat light",
+    "Spring corn and evening light",
+    "A replay camera that flies over your tracks"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T09:55:00Z",
+      "version": "0.16",
+      "title": "The gate and the pit",
+      "done": [
+        "The practice mountain now starts on a groomed run with a rope line across the hill. An arrow points to the boundary gate",
+        "Ski out the gate for a small bonus. Hit the rope and you lose your speed",
+        "Dig a pit: a new button on the topo map. Tap a column of snow until it breaks, and see how touchy the slab is",
+        "Dig near the top before you go, or stop partway down and dig where you stand",
+        "Your pits stay marked on the map while you plan. A quiet pit is never a green light"
+      ]
+    },
     {
       "time": "2026-12-27T09:30:00Z",
       "version": "0.15",
