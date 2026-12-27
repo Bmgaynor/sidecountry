@@ -35,7 +35,7 @@ function overview() {
     b.onclick = () => { if (a.mountain) { location.hash = a.mountain; return; } for (const q of m.querySelectorAll('.mark')) q.setAttribute('aria-pressed', q === b); $('area').hidden = false; $('area').replaceChildren(el('h3', a.name), el('p', about(a))); }; m.append(b);
   }
   const s = over.areas.find(a => a.id === "stevens"), box = $("scroll"); if (s) box.scrollLeft = s.p[0] * $("relief").offsetWidth - box.clientWidth * 0.55;
-  $('table').replaceChildren(...data.mountains.flatMap(k => k.lines.map(id => { const r = data.runs[id], a = el('a'); a.href = `#${k.id}/${id}`; a.innerHTML = dial(r.faces, wind, 66); a.append(el('b', line(id).name), el('span', `${r.max}° at its steepest, drops ${n(r.dropFt)} ft. ${RATING[r.rating]}.`)); return a; })));
+  $('table').replaceChildren(...data.mountains.flatMap(k => k.lines.map(id => { const r = data.runs[id], a = el('a'); a.href = `#${k.id}/${id}`; a.innerHTML = dial(r.faces, wind, 76); a.append(el('b', line(id).name), el('span', `${r.max}° at its steepest, drops ${n(r.dropFt)} ft. ${RATING[r.rating]}.`)); return a; })));
   $('later').replaceChildren(...over.areas.filter(a => !a.mountain).map(a => { const li = el('li'); li.append(el('b', a.name), about(a)); return li; }));
 }
 const about = a => `Off ${a.road}. ${a.at && a.at !== a.name ? `Around ${a.at}. ` : ''}Tops out near ${n(a.highFt)} ft, and ${Math.round(a.steep * 100)}% of the ground is 30° or steeper.`;

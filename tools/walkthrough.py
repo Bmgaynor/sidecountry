@@ -94,6 +94,9 @@ async def main():
                 async def touch(kind, *p): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': list(p)})
                 async def both(): await touch('touchStart', turn); await touch('touchStart', turn, lens); await pg.evaluate('for(let i=0;i<30;i++)__game.tick(1/60)'); await touch('touchEnd')
                 await both(); check(await pg.evaluate("document.body.classList.contains('lens')") and await pg.get_attribute('#bLens', 'aria-pressed') == 'true' and abs(await pg.evaluate('__game.sim.heading')) > .2, 'one tap keeps the slope lens on while the other thumb turns'); await pg.screenshot(path=f'{OUT}/walk_{size}_lenson.png')
+                for w in (390, 360):
+                    await pg.set_viewport_size({'width': w, 'height': 844}); check(await pg.evaluate("()=>{const b=q=>document.querySelector(q).getBoundingClientRect(),k=b('.legend'),off=q=>{const e=b(q);return e.left>=k.right||e.right<=k.left||e.top>=k.bottom||e.bottom<=k.top};return k.height>0&&['#toast','#stress','#safe','.descent','.pace','.windbox'].every(off)&&b('#stress').top>=b('.pace').bottom}"), f'nothing sits on the slope lens key at {w} wide')
+                await pg.set_viewport_size({'width': 390, 'height': 844})
                 await both(); check(not await pg.evaluate("document.body.classList.contains('lens')") and await pg.get_attribute('#bLens', 'aria-pressed') == 'false', 'and a second tap puts it away')
             # Two players, on a computer
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2026-02-15'); await pg.wait_for_function('window.__game')

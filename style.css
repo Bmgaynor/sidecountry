@@ -152,3 +152,5 @@ body:not(.real) #run{display:none}.runTop{display:flex;gap:14px;align-items:cent
 @media(max-width:859px){#mapSide{max-height:68vh;overflow-y:auto;overscroll-behavior:contain}#mapSide>*{flex-shrink:0}#mapSide>.acts{position:sticky;bottom:calc(var(--b)*-1);z-index:1;margin-bottom:calc(var(--b)*-1);padding:7px 0 var(--b);background:#f3f7ff}#talk .acts{position:sticky;bottom:calc(var(--b)*-1);background:#fff;padding:7px 0 8px}.big #title h1{font-size:min(54px,13.4vw)!important}.big .row{gap:4px;font-size:22px}.big #day{min-width:0}}
 @media(max-width:400px){#talk{gap:8px 10px}#talkFace svg{width:50px;height:auto}#talk .acts button{padding:9px 6px}}
 #top{background:var(--rope);border-radius:var(--r2);padding:14px;display:grid;gap:12px;font-weight:700;font-size:21px;line-height:1.25}#top .acts{gap:8px}#top .acts button{flex:1 1 40%;padding:11px 10px}#top #topDown{flex-basis:100%}
+/* The lens key lies flat on a phone, so it never sits under a message in the middle of the screen */
+@media(max-width:600px){.lens .legend{display:flex;top:calc(var(--t) + 98px)}.legend span{min-width:0;padding:5px 8px}.lens #stress{top:calc(var(--t) + 132px)}}

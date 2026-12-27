@@ -5,6 +5,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T23:18:00Z",
+      "version": "0.43",
+      "title": "A clearer view through the lens",
+      "done": [
+        "On a phone, the slope lens key now lies flat under your score. Messages no longer land on top of it",
+        "The slab stress bar has its own spot when the lens is on",
+        "Bigger compass letters on the aspect dial",
+        "The title no longer changes shape as the start screen loads"
+      ]
+    },
+    {
       "time": "2026-12-27T23:06:00Z",
       "version": "0.42",
       "title": "Beacon practice",
