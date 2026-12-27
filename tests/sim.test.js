@@ -27,6 +27,7 @@ import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/
 import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
 import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, sides, windSay } from '../js/guide.js';
+import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay, streak } from '../js/daily.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -504,4 +505,12 @@ test('the guided first day: offered once, teaches from the brief alone, and can 
   const line = pts => analyse(t, [{ x: 0, z: 22 }, ...pts.map(([x, z]) => ({ x, z }))]); assert.match(drawSay(null), /Tap below/); assert.match(drawSay(line([[q.x, q.z]])), /suspect. Undo/);
   const clean = line([[-60, 120], [-90, 500], [-90, 900], [-40, t.length]]); assert.ok(clean.complete && clean.suspect <= LITTLE, `${clean.suspect} m suspect`); assert.match(drawSay(clean), /That is a plan/);
   assert.ok(callSay('buried', false).grim && callSay('caught', false).grim && !callSay('road', false).grim); assert.notEqual(callSay('road', true).text, callSay('road', false).text); for (const w of [windSay(day), findSay(day), callSay('road', true).text]) assert.doesNotMatch(w, /undefined|NaN/);
+});
+test("today's day: same for everyone, steady as days are added, first try counts, and sharing gives nothing away", () => {
+  const list = playable(json('snotel-791.json').days, '2027-02-01'), lines = json('lines.json').map(l => l.id), dates = Array.from({ length: 200 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)), all = dates.map(d => pickDaily(d, list, lines));
+  assert.deepEqual(all[3], pickDaily(dates[3], [...list].reverse(), [...lines].reverse())); assert.equal(new Set(all.map(q => q.line)).size, lines.length, 'every run comes up'); assert.ok(new Set(all.map(q => q.day)).size > 60); assert.ok(dates.filter((d, i) => pickDaily(d, list.slice(5), lines).day !== all[i].day).length < 25, 'a few more days hardly move it'); assert.equal(pickDaily('2027-01-01', [], lines), null);
+  const good = { how: 'home', good: true, title: 'Right call' }, bad = { how: 'road', good: false, title: 'Too close' }, meh = { how: 'home', good: null, title: 'It would have gone' }, grim = { how: 'buried', good: false, title: 'The slope decided' }; let q = {}; for (const [d, e] of [['2027-01-01', bad], ['2027-01-02', good], ['2027-01-03', meh], ['2027-01-04', good]]) q = mark(q, d, e);
+  assert.equal(streak(q, '2027-01-04'), 2); assert.equal(streak(q, '2027-01-05'), 2, 'not broken until a day is missed'); assert.equal(streak(q, '2027-01-06'), 0); assert.equal(mark(q, '2027-01-04', bad), q, 'only the first try counts'); assert.equal(streak(mark(q, '2027-01-05', bad), '2027-01-05'), 0);
+  assert.match(dailySay({}, '2027-01-04'), /first try counts/); assert.match(dailySay(q, '2027-01-04'), /Right call.*2 good calls in a row.*tomorrow/); const s = shareSay(q, '2027-01-04'); assert.match(s, /Jan 4: good call. 2 good calls in a row/); assert.doesNotMatch(s, /home|ski|danger|high|moderate|low/i); assert.equal(shareSay(mark({}, '2027-01-04', grim), '2027-01-04'), '', 'a grim day is not something to show off');
+  assert.deepEqual(parseDaily(JSON.stringify(q)), q); for (const x of [null, '', '[]', '7', '{"x":1}', '{"2027-01-01":{"how":"flew","good":true,"title":"x"}}']) assert.deepEqual(parseDaily(x), {}); for (let i = 0; i < 90; i++) q = mark(q, new Date(Date.UTC(2028, 0, 1 + i)).toISOString().slice(0, 10), good); assert.equal(Object.keys(q).length, 60);
 });

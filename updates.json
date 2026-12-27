@@ -5,6 +5,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T19:49:00Z",
+      "version": "0.38",
+      "title": "One day for everyone, every day",
+      "done": [
+        "Today's day, on the start screen: one real past day and one run, the same for every player",
+        "Your first try counts. Good calls in a row build a streak, and staying home can be one of them",
+        "Share the call with friends. It says how your decision held up and gives nothing else away",
+        "A new one comes up every date"
+      ]
+    },
+    {
       "time": "2026-12-27T18:59:00Z",
       "version": "0.37",
       "title": "Trip report for two days in a row",
