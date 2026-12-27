@@ -99,7 +99,12 @@ export class Renderer {
     }
     const tree = T.mergeGeometries(parts.map(g => g.toNonIndexed())); tree.computeVertexNormals();
     this.treeCap = 9000;
-    this.treeMesh = new T.InstancedMesh(tree, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), this.treeCap);
+    // Branches right in front of the lens would hide the skier
+    const bark = () => { const q = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); q.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (-vViewPosition.z < -1e6 || length(vViewPosition) < 8.5) discard;'); }; return q; };
+    this.treeMesh = new T.InstancedMesh(tree, bark(), this.treeCap);
+    // Distant trees: two plain cones
+    const lite = T.mergeGeometries([[0.36, 0.23, 0.62], [0.74, 0.14, 0.52]].map(([y, r, h]) => { const c = tint(new T.ConeGeometry(r, h, 5, 1, true), 0x2a554f, 0xe6eefb); c.rotateY(y * 9); c.translate(0, y, 0); return c.toNonIndexed(); })); lite.computeVertexNormals();
+    this.farMesh = new T.InstancedMesh(lite, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 11000); this.farMesh.frustumCulled = false; this.scene.add(this.farMesh);
     // Boulder: dark rock with a snow cap
     const bg = new T.IcosahedronGeometry(1, 1), bp = bg.attributes.position, bc = [];
     for (let i = 0; i < bp.count; i++) { const a = bp.getX(i), b = bp.getY(i), c = bp.getZ(i), w = 0.86 + 0.2 * Math.sin(a * 5 + b * 3) * Math.cos(c * 4); bp.setXYZ(i, a * w, b * w, c * w); }
@@ -245,15 +250,19 @@ export class Renderer {
   }
   placeTrees(pc, px) {
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(), tilt = new T.Quaternion(), yaw = new T.Quaternion();
-    const shYaw = Math.atan2(-SUN.x, -SUN.z); let n = 0, nr = 0;
+    const shYaw = Math.atan2(-SUN.x, -SUN.z); let n = 0, nr = 0, nf = 0; const real = this.t.real, me = this.sim.p;
     for (let cz = pc - 2; cz <= pc + 8; cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
-      q.setFromEuler(e.set(0, k.rot, 0)); m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(k.h, k.h, k.h)); this.treeMesh.setMatrixAt(n, m);
+      const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.h;
+      q.setFromEuler(e.set(0, k.rot, 0)); m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide));
+      if (real && Math.hypot(k.x - me.x, k.z - me.z) > 125) { if (nf < 11000) this.farMesh.setMatrixAt(nf++, m); continue; }
+      this.treeMesh.setMatrixAt(n, m);
       const len = k.h * 0.42, sx = k.x + Math.sin(shYaw) * len * 0.8, sz = k.z + Math.cos(shYaw) * len * 0.8, g = this.t.grad(sx, sz);
       nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, shYaw); tilt.multiply(yaw);
-      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(k.h * 0.17, 1, len)); this.shadowMesh.setMatrixAt(n, m); n++;
+      m.compose(P.set(sx, this.t.height(sx, sz) + 0.12, sz), tilt, S.set(real ? wide * 0.17 : k.h * 0.17, 1, len)); this.shadowMesh.setMatrixAt(n, m); n++;
     }
+    this.farMesh.count = nf; this.farMesh.instanceMatrix.needsUpdate = true;
     this.rockMesh.count = nr; this.rockMesh.instanceMatrix.needsUpdate = true;
     this.treeMesh.count = this.shadowMesh.count = n; this.treeMesh.instanceMatrix.needsUpdate = this.shadowMesh.instanceMatrix.needsUpdate = true;
   }

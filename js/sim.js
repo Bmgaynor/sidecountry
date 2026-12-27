@@ -150,9 +150,11 @@ export class Sim {
     const tx = Math.floor(p.x / 48), tz = Math.floor(p.z / 48);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of t.tile(tx + i, tz + j)) {
       const dx = p.x - k.x, dz = p.z - k.z, d2 = dx * dx + dz * dz, r = k.r + 0.25;
+      // Branches grab at you; the trunk stops you
+      if (k.crown && d2 < k.crown * k.crown && p.y < k.y + k.h * 0.5) { const s = 1 - 1.1 * DT; v.x *= s; v.y *= s; v.z *= s; }
       if (d2 > r * r || p.y > k.y + k.h * 0.75) continue;
       const d = Math.sqrt(d2) || 1;
-      if (this.speed > 5) this.crash(k.rock ? 'rock' : 'tree');
+      if (this.speed > (k.crown ? 8 : 5)) this.crash(k.rock ? 'rock' : 'tree');
       p.x = k.x + dx / d * r; p.z = k.z + dz / d * r;
       const into = (v.x * dx + v.z * dz) / d;
       if (into < 0) { v.x -= dx / d * into * 1.3; v.z -= dz / d * into * 1.3; }

@@ -6,7 +6,8 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/terrain.js` seeded heightfield, wind loading, trees. Pure.
 - `js/sim.js` physics, scoring, avalanche. Pure, fixed 120 Hz step, no `Math.random()`.
 - `js/days.js` past days from SNOTEL: `read()` gives the morning brief and, separately, `reveal`. Pure. The brief must never use anything recorded after that morning; a test checks it.
-- `js/realterrain.js` a real line: strip of USGS elevation plus that day's wind. `tools/make_lines.py` cuts the strips; `tools/fetch_stevens.py` runs in a GitHub Action because Claude's workspace cannot reach USGS or NRCS.
+- `js/realterrain.js` a real line: ground and trees from USGS lidar, plus that day's wind. Lines are defined in `tools/line_defs.json`; pushing a change runs `tools/region.py` and `tools/build_lines.py` in the Terrain workflow, which commits `data/lines*`. `tools/fetch_stevens.py` (snow, forecasts) runs in the Data workflow. Claude's workspace cannot reach those sources directly.
+- `js/tour.js` the climb, its warning signs, and `verdict()`, which judges the decision and never the luck. Pure.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/render.js` Three.js view of a Sim. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
@@ -35,4 +36,6 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - SNOTEL is fetched with `periodRef=START`. The API's default dates a reading at the END of the day, which leaks the day into its own brief. Never change this.
 - Forecasts are National Weather Service text (public domain) as issued before 7 AM that day, shown unaltered with the issue time and credit. Do not take NWAC forecasts from the Wayback Machine or any mirror.
 - A player may enter their own rating for a day (`read(days, day, mine, nws)`). It stays on their device.
-- Say what is invented: trees, and wind on days when the forecast gives no direction.
+- Always check lidar coverage in the build log (`lidar cover`). Blank areas are missing data, not open slopes. `estimated` trees come from the aerial photo and must be labelled in the game.
+- Say what is invented: wind on days when the forecast gives no direction, and every sign met on the climb.
+- The suggested skin track knows nothing about avalanches, on purpose. Never present it as safe.

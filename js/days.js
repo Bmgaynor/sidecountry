@@ -54,6 +54,6 @@ export function read(days, day, mine = 0, nws = null) {
   return {
     day, depth: d.SNWD, new24, new72, rain, hi: Math.round(y.TMAX), lo: Math.round(y.TMIN), windFrom, windReal: fc?.wind.from != null, windMph: fc?.wind.mph ?? null,
     danger: { level, name: LEVEL[level][0], mine: !!LEVEL[mine] }, forecast: fc && { ...fc, issued: nws.issued, headline: nws.headline, periods: nws.periods }, k: LEVEL[actual][1],
-    reveal: { fell, hi: Math.round(d.TMAX), lo: Math.round(d.TMIN), worse: actual > level, name: LEVEL[actual][0], missed: !fc ? null : fell > hi + 1 ? 'more' : fell < lo - 1 ? 'less' : '' },
+    reveal: { fell, hi: Math.round(d.TMAX), lo: Math.round(d.TMIN), worse: actual > level, level: actual, name: LEVEL[actual][0], missed: !fc ? null : fell > hi + 1 ? 'more' : fell < lo - 1 ? 'less' : '' },
   };
 }

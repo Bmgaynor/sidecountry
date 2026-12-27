@@ -9,4 +9,4 @@ A game, not avalanche training.
 
 Game only. Not for trip planning. For the real forecast, go to https://nwac.us/.
 
-Data: elevation from USGS 3DEP (public domain). Snow and temperature from the USDA NRCS SNOTEL station at Stevens Pass (provisional). Past forecasts from the National Weather Service, archived by the Iowa Environmental Mesonet. Danger ratings are the game's own estimate. Not affiliated with NWAC, the ski area or any agency.
+Data: ground, trees and aerial photos from the USGS (3DEP lidar and The National Map, public domain); place names from GNIS. Snow and temperature from the USDA NRCS SNOTEL station at Stevens Pass (provisional). Past forecasts from the National Weather Service, archived by the Iowa Environmental Mesonet. Danger ratings are the game's own estimate. Not affiliated with NWAC, the ski area or any agency.

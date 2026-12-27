@@ -1,10 +1,23 @@
 {
   "next": [
-    "Plan the way up: pick a skin route and see what hangs over it",
-    "Real tree cover on the Stevens Pass lines",
-    "More of what was observed each day last winter"
+    "More of what was observed each day last winter",
+    "Open your own GPX track on the map",
+    "A ski partner who follows and calls hazards"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T03:31:00Z",
+      "version": "0.7",
+      "title": "The whole day, on the real mountain",
+      "done": [
+        "Lichtenberg Mountain: the northeast bowl down to Lichtenwasser Lake, and the big south face",
+        "Real trees, about 160,000 of them measured by laser survey, so glades and slide paths are where they really are",
+        "A photo view on the map, with lake and creek names",
+        "Plan the way up: draw a skin track or start from a suggested one, and see its steepness, time and what hangs above it",
+        "Make the climb: the snow gives you signs, and you choose to cross or turn around",
+        "Stay home or turn around, and find out whether it was the right call. A season log keeps score of your decisions"
+      ]
+    },
     {
       "time": "2026-12-26T21:20:00Z",
       "version": "0.6",

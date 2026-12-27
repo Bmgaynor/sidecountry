@@ -1,12 +1,13 @@
-// A real slope: a strip of USGS elevation data, with that day's wind and snow on top. Trees are invented.
+// A real slope: a strip of USGS elevation data, with that day's wind and snow on top. Ground and trees come from lidar.
 import { Terrain, CELL, smooth, clamp } from './terrain.js';
 import { compass } from './days.js';
 export class RealTerrain extends Terrain {
-  constructor(meta, grid, day) {
+  constructor(meta, grid, day, trees) {
     let s = +day.day.replaceAll('-', ''); for (const c of meta.id) s = Math.imul(s, 31) + c.charCodeAt(0);
     super(s >>> 0);
     this.real = true; this.meta = meta; this.grid = grid; this.dayInfo = day;
     this.length = meta.length; this.half = Math.floor((meta.half - 60) / CELL) * CELL; this.azimuth = meta.azimuth; this.zero = 0; this.zeroFt = 0;
+    this.stand = trees ? stand(trees, meta) : EMPTY;
     this.kickers = []; this.cliffs = []; this.calm = [35, 50];
     this.danger = { ...day.danger, k: day.k };
     const to = (day.windFrom + 180 - meta.azimuth) * Math.PI / 180;
@@ -21,6 +22,31 @@ export class RealTerrain extends Terrain {
     for (let q = 0; q < 4; q++) { const row = (j - 1 + q) * m.w + i - 1; y += b[q] * (a[0] * this.grid[row] + a[1] * this.grid[row + 1] + a[2] * this.grid[row + 2] + a[3] * this.grid[row + 3]); }
     return y / 10;
   }
-  // No survey of the trees yet: thin near the ridge, thicker below, none on very steep ground
-  treeDensity(x, z, n) { const ft = this.node(Math.round(x / 3), Math.round(z / 3)) * 3.2808; return clamp(n * 0.55 + 0.34 * (1 - smooth(4300, 5350, ft)) - 0.02, 0.01, 0.42); }
+  // Trees in one 48 m tile
+  tile(tx, tz) {
+    const k = tx + ',' + tz; let t = this.trees.get(k); if (t) return t;
+    t = (this.stand.tiles.get(k) || []).filter(q => Math.hypot(q.x, q.z) > 14).map(q => ({ ...q, y: this.height(q.x, q.z) })); this.trees.set(k, t); return t;
+  }
+  // 0..1: how much of the ground around here is under trees
+  cover(x, z) { const s = this.stand, i = Math.floor((x + 600) / 24), j = Math.floor((z + 200) / 24); return s.cover[j * 50 + i] || 0; }
+  // Thick timber breaks up wind slab
+  load(x, z, g) { const l = super.load(x, z, g); return l && l * (1 - smooth(0.3, 0.65, this.cover(x, z))); }
+}
+// One line's trees, sorted into tiles once and shared by every day skied on it
+const cache = new WeakMap(), EMPTY = { tiles: new Map(), cover: [] };
+function stand(buf, m) {
+  if (cache.has(buf)) return cache.get(buf);
+  const n = Math.floor(buf.byteLength / 5), X = new Uint16Array(buf, 0, n), Z = new Uint16Array(buf, n * 2, n), H = new Uint8Array(buf, n * 4, n), tiles = new Map(), cover = new Float32Array(50 * 120);
+  // Tallest first, at least 5 m apart: clumps thinner than that cannot be skied and read as noise
+  const order = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => H[b] - H[a]), near = new Map();
+  for (const i of order) {
+    const x = X[i] / 10 - m.half, z = Z[i] / 10 - m.pre, h = H[i] / 4 - 1; if (h < 2.5) continue;   // the snowpack hides the small ones
+    const gx = Math.floor(x / 5), gz = Math.floor(z / 5); let tight = false;
+    for (let a = -1; a <= 1 && !tight; a++) for (let b = -1; b <= 1; b++) { const o = near.get((gx + a) * 4096 + gz + b); if (o && (o.x - x) ** 2 + (o.z - z) ** 2 < 25) { tight = true; break; } }
+    if (tight) continue; near.set(gx * 4096 + gz, { x, z });
+    const k = Math.floor(x / 48) + ',' + Math.floor(z / 48); let t = tiles.get(k); if (!t) tiles.set(k, t = []);
+    t.push({ x, z, h, r: 0.14 + h * 0.008, crown: 0.7 + h * 0.045, rot: (i * 2.399) % 6.283 });
+    const c = Math.floor((z + 200) / 24) * 50 + Math.floor((x + 600) / 24), w = 1.2 + h * 0.075; cover[c] += w * w * Math.PI / 576;
+  }
+  const out = { tiles, cover, n }; cache.set(buf, out); return out;
 }

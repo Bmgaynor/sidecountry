@@ -4,7 +4,7 @@ import asyncio, os, shutil, subprocess, sys, time
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT=os.environ.get('OUT','/tmp'); errs=[]
 from playwright.async_api import async_playwright
 BOT="""(careful)=>{const s=__game.sim,p=s.p,t=s.t;let best=0,bs=1e9;for(let a=-1.1;a<=1.11;a+=.22){let c=Math.abs(a)*1.2+Math.abs(a-s.heading)*.8;for(let d=5;d<45;d+=4){const x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d;for(const k of t.tile(Math.floor(x/48),Math.floor(z/48)))if(Math.hypot(k.x-x,k.z-z)<3.4)c+=60/d;if(careful)c+=t.load(x,z)*5;if(Math.abs(x)>230)c+=3}if(c<bs){bs=c;best=a}}
-return {steer:Math.max(-1,Math.min(1,(s.heading-best+Math.sin(s.time*2.6)*.45)*2.5)),brake:s.speed>24}}"""
+return {steer:Math.max(-1,Math.min(1,(s.heading-best+Math.sin(s.time*2.6)*.45)*2.5)),brake:s.speed>(t.cover&&t.cover(p.x,p.z+15)>.3?10:24)}}"""
 async def main():
     srv=subprocess.Popen(['python3','-m','http.server','8765','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     time.sleep(1)
@@ -53,12 +53,29 @@ async def main():
             await pg.click('#nwsHead'); await shot('forecast')
             if 'Snow accumulation of 4 to 5 inches' not in await pg.inner_text('#nwsText'): errs.append(f'{name}: archived forecast missing')
             await pg.click('#nwsHead'); await pg.evaluate(f'window.__bot={BOT}')
-            for line in ['skyline','yodelin','heather']:
+            for line in ['skyline','yodelin','heather','licht-s','licht-ne']:
                 await pg.evaluate('window.__hold=false'); await pg.goto(f'http://localhost:8765/?line={line}&day=2025-12-26'); await pg.wait_for_function('window.__game',timeout=60000)
-                await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mShade'); await pg.click('#mShade'); await pg.wait_for_selector('#mapBase[data-ready]')
-                await pg.evaluate("()=>{const m=__game.map;m.tap(40,m.t.length*.3)}"); await shot('map_'+line); await pg.evaluate('window.__hold=true')
+                await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mPhoto'); await pg.wait_for_selector('#mapBase[data-ready]')
+                await pg.evaluate("()=>{const m=__game.map;m.tap(40,m.t.length*.3)}"); await shot('photo_'+line); await pg.click('#mPhoto'); await pg.wait_for_selector('#mapBase[data-ready]'); await shot('map_'+line); await pg.evaluate('window.__hold=true')
                 await pg.click('#mapEnd'); await pg.evaluate(f'window.__bot={BOT}'); print(name,line,await pg.evaluate(f'()=>({adv})(10,true,0)')); await shot('ski_'+line)
             await pg.evaluate(f'()=>({adv})(320,true,0)'); await pg.wait_for_timeout(1600); await shot('reveal')
+            # The way up: suggested track, decisions, then the top; then turn around; then stay home
+            for end in ['#goOn','#goBack']:
+                await pg.evaluate('window.__hold=false'); await pg.goto('http://localhost:8765/?line=licht-ne&day=2026-02-15'); await pg.wait_for_function('window.__game',timeout=60000); await pg.evaluate('window.__fast=6')
+                await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mUp'); await pg.click('#mAuto'); await shot('up'); await pg.click('#mapEnd'); asked=0
+                for _ in range(400):
+                    st=await pg.evaluate('__game.state')
+                    if st!='map': break
+                    if await pg.is_visible('#choice'):
+                        if not asked: await shot('choice')
+                        asked+=1; await pg.click(end)
+                    await pg.wait_for_timeout(50)
+                print(name,'climb',end,'asked',asked,'ended',st)
+                if not asked or st=='map': errs.append(f'{name}: climb with {end} did not finish')
+                await pg.wait_for_timeout(300); await shot('climb_'+end[1:])
+            await pg.goto('http://localhost:8765/?line=skyline&day=2026-01-05'); await pg.wait_for_function('window.__game',timeout=60000); await pg.click('#home'); await shot('home')
+            await pg.click('#again'); await pg.click('#log'); await shot('season')
+            if await pg.locator('#logList li').count()<2: errs.append(f'{name}: season log is missing days')
             if await pg.evaluate('document.getElementById("reveal").hidden'): errs.append(f'{name}: no reveal after a Stevens day')
             await c.close()
         await b.close()

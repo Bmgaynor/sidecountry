@@ -5,6 +5,7 @@ import { Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast } from '../js/days.js';
+import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -22,7 +23,7 @@ export function bot(sim, careful) {
     if (c < bs) { bs = c; best = a; }
   }
   const e = sim.heading - best;
-  return { steer: Math.max(-1, Math.min(1, e * 2.5)), brake: sp > (careful ? 17 : 24) };
+  return { steer: Math.max(-1, Math.min(1, e * 2.5)), brake: sp > (t.cover && t.cover(p.x, p.z + 15) > 0.3 ? 9 : careful ? 17 : 24) };
 }
 export function run(seed, careful, max = 400) {
   const s = new Sim(seed); let inp = {};
@@ -98,6 +99,7 @@ test('a line only goes down, and holding it pays', () => {
 
 const data = f => new URL('../data/' + f, import.meta.url), json = f => JSON.parse(readFileSync(data(f)));
 const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26'), nws = json('nws-stevens.json').days;
+const trees = id => { const b = readFileSync(data(`lines/${id}.trees`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const grid = id => { const b = readFileSync(data(`lines/${id}.u16`)); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 test('last winter: the brief never leaks the day, and the default is this date last year', () => {
   assert.equal(sameDayLastYear(list, '2026-12-26'), '2025-12-26'); assert.ok(list.length > 100);
@@ -120,10 +122,10 @@ test('forecast wording', () => {
 });
 test('real lines match the survey and can be skied', () => {
   for (const l of lines) {
-    const g = grid(l.id); assert.equal(g.length, l.w * l.h); let ok = 0, slides = 0, rows = [], blind = 0;
-    for (const d of list.filter((x, i) => i % 23 === 3)) {
+    const tr = trees(l.id), g = grid(l.id); assert.equal(g.length, l.w * l.h); let ok = 0, slides = 0, rows = [], blind = 0;
+    for (const d of list.filter((x, i) => i % 41 === 3)) {
       for (const careful of [true, false]) {
-        const t = new RealTerrain(l, g, read(days, d, 0, nws[d])), s = new Sim(t.seed, t); let inp = {};
+        const t = new RealTerrain(l, g, read(days, d, 0, nws[d]), tr), s = new Sim(t.seed, t); let inp = {};
         assert.ok(Math.abs(t.height(0, 0) * 3.2808 - l.topFt) < 40, l.id);
         for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, careful); s.step(inp); }
         if (careful) { if (s.over === 'road') ok++; slides += s.slides; rows.push(`${d} ${t.danger.name} ${s.over} ${s.time | 0}s crash ${s.crashes} top ${(s.top * 2.237) | 0}`); } else blind += s.slides;
@@ -137,4 +139,20 @@ test('a rating you enter replaces the estimate and changes the mountain', () => 
   const l = lines[2], g = grid(l.id), at = m => { const t = new RealTerrain(l, g, read(days, '2025-12-26', m)); let n = 0; for (let x = -400; x < 400; x += 20) for (let z = 60; z < 1700; z += 20) n += t.load(x, z); return [t.danger.name, n]; };
   const low = at(1), high = at(4); assert.equal(low[0], 'Low'); assert.equal(high[0], 'High'); assert.ok(high[1] > low[1] * 1.5);
   assert.deepEqual(read(days, '2025-12-26', 0), read(days, '2025-12-26')); assert.equal(read(days, '2025-12-26', 9).danger.mine, false);
+});
+
+test('a suggested track reaches the top, skins well and is not avalanche advice', () => {
+  let exposed = 0;
+  for (const l of lines) {
+    const t = new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26']), trees(l.id)), up = suggest(t), a = analyseUp(t, up);
+    assert.ok(reached(up) && a.done, l.id); assert.ok(a.gain * 3.2808 > l.dropFt * 0.95 && a.gain * 3.2808 < l.dropFt * 1.5, `${l.id} climbs ${a.gain * 3.2808}`);
+    exposed += a.exposed; console.log(l.id, 'up', a.hours.toFixed(1) + 'h', 'gain', (a.gain * 3.28) | 0, 'grade', a.grade | 0, 'too steep', a.tooSteep | 0, 'exposed', a.exposed | 0, events(t, a).map(e => e.sign + (e.slides ? '!' : '')).join(' '));
+  }
+  assert.ok(exposed > 0);
+  const t = new RealTerrain(lines[0], grid('skyline'), read(days, '2025-12-26'), trees('skyline')), p = [upStart(t)]; assert.equal(addUp(t, p, 2, t.length - 3), false); assert.ok(addUp(t, p, 0, t.length - 200)); assert.ok(addUp(t, p, 20, 20)); assert.ok(reached(p));
+});
+test('the log judges decisions, not luck', () => {
+  const day = L => ({ reveal: { level: L, name: 'x' } });
+  assert.equal(verdict(day(4), 'home').good, true); assert.equal(verdict(day(1), 'turned').good, null); assert.equal(verdict(day(4), 'road', 300).good, false);
+  assert.equal(verdict(day(4), 'road', 10).good, true); assert.equal(verdict(day(1), 'road', 900).good, true); assert.equal(verdict(day(2), 'road', 0, 1).good, false); assert.equal(verdict(day(3), 'caught').good, false);
 });

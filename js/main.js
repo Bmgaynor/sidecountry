@@ -1,5 +1,7 @@
 import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
+import { above, verdict } from './tour.js';
+import { spot } from './plan.js';
 import { playable, sameDayLastYear, read, RATINGS } from './days.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
@@ -12,19 +14,20 @@ const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.
 const query = new URLSearchParams(location.search).get('seed');
 let seed = /^\d{1,9}$/.test(query || '') ? +query : today();
 // Stevens Pass is the game; a generated mountain is the practice hill
-const params = new URLSearchParams(location.search), st = { on: !query, lines: [], grids: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '' };
+const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '' };
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
   const [lines, snow, nws] = await Promise.all([get('data/lines.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} }))]);
   st.nws = nws.days;
-  await Promise.all(lines.map(async l => { st.grids[l.id] = new Uint16Array(await get(`data/lines/${l.id}.u16`, 'arrayBuffer')); }));
+  st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
   if (!st.list.includes(st.day)) st.day = sameDayLastYear(st.list, iso());
+  await st.fetch(st.line);
 }
 const place = () => (st.on ? `${st.line}.${st.day}` : String(seed));
-function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day])); return new Sim(t.seed, t); }
+function build() { if (!st.on) return new Sim(seed); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day]), st.trees[st.line]); return new Sim(t.seed, t); }
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const link = () => (st.on ? `?line=${st.line}&day=${st.day}` : `?seed=${seed}`);
 
@@ -59,8 +62,8 @@ function brief() {
     $('wind').textContent = skyLine(b, f);
     showForecast(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
-    $('lines').replaceChildren(...st.lines.map(l => { const e = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); e.type = 'button'; e.setAttribute('aria-pressed', l.id === st.line); n.textContent = l.name; s.textContent = `${l.topFt.toLocaleString()} ft, drops ${l.dropFt.toLocaleString()}`; e.append(n, s); e.onclick = () => { st.line = l.id; title(); }; return e; }));
-    $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; $('note').textContent = st.lines.find(l => l.id === st.line).note;
+    $('lines').replaceChildren(...st.lines.map(l => { const e = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); e.type = 'button'; e.setAttribute('aria-pressed', l.id === st.line); n.textContent = l.name; s.textContent = `${l.topFt.toLocaleString()} ft, drops ${l.dropFt.toLocaleString()}`; e.append(n, s); e.onclick = async () => { $('note').textContent = 'Loading the mountain.'; try { await st.fetch(l.id); st.line = l.id; title(); } catch { $('note').textContent = 'That line did not load. Check your connection and tap it again.'; } }; return e; }));
+    $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
   }
   $('snow').textContent = $('note').textContent = ''; $('nws').hidden = true; $('lines').replaceChildren();
@@ -73,13 +76,16 @@ function brief() {
 function drop() {
   audio.start(); sim = build(); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); r.load(sim); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
 }
-const map = new PlanMap(); let mapFrom = 'title';
+const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
   if (!['title', 'play', 'pause', 'over'].includes(state)) return;
   mapFrom = state === 'play' ? 'pause' : state; setState('map');
   map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null); $('mapEnd').focus({ preventScroll: true });
 }
-function closeMap(go) { if (state !== 'map') return; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) drop(); else setState(mapFrom); }
+function closeMap(go) {
+  if (state !== 'map' || map.climbing) return;
+  if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); map.climb((how, up) => { climb = up; if (how === 'top') drop(); else endDay(how); }); return; }
+  climb = null; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) drop(); else setState(mapFrom); }
 function newDay(n) { const i = st.list.indexOf(st.day) + n; if (st.list[i]) { st.day = st.list[i]; title(); } }
 function newZone() { if (st.on) { st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
@@ -105,12 +111,38 @@ function events() {
   }
   sim.ev.length = 0;
 }
+// The season so far, kept on this device
+const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
+function judge(how) {
+  const t = sim.t; $('call').hidden = !t.real; if (!t.real) return;
+  let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
+  const v = verdict(t.dayInfo, how, m, sim.slides); $('callTitle').textContent = v.title; $('callText').textContent = v.text; $('call').dataset.good = v.good;
+  const all = log().filter(e => !(e.day === st.day && e.line === st.line)); all.push({ day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }); store.set('log', JSON.stringify(all.slice(-200)));
+}
+function reveal() {
+  const rv = sim.t.dayInfo?.reveal; $('reveal').hidden = !rv; if (!rv) return;
+  $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed == null ? '' : rv.missed ? `That was ${rv.missed} than forecast. ` : 'The forecast had it about right. '}${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
+}
+// Days that end without skiing down
+function endDay(how) {
+  if (state === 'title') { climb = null; sim = build(); }
+  $('endTitle').textContent = how === 'home' ? 'You stayed home' : how === 'turned' ? 'You turned around' : 'Caught on the way up';
+  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = true; $('again').textContent = 'Try this day again';
+  judge(how); reveal(); setState('over'); $('again').focus();
+}
+function showLog() {
+  const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
+  $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
+  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); return li; }));
+  setState('log'); $('logBack').focus();
+}
 function over(how) {
+  $('final').hidden = $('stats').hidden = $('share').hidden = false; $('again').textContent = 'Lap it';
   const prev = +(store.get('best.' + place()) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + place(), sim.score);
-  const rv = sim.t.dayInfo?.reveal, faces = sim.t.forecast();
-  $('reveal').hidden = !rv; if (rv) $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed == null ? '' : rv.missed ? `That was ${rv.missed} than forecast. ` : 'The forecast had it about right. '}${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
+  const faces = sim.t.forecast();
   $('endTitle').textContent = how === 'road' ? (sim.slides ? 'Made it down, barely' : 'Clean to the bottom') : 'Buried';
   $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : 'Good read.') : sim.t.real ? `The slab was on ${faces.faces}-facing slopes. Look for a line on the map that stays off them.` : `Slab was sitting on slopes that drop to your ${faces.loadedSide}. Hold the slope lens and stay off the hatching.`;
+  judge(how); reveal();
   $('endScore').textContent = sim.score.toLocaleString(); $('endBest').textContent = best ? 'New best for this zone' : prev ? `Best ${prev.toLocaleString()}` : '';
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
   const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Biggest drop', `${Math.round(sim.bestDrop * 3.28)} ft`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
@@ -161,7 +193,8 @@ if (r) {
   for (const id of ['plan', 'bMap', 'pMap', 'oMap']) $(id).onclick = openMap; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; if (!st.on) history.replaceState(null, '', '?seed=' + seed); title(); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
-  $('go').onclick = drop; $('new').onclick = newZone; $('again').onclick = drop; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
+  $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = showLog; $('logBack').onclick = title;
+  $('go').onclick = () => { climb = null; drop(); }; $('new').onclick = newZone; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
   $('share').onclick = async () => { const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
