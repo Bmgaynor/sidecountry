@@ -1,9 +1,21 @@
 {
   "next": [
     "More polish and speed on phones",
-    "Whatever Bradley picks from the idea list"
+    "Whatever Bradley adds to the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T21:09:00Z",
+      "version": "0.39",
+      "title": "Robin has an opinion",
+      "done": [
+        "Some days, when your line is ready, your ski partner wants a different one: fresh tracks, another group heading up, the last day of the trip",
+        "Both lines show on the map. Tap either one to read the slope before you answer",
+        "Take Robin's line, talk it over, or keep yours. Sometimes Robin is right, and the words won't tell you which",
+        "If your line crosses a lot of suspect snow, Robin may be the one who is worried",
+        "The end of the day looks at who made the call and why, and the season log remembers it. Large text on a small phone also fits properly now"
+      ]
+    },
     {
       "time": "2026-12-27T19:49:00Z",
       "version": "0.38",

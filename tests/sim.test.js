@@ -27,6 +27,7 @@ import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/
 import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
 import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, sides, windSay } from '../js/guide.js';
+import { GAP, PULLS, WORRY, callText, logText, opinion, route, talkText } from '../js/talk.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay, streak } from '../js/daily.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
@@ -513,4 +514,21 @@ test("today's day: same for everyone, steady as days are added, first try counts
   assert.equal(streak(q, '2027-01-04'), 2); assert.equal(streak(q, '2027-01-05'), 2, 'not broken until a day is missed'); assert.equal(streak(q, '2027-01-06'), 0); assert.equal(mark(q, '2027-01-04', bad), q, 'only the first try counts'); assert.equal(streak(mark(q, '2027-01-05', bad), '2027-01-05'), 0);
   assert.match(dailySay({}, '2027-01-04'), /first try counts/); assert.match(dailySay(q, '2027-01-04'), /Right call.*2 good calls in a row.*tomorrow/); const s = shareSay(q, '2027-01-04'); assert.match(s, /Jan 4: good call. 2 good calls in a row/); assert.doesNotMatch(s, /home|ski|danger|high|moderate|low/i); assert.equal(shareSay(mark({}, '2027-01-04', grim), '2027-01-04'), '', 'a grim day is not something to show off');
   assert.deepEqual(parseDaily(JSON.stringify(q)), q); for (const x of [null, '', '[]', '7', '{"x":1}', '{"2027-01-01":{"how":"flew","good":true,"title":"x"}}']) assert.deepEqual(parseDaily(x), {}); for (let i = 0; i < 90; i++) q = mark(q, new Date(Date.UTC(2028, 0, 1 + i)).toISOString().slice(0, 10), good); assert.equal(Object.keys(q).length, 60);
+});
+test('Robin has an opinion: some days, sometimes right, and only the map tells you which', () => {
+  const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, list = playable(days, '2026-12-27').filter((_, i) => i % 47 === 0), seen = { worse: 0, fine: 0, worry: 0, none: 0 }, pulls = { true: new Set(), false: new Set() }; let sample = null;
+  for (const l of json('lines.json')) for (const d of list) {
+    const t = new RealTerrain(l, grid(l.id), read(days, d, 0, nws[d])), straight = [{ x: 0, z: 22 }, { x: 0, z: t.length }], clean = route(t, 'clean'), o = opinion(t, clean), all = opinion(t, clean, { always: true });
+    assert.deepEqual(opinion(t, clean), o, 'the same answer every time'); if (!o) seen.none++;
+    for (const q of [all, opinion(t, straight, { last: true })]) { if (!q) continue;
+      const pts = [{ x: 0, z: 22 }]; for (const p of q.line.slice(1)) assert.ok(addPoint(pts, p.x, p.z, t), 'a line you could have drawn yourself'); assert.ok(analyse(t, q.line).complete); assert.equal(q.worse, exposure(t, q.line).metres - q.mine >= GAP);
+      if (q.pull === 'worry') { seen.worry++; assert.ok(q.mine >= WORRY && q.mine - q.theirs >= GAP, 'a worry always has something behind it'); } else { seen[q.worse ? 'worse' : 'fine']++; pulls[q.worse].add(q.pull); } sample ||= [t, q];
+      assert.match(talkText(t, q), /\d+°, facing \w+.*wind is from the/); assert.doesNotMatch(talkText(t, q), /undefined|NaN|suspect|loaded/, 'talking gives facts, not the answer');
+    }
+  }
+  assert.ok(seen.worse > 8 && seen.fine > 8 && seen.worry > 3 && seen.none > 8, JSON.stringify(seen)); assert.ok([...pulls.true].filter(p => pulls.false.has(p)).length >= 3, 'the same words go with good lines and bad ones');
+  const o = (pull, mine, theirs) => ({ pull, mine, theirs, worse: theirs - mine >= GAP }), titles = new Set();
+  for (const q of [o('tracks', 0, 200), o('last', 0, 0), o('worry', 200, 0), o('known', 80, 0)]) for (const yes of [true, false]) for (const talked of [true, false]) { for (const how of ['road', 'turned', 'buried']) { const w = callText(q, { yes, talked, how }); titles.add(w.title); assert.doesNotMatch(w.title + w.text, /undefined|NaN|null/); assert.equal(!!w.grim, how === 'buried'); } for (const how of ['home', 'caught']) assert.equal(callText(q, { yes, talked, how }), null); assert.ok(logText({ yes, talked }).length < 90); }
+  const g = (q, yes, talked) => callText(q, { yes, talked, how: 'road' }).good; assert.equal(g(o('tracks', 0, 200), true, false), false); assert.equal(g(o('tracks', 0, 200), false, false), true); assert.equal(g(o('worry', 200, 0), true, false), true); assert.equal(g(o('worry', 200, 0), false, true), false); assert.equal(g(o('last', 0, 0), true, true), true); assert.equal(g(o('last', 0, 0), true, false), null);
+  assert.ok(titles.size >= 10 && sample && PULLS.worry); assert.match(callText(o('known', 80, 0), { yes: false, talked: false, how: 'road' }).text, /260 ft less/);
 });
