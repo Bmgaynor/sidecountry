@@ -12,6 +12,7 @@ import { lump } from './lump.js';
 import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
+import { timber, weatherText } from './weather.js';
 import { PlanMap } from './planmap.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
@@ -80,7 +81,7 @@ function showForecast(b) {
 // The run you picked: which way it faces, how steep it is, and how it sits with the day
 function showRun(b) {
   const l = st.lines.find(q => q.id === st.line), r = st.runs[st.line], w = weighText(b.danger, r, b.windFrom); $('runDial').innerHTML = dial(r.faces, b.windFrom, 96);
-  $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain.`;
+  $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain, ${Math.round(timber(sim.t) * 20) * 5}% timber.`;
   $('fitText').textContent = w.text; $('fitLump').innerHTML = lump(w.mood, 96); $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}#${st.home(st.line)}/${st.line}`;
 }
 function brief() {
@@ -91,14 +92,14 @@ function brief() {
     $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
     $('rateNote').textContent = b.danger.mine ? 'the rating you entered' : 'game estimate, not a real forecast'; $('mine').value = store.get('rating.' + st.day) || '0';
     $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${b.new24 >= 1 ? `${q(b.new24)} new since yesterday` : 'Nothing new since yesterday'}, ${Math.round(b.new72)} in three days.${b.rain ? ' Rain on snow yesterday.' : ''}`;
-    $('wind').textContent = skyLine(b, f);
+    $('wind').textContent = skyLine(b, f); const [head, said] = weatherText(sim.t.weather), e = document.createElement('b'); e.textContent = head + '. '; $('look').replaceChildren(e, said); $('look').dataset.kind = sim.t.weather.kind;
     showForecast(b); showDawn(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     showRun(b);
     $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
   }
-  $('snow').textContent = $('note').textContent = ''; $('nws').hidden = $('obs').hidden = true;
+  $('snow').textContent = $('note').textContent = $('look').textContent = ''; $('nws').hidden = $('obs').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
   $('wind').textContent = `Wind from the ${f.windFrom}`;
@@ -250,6 +251,7 @@ function over(how) {
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
   const rows = [['Untracked', `${Math.round(sim.freshDist)} m`], ['Longest link', `${sim.bestLinks} turns`], ['Top speed', `${Math.round(sim.top * 2.237)} mph`], ['Air', `${sim.airTotal.toFixed(1)} s`], ['Biggest drop', `${Math.round(sim.bestDrop * 3.28)} ft`], ['Time', `${m}:${String(s).padStart(2, '0')}`]];
   if (sim.bonus?.clean) rows.push(['No slides', '+1,500']); if (sim.bonus?.up) rows.push(['No falls', '+1,000']);
+  if (sim.treed) rows.push(['Storm trees', `+${sim.treed.toLocaleString()}`]);
   if (sim.spots.length) rows.push(['Safe spots', `${sim.spots.filter(q => q.done).length} of ${sim.spots.length}`]);
   if (pal?.solo) rows.push(['One at a time', `+${pal.solo * SOLO}`]);
   if (sim.marks) rows.push(['Held your line', `${Math.round(sim.held * 100)}%${sim.bonus?.plan ? ` +${sim.bonus.plan.toLocaleString()}` : ''}`]);

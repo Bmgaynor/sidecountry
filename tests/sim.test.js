@@ -13,6 +13,7 @@ import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
+import { weather, weatherText } from '../js/weather.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
@@ -277,4 +278,19 @@ test('a snowpack test reads the slab under it, repeats itself, and is never a pr
   }
   const mean = a => a.reduce((s, v) => s + v, 0) / a.length; assert.ok(loaded.length > 50 && mean(loaded) < 18 && mean(quiet) > 28, `${mean(loaded)} ${mean(quiet)}`); assert.ok(missed > 0 && missed < loaded.length * 0.2, 'sometimes it misses'); assert.ok(falseAlarm > 0);
   assert.match(pitText({ taps: null }), /never makes a slope safe/); assert.match(pitText({ taps: 7, clean: true }), /tap 7, clean/); assert.equal(force(10), 'From the wrist'); assert.equal(force(11), 'From the elbow'); assert.equal(force(30), 'From the shoulder');
+});
+
+const wxDay = d => weather(read(days, d, 0, nws[d], obs[d])), slope = (id, d) => new RealTerrain(lines.find(l => l.id === id), grid(id), read(days, d, 0, nws[d], obs[d]), trees(id));
+test('the weather on the hill comes from the brief, and never from what the day did', () => {
+  const storm = wxDay('2025-12-26'), blue = wxDay('2026-02-15'), warm = wxDay('2026-03-18');
+  assert.equal(storm.kind, 'storm'); assert.ok(storm.fall > 0.5 && storm.flat > 0.9); assert.equal(blue.kind, 'clear'); assert.ok(blue.flat === 0 && blue.fall === 0); assert.equal(warm.kind, 'wet');
+  const kinds = {}; for (const d of list) { const w = wxDay(d); kinds[w.kind] = (kinds[w.kind] || 0) + 1; for (const k of ['fall', 'cloud', 'fog', 'flat', 'deep']) assert.ok(w[k] >= 0 && w[k] <= 1, `${d} ${k} ${w[k]}`); assert.ok(weatherText(w)[1].length > 20); }
+  console.log('weather', kinds); assert.ok(kinds.storm > 30 && kinds.clear > 100);
+  const b = read(days, '2025-12-26', 0, nws['2025-12-26']); assert.deepEqual(weather({ ...b, reveal: { fell: 0, name: 'x' }, k: 9 }), weather(b));
+  assert.ok(weather({ ...b, forecast: null, new24: 9 }).fall > 0.4, 'a morning with no forecast still gets weather');
+});
+test('deep snow is slower and pays more, and in flat light the trees pay again', () => {
+  const t = slope('yodelin', '2025-12-26'), ski = (deep, flat, cover, secs = 30) => { const s = new Sim(1, Object.create(t, { weather: { value: { deep, flat } }, cover: { value: () => cover }, tile: { value: () => [] } })); for (let i = 0; i < secs * 120; i++) s.step({ steer: Math.sin(i / 90) }); return s; };
+  const plain = ski(0, 0, 0.4, 6), deep = ski(1, 0, 0.4, 6), open = ski(0, 1, 0), wood = ski(0, 1, 0.4);
+  assert.ok(deep.dist < plain.dist * 0.99, `${deep.dist} ${plain.dist}`); assert.equal(plain.treed, 0); assert.equal(open.treed, 0); assert.ok(wood.treed > 0 && wood.score > open.score);
 });

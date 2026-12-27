@@ -5,6 +5,8 @@ import { BONUS, RADIUS } from './safe.js';
 export const DT = 1 / 120;
 const G = 9.81;
 
+const timberAt = s => s.t.cover?.(s.p.x, s.p.z) || 0;
+
 export class Sim {
   // Pass a terrain to ski it, or leave it out for a generated mountain
   constructor(seed, terrain = new Terrain(seed)) {
@@ -24,6 +26,7 @@ export class Sim {
     this.bestDrop = 0; this.clear = 0; this.top = 0; this.airTotal = 0; this.crashes = 0; this.freshDist = 0; this.dist = 0;
     this.visited = new Map(); this.fresh = true; this.popHeld = false;
     this.skidT = 0; this.kick = 0; this.skidDir = 1; this.skidRest = 0; this.skidHeld = false; this.skids = 0;
+    this.deep = terrain.weather?.deep || 0; this.flat = terrain.weather?.flat || 0; this.treed = 0;   // deep new snow, and light too flat to read
     this.ev = []; this.trail = []; this.marks = null; this.spots = []; this.bank = 0; this.still = 0;
   }
   // A line drawn before the run. Marks every 20 m count as held when you pass within 24 m.
@@ -132,7 +135,7 @@ export class Sim {
     const keep = Math.exp(-(down ? 0.6 : 5.2) * dt), lost = side * (1 - keep);
     if (!down) f += Math.sign(f || 1) * lost * 0.62;           // carving hands most of the skid back as glide
     // The groomer is a slow zone: time to look at the gate, not a race to it
-    const powder = this.groomed ? 0.35 : this.fresh ? 1 : 0.7;
+    const powder = this.groomed ? 0.35 : (this.fresh ? 1 : 0.7) * (1 + 1.6 * this.deep);
     let drag = 0.35 * powder + (this.groomed ? 0.021 : input.tuck ? 0.0052 : 0.0092) * f * f;
     if (input.brake) drag += 7.5;
     drag += 13 * this.kick * Math.min(1, sp / 6);
@@ -148,7 +151,11 @@ export class Sim {
       if (before < 0.55 && this.swing >= 0.55) {
         this.links = this.time - this.lastTurn < 3.2 ? this.links + 1 : 1;
         this.lastTurn = this.time; this.bestLinks = Math.max(this.bestLinks, this.links);
-        if (this.fresh) this.add(40 + sp * 2);
+        if (this.fresh) {
+          // Deep days pay more per turn, and on a flat-light day the timber is where the good skiing is
+          const n = (40 + sp * 2) * (1 + 0.5 * this.deep); this.add(n);
+          if (this.flat > 0.5 && timberAt(this) > 0.2) { const more = Math.round(n * 0.5); this.treed += more; this.add(more); }
+        }
         this.emit('turn', { links: this.links });
       }
     }
@@ -167,7 +174,7 @@ export class Sim {
     this.emit('land', { impact: -vn, air });
     if (this.tumble > 0) return;
     const dir = Math.atan2(v.x, v.z), err = Math.abs(Math.atan2(Math.sin(this.heading - dir), Math.cos(this.heading - dir)));
-    if (this.speed > 4 && err > 1.15 || vn < -15) return this.crash('landing');
+    if (this.speed > 4 && err > 1.15 || vn < -15 - 7 * this.deep) return this.crash('landing');
     const turns = Math.round(Math.abs(this.spin) / (2 * Math.PI));
     if (turns) this.add(400 * turns * turns, `${turns * 360}° spin`);
     else if (this.clear > 4.5) this.add(300 + this.clear * 90, `${Math.round(this.clear * 3.28)} ft drop`);

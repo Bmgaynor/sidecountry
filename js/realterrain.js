@@ -1,6 +1,7 @@
 // A real slope: a strip of USGS elevation data, with that day's wind and snow on top. Ground and trees come from lidar.
 import { Terrain, CELL, smooth, clamp } from './terrain.js';
 import { compass } from './days.js';
+import { weather } from './weather.js';
 export class RealTerrain extends Terrain {
   constructor(meta, grid, day, trees) {
     let s = +day.day.replaceAll('-', ''); for (const c of meta.id) s = Math.imul(s, 31) + c.charCodeAt(0);
@@ -9,7 +10,7 @@ export class RealTerrain extends Terrain {
     this.length = meta.length; this.half = Math.floor((meta.half - 60) / CELL) * CELL; this.azimuth = meta.azimuth; this.zero = 0; this.zeroFt = 0;
     this.stand = trees ? stand(trees, meta) : EMPTY;
     this.kickers = []; this.cliffs = []; this.calm = [35, 50]; this.rope = 0;
-    this.danger = { ...day.danger, k: day.k };
+    this.danger = { ...day.danger, k: day.k }; this.weather = weather(day);
     const to = (day.windFrom + 180 - meta.azimuth) * Math.PI / 180;
     this.wind = { x: -Math.sin(to), z: Math.cos(to), side: Math.sin(to) > 0 ? -1 : 1 };
   }

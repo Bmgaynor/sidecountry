@@ -1,6 +1,6 @@
 """The walkthrough: a new visitor clicks through the whole site on a phone and a desktop. Every page, toy, link and setting."""
 import asyncio, json
-from stage import OUT, ROOT, URL, check, finish, stage
+from stage import BOT, SKI, OUT, ROOT, URL, check, finish, stage
 async def main():
     async with stage() as page:
         for size in ('phone', 'desk'):
@@ -36,7 +36,7 @@ async def main():
             check('°, facing' in await pg.inner_text('#read'), 'tapping snow reads the slope: ' + await pg.inner_text('#read')); await pg.evaluate('scrollTo(0,0)'); await pg.wait_for_timeout(200); await shot('mountain')
             # Game: brief, skier, rating, share-able address
             await pg.locator('#run .btn.main').click(); await pg.wait_for_function('window.__game'); check('licht-ne' in pg.url, 'the run opens in the game'); check(await pg.locator('#fitLump .lump').count() == 1 and len(await pg.inner_text('#fitText')) > 30, 'Lump has an opinion')
-            await pg.click('#obsHead'); check('Up high' in await pg.inner_text('#obsText') and 'Lyman Lake' in await pg.inner_text('#obsText'), 'what was measured before dawn opens up'); await pg.locator('#obs').scroll_into_view_if_needed(); await pg.screenshot(path=f'{OUT}/walk_{size}_dawn.png')
+            check(await pg.inner_text('#look b') in ('Storm day.','Wet and gray.','Flat light.','Some cloud.','Blue sky.') and '% timber' in await pg.inner_text('#runFacts'), 'the brief says what the light is like and how treed the run is'); await pg.click('#obsHead'); check('Up high' in await pg.inner_text('#obsText') and 'Lyman Lake' in await pg.inner_text('#obsText'), 'what was measured before dawn opens up'); await pg.locator('#obs').scroll_into_view_if_needed(); await pg.screenshot(path=f'{OUT}/walk_{size}_dawn.png')
             await pg.click('#dress'); await pg.wait_for_timeout(300); await pg.click('[data-k="jacket.pink"]'); await pg.click('[data-k="hat.fin"]'); await pg.click('[data-k="skis.green"]'); await pg.wait_for_timeout(300); await pg.screenshot(path=f'{OUT}/walk_{size}_skier.png')
             await pg.click('[data-k="partner.0"]'); check(await pg.get_attribute('[data-k="partner.0"]', 'aria-pressed') == 'true', 'you can choose to ski alone'); await pg.click('[data-k="partner.1"]'); await pg.click('[data-k="pack.none"]'); check(await pg.locator('[data-k^="packColor"]').count() == 0, 'no pack, no pack colors'); await pg.click('#dressed'); await pg.reload(); await pg.wait_for_function('window.__game')
             check(await pg.evaluate("[__game.look.jacket,__game.look.hat,__game.look.pack].join()") == 'pink,fin,none', 'the skier is remembered')
@@ -49,6 +49,10 @@ async def main():
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?seed=20261226'); await pg.wait_for_function('window.__game'); await pg.evaluate('window.__hold=true'); await pg.click('#go')
             await pg.evaluate("()=>{const g=__game,f=g.r.gl.render;g.r.gl.render=()=>{};for(let i=0;i<1500&&g.sim.p.z<120;i++)g.tick(1/60,{steer:g.sim.p.x<-2?-.5:g.sim.p.x>2?.5:0});g.r.gl.render=f;g.tick(1/60,{})}"); check(await pg.evaluate('__game.sim.groomed') and 'Gate' in await pg.inner_text('#safe'), 'the practice run starts on a groomer, with an arrow to the gate'); await pg.screenshot(path=f'{OUT}/walk_{size}_groomer.png')
             await pg.evaluate("()=>{const g=__game,s=g.sim;s.p={x:0,y:s.t.height(0,162),z:162};s.v={x:0,y:-4,z:10};s.grounded=true;for(let i=0;i<40&&!s.out;i++)g.tick(1/60,{})}"); check('Out the gate' in await pg.inner_text('#toast'), 'the gate lets you out')
+            # A storm day and a blue one look different
+            for day, kind in (('2025-12-26', 'storm'), ('2026-02-15', 'clear')):
+                await pg.goto('about:blank'); await pg.goto(URL + f'index.html?line=licht-s&day={day}'); await pg.wait_for_function('window.__game'); await pg.evaluate(f'window.__hold=true;window.__bot={BOT}'); check(await pg.get_attribute('#look', 'data-kind') == kind, f'{day} is a {kind} day'); await pg.click('#go'); await pg.evaluate(SKI, 7)
+                check(await pg.evaluate('__game.r.flakes.visible&&__game.r.scene.fog.far<260') == (kind == 'storm'), 'and it shows on the hill'); await pg.screenshot(path=f'{OUT}/walk_{size}_{kind}.png')
             # Snowpack test
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2025-12-26'); await pg.wait_for_function('window.__game'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.evaluate('window.__hold=true'); await pg.click('#mPit'); taps = 0
             while await pg.is_visible('#pitTap') and taps < 40: await pg.click('#pitTap'); taps += 1

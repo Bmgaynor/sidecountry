@@ -2,9 +2,10 @@ import * as T from '../vendor/three.min.js';
 import { STOCK, SWATCH } from './skier.js';
 import { RADIUS } from './safe.js';
 import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
+import { CLEAR } from './weather.js';
 
 const TILE = 48, N = TILE / CELL;
-const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize();
+const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize(), PALE = new T.Color(0xe2e7f0);
 
 export class Renderer {
   constructor(canvas) {
@@ -12,9 +13,9 @@ export class Renderer {
     this.scene = new T.Scene();
     this.scene.fog = new T.Fog(FOG, 90, 430);
     this.cam = new T.PerspectiveCamera(62, 1, 0.3, 2400);
-    this.scene.add(new T.HemisphereLight(0xcfe0ff, 0xb4c4e6, 2.0));
-    const sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
-    this.lens = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 };
+    this.hemi = new T.HemisphereLight(0xcfe0ff, 0xb4c4e6, 2.0); this.scene.add(this.hemi);
+    const sun = this.sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
+    this.lens = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0;
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.slow = 0;
@@ -34,11 +35,11 @@ export class Renderer {
 
   sky() {
     const mat = new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN } },
+      side: T.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, haze: this.haze, murk: this.murk },
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 sun; void main(){ vec3 n=normalize(d); float h=clamp(n.y*1.5+.18,0.,1.);
+      fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float murk; void main(){ vec3 n=normalize(d); float h=clamp(n.y*1.5+.18,0.,1.);
         vec3 c=mix(vec3(.80,.85,.93),vec3(.20,.42,.74),pow(h,.75)); float s=max(dot(n,sun),0.);
-        c+=vec3(1.,.78,.5)*(pow(s,6.)*.22+pow(s,400.)*1.2); gl_FragColor=vec4(c,1.); }`,
+        c+=vec3(1.,.78,.5)*(pow(s,6.)*.22+pow(s,400.)*1.2)*(1.-murk); c=mix(c,haze,murk); gl_FragColor=vec4(c,1.); }`,
     });
     this.dome = new T.Mesh(new T.SphereGeometry(1800, 24, 16), mat); this.dome.renderOrder = -3;
     this.far = new T.Group(); this.far.add(this.dome);
@@ -56,7 +57,7 @@ export class Renderer {
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
       const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide, depthWrite: false }));
-      m.renderOrder = order; m.frustumCulled = false; this.far.add(m);
+      m.renderOrder = order; m.frustumCulled = false; this.far.add(m); m.userData.col = col;
     };
     layer(1500, -160, 330, 5, 0xc3d3ea, 0xa9bfe0, -2);
     layer(1200, -260, 300, 11, 0xc3d3ea, 0x8da9d3, -1);
@@ -66,16 +67,16 @@ export class Renderer {
   materials() {
     const m = this.snowMat = new T.MeshLambertMaterial({ color: 0xf1f5ff });
     m.onBeforeCompile = s => {
-      s.uniforms.uLens = this.lens; s.uniforms.uGroom = this.groom;
+      s.uniforms.uLens = this.lens; s.uniforms.uGroom = this.groom; s.uniforms.uFlat = this.flat;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 info; varying vec2 vInfo; varying vec3 vW;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=info; vW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec2 vInfo; varying vec3 vW; uniform float uLens, uGroom;
+        varying vec2 vInfo; varying vec3 vW; uniform float uLens, uGroom, uFlat;
         float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-        float dist=length(vW-cameraPosition), nearF=1.-smoothstep(25.,120.,dist);
-        float load=vInfo.y, tex=vn(vW.xz*vec2(1.1,.45))*.6+vn(vW.xz*3.1)*.4;
+        float dist=length(vW-cameraPosition), nearF=(1.-smoothstep(25.,120.,dist))*(1.-.75*uFlat);
+        float load=vInfo.y*(1.-.6*uFlat*(1.-uLens)), tex=vn(vW.xz*vec2(1.1,.45))*.6+vn(vW.xz*3.1)*.4;
         // wind-scoured snow is rough; loaded pillows are smooth and slightly blue
         diffuseColor.rgb*=1.-nearF*(.13*(1.-load))*(1.-tex);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.03),load*.75);
@@ -104,8 +105,11 @@ export class Renderer {
     }
     const tree = T.mergeGeometries(parts.map(g => g.toNonIndexed())); tree.computeVertexNormals();
     this.treeCap = 9000;
-    // Branches right in front of the lens would hide the skier
-    const bark = () => { const q = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); q.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (-vViewPosition.z < -1e6 || length(vViewPosition) < 8.5) discard;'); }; return q; };
+    // The branches of a tree between the lens and the skier dissolve, a whole tree at a time. Its trunk stays
+    const bark = () => { const q = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); q.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGone = position.y < .15 ? 0. : 1. - smoothstep(6., 8.6, distance(instanceMatrix[3].xz, cameraPosition.xz));');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > .001 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < vGone) discard;');
+    }; return q; };
     this.treeMesh = new T.InstancedMesh(tree, bark(), this.treeCap);
     // Distant trees: two plain cones
     const lite = T.mergeGeometries([[0.36, 0.23, 0.62], [0.74, 0.14, 0.52]].map(([y, r, h]) => { const c = tint(new T.ConeGeometry(r, h, 5, 1, true), 0x2a554f, 0xe6eefb); c.rotateY(y * 9); c.translate(0, y, 0); return c.toNonIndexed(); })); lite.computeVertexNormals();
@@ -161,7 +165,7 @@ export class Renderer {
     this.bag = new T.Mesh(new T.SphereGeometry(0.62, 14, 10), new T.MeshLambertMaterial({ color: 0xe0382b })); this.bag.scale.set(1, 0.85, 0.5); this.bag.position.set(0, 0.62, -0.42); this.bag.visible = false; torso.add(this.bag);
     root.scale.setScalar(1.12); this.scene.add(root); if (this.blob) return;
     const g = new T.CircleGeometry(0.75, 16); g.rotateX(-Math.PI / 2);
-    this.blob = new T.Mesh(g, this.shadowMat); this.scene.add(this.blob);
+    this.blob = new T.Mesh(g, this.shadowMat.clone()); this.scene.add(this.blob);
   }
 
   // Another skier on the hill: the same body in see-through blue, posed simply
@@ -192,6 +196,16 @@ export class Renderer {
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
     this.puff = new T.CanvasTexture(c);
     const pts = new T.Points(pg, new T.PointsMaterial({ map: this.puff, size: 0.34, transparent: true, opacity: 0.7, depthWrite: false })); pts.frustumCulled = false; this.scene.add(pts);
+    // Falling snow: one box of flakes that wraps around the camera, moved entirely on the graphics card
+    const fn = 2600, fp = new Float32Array(fn * 3), fr = new Float32Array(fn), rr = rng(77); for (let i = 0; i < fn; i++) { fp.set([rr(), rr(), rr()], i * 3); fr[i] = rr(); }
+    const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(fp, 3)); fg.setAttribute('r', new T.BufferAttribute(fr, 1));
+    this.flakes = new T.Points(fg, new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, amt: { value: 0 }, px: { value: 1 }, blow: { value: new T.Vector2() } },
+      vertexShader: `attribute float r; uniform float t, amt, px; uniform vec2 blow; varying float a;
+        void main(){ vec3 box=vec3(46.,30.,46.), q=position*box; q.xz+=blow*t*(.7+.6*r)+vec2(sin(t*.9+r*40.),cos(t*.7+r*31.))*.7; q.y-=t*(1.5+r*1.3);
+          q=mod(q-cameraPosition,box)-box*.5; float d=length(q); vec4 mv=viewMatrix*vec4(q+cameraPosition,1.); gl_Position=projectionMatrix*mv;
+          gl_PointSize=clamp(px*(.05+.06*fract(r*7.))/max(.1,-mv.z),2.2*px/900.,px*.018); a=fract(r*13.)<amt?smoothstep(1.,3.,d)*(1.-smoothstep(15.,23.,d)):0.; if(a<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
+      fragmentShader: 'varying float a; void main(){ float k=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(1.,1.,1.,a*(1.-smoothstep(.45,1.,k))*.92); }' }));
+    this.flakes.frustumCulled = false; this.flakes.visible = false; this.scene.add(this.flakes);
     // Avalanche: solid debris plus a powder cloud
     this.debMax = 360;
     this.deb = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ color: 0xf3f7ff, flatShading: true }), this.debMax);
@@ -201,9 +215,24 @@ export class Renderer {
     const cl = new T.Points(this.cloudGeo, new T.PointsMaterial({ map: this.puff, size: 13, transparent: true, opacity: 0.34, depthWrite: false, color: 0xf6f9ff })); cl.frustumCulled = false; this.scene.add(cl);
   }
 
+  // The day's sky: cloud, haze and falling snow. The light itself is set every frame, because trees bring some of it back
+  setWeather(w) {
+    this.w = w; this.murk.value = clamp(Math.max(w.cloud * 0.75, w.flat), 0, 1); const haze = new T.Color(FOG).lerp(new T.Color(0xbfc9d9), this.murk.value); this.scene.fog.color.copy(haze);
+    const raw = haze.clone().convertLinearToSRGB(); this.haze.value.set(raw.r, raw.g, raw.b);
+    for (const m of this.far.children) if (m.userData.col) { const a = m.geometry.attributes.color, c = m.userData.col, h = [haze.r, haze.g, haze.b], k = clamp(w.cloud * 0.35 + w.flat, 0, 1); for (let i = 0; i < c.length; i++) a.array[i] = lerp(c[i], h[i % 3], k); a.needsUpdate = true; }
+    const f = this.flakes, u = f.material.uniforms; f.visible = w.fall > 0; u.amt.value = clamp(w.fall * 1.15, 0, 1); u.blow.value.set(this.t.wind.x, this.t.wind.z).normalize().multiplyScalar(1 + w.fall * 3); this.open = w.flat;
+  }
+  // Flat light: no shadows, no far side of the valley. In the trees there is something dark to judge the snow against
+  daylight(dt) {
+    const p = this.sim.p, w = this.w, near = this.t.cover ? smooth(0.08, 0.38, this.t.cover(p.x, p.z)) : 0; this.open += (w.flat * (1 - 0.6 * near) - this.open) * Math.min(1, dt * 1.2); const o = this.open;
+    this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)); this.sun.intensity = lerp(2, 1.15, w.cloud) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7);
+    this.shadowMat.opacity = 0.38 * (1 - w.cloud * 0.35) * (1 - o * 0.85);
+    const u = this.flakes.material.uniforms; u.t.value = this.clock.value % 3600; u.px.value = this.gl.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
+  }
+
   // Build everything that depends on the seed
   load(sim) {
-    this.sim = sim; this.t = sim.t; this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
+    this.sim = sim; this.t = sim.t; this.setWeather(sim.t.weather || CLEAR); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
     for (const c of this.chunks?.values() || []) { this.scene.remove(c); c.geometry.dispose(); }
     this.chunks = new Map(); this.queue = [];
     this.trackPos.fill(0); this.trackGeo.attributes.position.needsUpdate = true; this.trackLast = null;
@@ -299,7 +328,8 @@ export class Renderer {
       if (n >= this.treeCap) break;
       const wide = real ? (0.95 + k.h * 0.055) / 0.23 : k.h;
       q.setFromEuler(e.set(0, k.rot, 0)); m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide));
-      if (real && Math.hypot(k.x - me.x, k.z - me.z) > 125) { if (nf < 11000) this.farMesh.setMatrixAt(nf++, m); continue; }
+      const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && away > 340) continue;   // lost in the cloud anyway
+      if (away > 125) { if (nf < 11000) this.farMesh.setMatrixAt(nf++, m); continue; }
       this.treeMesh.setMatrixAt(n, m);
       const len = k.h * 0.42, sx = k.x + Math.sin(shYaw) * len * 0.8, sz = k.z + Math.cos(shYaw) * len * 0.8, g = this.t.grad(sx, sz);
       nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, shYaw); tilt.multiply(yaw);
@@ -319,7 +349,7 @@ export class Renderer {
   frame(dt, o) {
     const s = this.sim, t = this.t, p = s.p, sp = s.speed;
     this.clock.value += dt; this.lens.value += ((o.lens ? 1 : 0) - this.lens.value) * Math.min(1, dt * 10);
-    this.stream(false);
+    this.stream(false); this.daylight(o.calm ? dt * 4 : dt);
     const road = p.z > t.length - 400; if (road !== this.roadOn) { this.roadOn = road; this.props.children.forEach((c, i) => { if (i >= this.roadFrom) c.visible = road; }); }
     // Skier pose
     const g = t.grad(p.x, p.z), up = new T.Vector3(0, 1, 0), nrm = new T.Vector3(-g.x, 1, -g.z).normalize();

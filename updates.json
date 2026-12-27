@@ -1,10 +1,23 @@
 {
   "next": [
-    "Storm days: snowfall and flat light",
-    "Spring corn and evening light",
-    "A replay camera that flies over your tracks"
+    "Spring corn: pick your hour, follow the sun",
+    "A replay camera that flies over your tracks",
+    "Gear choices with real trade-offs"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T10:29:00Z",
+      "version": "0.17",
+      "title": "Storm days",
+      "done": [
+        "The sky now matches that morning's forecast: blue, cloudy, wet or snowing hard",
+        "Storm days bring flat light. Out in the open you can't see far, and rolls are hard to spot",
+        "Trees bring the shape of the snow back, and storm turns in the timber pay half again",
+        "Deep days are slower and softer, and every turn is worth more",
+        "Each run now shows how much of it is timber",
+        "Fixed: trees close to the camera no longer get sliced into odd shapes"
+      ]
+    },
     {
       "time": "2026-12-27T09:55:00Z",
       "version": "0.16",

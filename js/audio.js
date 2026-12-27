@@ -14,7 +14,8 @@ export class Audio {
   set(n, v, f) { const t = this.c.currentTime; n.g.gain.setTargetAtTime(v, t, 0.08); if (f) n.fl.frequency.setTargetAtTime(f, t, 0.1); }
   update(s, on) {
     if (!this.c) return; const sp = s.speed;
-    this.set(this.wind, on ? Math.min(0.3, sp * sp * 0.0004) : 0.015, 260 + sp * 22);
+    const storm = s.t.weather?.fall || 0, gust = storm * (0.05 + 0.03 * Math.sin(this.c.currentTime * 0.7) * Math.sin(this.c.currentTime * 0.31));
+    this.set(this.wind, on ? Math.min(0.3, sp * sp * 0.0004 + gust) : 0.015 + gust * 0.4, 260 + sp * 22);
     this.set(this.carve, on && s.grounded ? Math.min(0.16 + s.kick * 0.2, sp * 0.002 + (Math.abs(s.steer) + s.kick * 3) * sp * 0.006) : 0, 2600 - s.kick * 1500);
     const n = s.nearest ?? 999; this.set(this.roar, on && n < 130 ? (1 - n / 130) * 1.6 : 0);
   }
