@@ -2,6 +2,7 @@ import test from 'node:test';
 import { dial, loadedShare, loadedSides, weigh } from '../js/runs.js';
 import { VERSION } from '../js/version.js';
 import { STOCK, parse } from '../js/skier.js';
+import { Recorder, Replay, keep, pack, recText, unpack } from '../js/replay.js';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
 import { Terrain, LENGTH } from '../js/terrain.js';
@@ -153,6 +154,16 @@ test('a suggested track reaches the top, skins well and is not avalanche advice'
   }
   assert.ok(exposed > 0);
   const t = new RealTerrain(lines[0], grid('skyline'), read(days, '2025-12-26'), trees('skyline')), p = [upStart(t)]; assert.equal(addUp(t, p, 2, t.length - 3), false); assert.ok(addUp(t, p, 0, t.length - 200)); assert.ok(addUp(t, p, 20, 20)); assert.ok(reached(p));
+});
+test('a run packs into a link, plays back where it was skied, and bad links are refused', () => {
+  const l = lines.find(q => q.id === 'yodelin'), make = () => new RealTerrain(l, grid(l.id), read(days, '2025-12-26', 0, nws['2025-12-26']), trees(l.id)), t = make(), s = new Sim(t.seed, t), rec = new Recorder(), seen = []; let inp = {};
+  for (let i = 0; i < 300 * 120 && !s.over; i++) { if (i % 12 === 0) inp = bot(s, true); rec.see(s); if (i % 240 === 0) seen.push([s.time, s.p.x, s.p.y, s.p.z, s.heading]); s.step(inp); for (const e of s.ev) rec.mark(e.type); s.ev.length = 0; } rec.see(s, true);
+  const link = pack({ score: s.score, how: s.over, time: s.time, name: 'Brad<script>', look: { ...STOCK, hat: 'fin' }, plan: [{ x: 0, z: 22 }, { x: -40, z: 300 }], ev: rec.ev, rec: recText(rec) }), run = unpack(link); console.log('link', link.length, 'characters for', s.time | 0, 's');
+  assert.ok(link.length < 2600); assert.match(link, /^[\w.-]+$/); assert.equal(run.score, Math.round(s.score)); assert.equal(run.name, 'Bradscript'); assert.equal(run.look.hat, 'fin'); assert.deepEqual(run.plan[1], { x: -40, z: 300 });
+  const p = new Replay(make(), run); let worst = 0; for (const [at, x, , z] of seen) { while (p.time < at && !p.over) p.step(); worst = Math.max(worst, Math.hypot(p.p.x - x, p.p.z - z)); } assert.ok(worst < 1.5, `off by ${worst}`);
+  while (!p.over) p.step(); assert.ok(p.ev.some(e => e.type === 'replayed')); assert.equal(p.over, s.over);
+  for (const bad of ['', 'x', '1.e30.AAAA', link.slice(0, 90), '2' + link.slice(1), '1.!!.??']) assert.equal(unpack(bad), null);
+  const old = keep(Array.from({ length: 5 }, (_, i) => ({ place: 'a', how: 'road', score: i === 4 ? 99 : i })), { place: 'b', how: 'road', score: 1 }, 3); assert.equal(old.length, 3); assert.ok(old.some(q => q.score === 99));
 });
 test('the version matches the latest update, and a wardrobe survives bad data', () => {
   assert.equal(VERSION, JSON.parse(readFileSync(new URL('../updates.json', import.meta.url))).updates[0].version);

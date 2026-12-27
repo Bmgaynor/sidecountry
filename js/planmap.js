@@ -17,7 +17,7 @@ export class PlanMap {
   }
   // you: { x, z, heading, trail } when opened in the middle of a run
   open(t, you) {
-    if (this.t !== t) { if (this.seed !== t.seed) { this.pts = [{ ...GATE }]; this.ups = t.real ? [upStart(t)] : []; } this.t = t; this.seed = t.seed; }
+    if (this.t !== t) { if (this.seed !== t.seed) { { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
     this.you = you; this.pick = you ? spot(t, you.x, you.z) : null; this.setMode('look'); this.climbing = null; $('choice').hidden = true;
     const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
@@ -85,6 +85,7 @@ export class PlanMap {
     delete this.base.dataset.ready; strip(); this.draw();
   }
   draw() {
+    if (this.t && !this.you && !this.climbing) this.save?.(this.t, this.pts, this.ups);
     if (!this.k) return; const g = this.top.getContext('2d'), k = this.k, X = p => (p.x + this.t.half) * k, Z = p => p.z * k;
     g.clearRect(0, 0, this.w, this.t.length * k); g.lineJoin = g.lineCap = 'round';
     const line = (pts, c, w, dash = []) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p), Z(p)) : g.moveTo(X(p), Z(p))); g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = w; g.stroke(); g.setLineDash([]); };

@@ -16,7 +16,7 @@
 
 <div id="hud" aria-hidden="true">
   <div class="tally"><b id="score">0</b><i id="mult"></i></div>
-  <div class="pace"><b id="speed">0</b> mph</div>
+  <div class="pace"><b id="speed">0</b> mph<span id="gap"></span></div>
   <div class="windbox"><svg id="windArrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><span>wind</span></div>
   <div class="descent"><div id="drop"><i></i></div></div>
   <div id="stress"><span>Slab stress</span><div><i id="stressBar"></i></div></div>
@@ -24,6 +24,7 @@
   <div class="legend"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><span class="slab">Wind slab</span></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="watchBar"><p id="watchText"></p><button id="watchStop" type="button">Stop</button></div>
 
 <div id="pads">
   <div id="tl"></div><div id="tr"></div>
@@ -72,9 +73,14 @@
   <div class="final" id="final"><b id="endScore"></b><span id="endBest"></span></div>
   <div id="reveal" hidden><h3>What the day did</h3><p id="revealText"></p><small>Recorded at the Stevens Pass SNOTEL station. Danger is the game's estimate.</small></div>
   <dl id="stats"></dl>
-  <div class="acts"><button id="again" class="main" type="button">Lap it</button><button id="oMap" type="button">Plan a line</button><button id="other" type="button">Another day</button><button id="share" type="button">Share</button></div>
+  <div class="acts"><button id="again" class="main" type="button">Lap it</button><button id="rewatch" type="button" hidden>Watch it again</button><button id="oMap" type="button">Plan a line</button><button id="other" type="button">Another day</button><button id="share" type="button">Share this line</button></div>
 </div>
-<section id="season" class="panel" aria-label="Season log"><h2>Season log</h2><p id="logSum"></p><ul id="logList"></ul><div class="acts"><button id="logBack" class="main" type="button">Back</button></div></section>
+<section id="season" class="panel" aria-label="Season log"><h2>Season log</h2><p id="logSum"></p><ul id="logList"></ul>
+  <h3>Your lines</h3><p id="runSum"></p><ul id="runList"></ul>
+  <div class="mine2"><label for="who">Name on lines you share</label><input id="who" maxlength="16" autocomplete="nickname" placeholder="Optional"></div>
+  <div class="acts"><button id="logBack" class="main" type="button">Back</button><button id="backup" type="button">Save a backup</button><button id="restore" type="button">Load a backup</button><input id="file" type="file" accept="application/json,.json" hidden></div>
+  <p id="keepNote">Everything here is saved in this browser only. Clearing site data erases it, and Safari may clear it if you stay away for a week or so. A backup file keeps it safe.</p></section>
+<section id="guest" class="panel" aria-label="A shared line"><h2 id="guestTitle"></h2><p id="guestText"></p><div class="acts"><button id="guestWatch" class="main" type="button">Watch it</button><button id="guestRace" type="button">Race it</button><button id="guestNo" type="button">Not now</button></div></section>
 <section id="closet" class="panel" aria-label="Your skier"><h2>Your skier</h2><div id="racks"></div><div class="acts"><button id="dressed" class="main" type="button">Looking good</button><button id="shuffle" type="button">Surprise me</button></div></section>
 <div id="nogl" class="panel" hidden><h2>No 3D graphics here</h2><p>This game needs WebGL. Try a current version of Chrome, Safari, Firefox or Edge.</p></div>
 <script type="module" src="js/main.js"></script>

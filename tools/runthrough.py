@@ -40,5 +40,17 @@ async def main():
             if st == 'over':   # the climb ended the day, so ski this run once anyway
                 await pg.evaluate(f'window.__hold=true;window.__bot={BOT};__game.drop()'); r = await pg.evaluate(SKI, 420); check(r[1] in ('road', 'buried'), f'without the climb the run ends ({r[1]}, {r[2]} s, {r[3]} points)'); await pg.wait_for_timeout(1500)
             check(await pg.evaluate("JSON.parse(localStorage['sidecountry.log']).length") == i + 1, 'the season log has it'); await pg.evaluate('window.__hold=false')
+        # Saved lines: listed, watched, raced, sent to a friend, backed up
+        print('saved lines'); n = await pg.evaluate('__game.runs().length'); check(n == len(RUNS), f'{n} runs saved'); await pg.goto('about:blank'); await pg.goto(URL + 'index.html'); await pg.wait_for_function('window.__game')
+        await pg.click('#log'); check(await pg.locator('#runList li').count() == n, 'saved lines survive a reload'); await pg.fill('#who', 'Tester'); await pg.locator('#who').blur(); await pg.evaluate("document.getElementById('season').scrollTop=0"); await snap(pg, 'lines')
+        link = await pg.evaluate('__game.runLink(__game.runs()[0])'); check(len(link) < 5000, f'the link is {len(link)} characters')
+        async with pg.expect_download() as d: await pg.click('#backup')
+        keep = f'{OUT}/backup.json'; await (await d.value).save_as(keep); await pg.locator('#runList li').first.get_by_text('Watch', exact=True).click(); await pg.evaluate('window.__hold=true'); await pg.evaluate("for(let i=0;i<600;i++)__game.tick(1/60,{})"); check(await pg.evaluate('__game.sim.replay&&__game.sim.p.z>40') and await pg.is_visible('#watchBar'), 'a saved line plays back'); await snap(pg, 'watch')
+        fr = await page('desk'); await fr.goto(link); await fr.wait_for_function('window.__game'); check(await fr.evaluate('__game.state') == 'guest' and 'Tester sent you' in await fr.inner_text('#guestTitle'), 'a friend opens the link and sees who sent it'); check('#watch' not in fr.url, 'the address is tidied up')
+        await fr.evaluate('window.__hold=true'); await fr.click('#guestWatch'); await fr.evaluate(SKI.replace('__bot()', '{}').replace("?__bot():{}", '?{}:{}'), 420); check(await fr.evaluate('__game.state') == 'guest' and 'was Tester' in await fr.inner_text('#guestTitle') or 'burial' in await fr.inner_text('#guestTitle'), 'the replay runs to the end')
+        await fr.click('#guestRace'); await fr.evaluate(f'window.__bot={BOT}'); await fr.evaluate(SKI, 6); check(await fr.evaluate('!!__game.ghost&&__game.ghost.p.z>20') and 'Tester' in await fr.inner_text('#gap'), 'racing shows their ghost and the gap'); await fr.screenshot(path=f'{OUT}/run_race.png')
+        r = await fr.evaluate(SKI, 420); await fr.wait_for_timeout(1500); check(r[0] == 'over' or await fr.evaluate('__game.state') == 'over', 'the race finishes'); check(await fr.evaluate('__game.runs().length') == 1, 'and is saved on their side')
+        await fr.goto('about:blank'); await fr.goto(link[:-400] + 'zz!'); await fr.wait_for_function('window.__game'); check(await fr.evaluate('__game.state') == 'title', 'a broken link is refused politely')
+        await fr.evaluate('localStorage.clear()'); await fr.reload(); await fr.wait_for_function('window.__game'); await fr.click('#log'); await fr.set_input_files('#file', keep); await fr.wait_for_timeout(500); check(await fr.locator('#runList li').count() == n, 'a backup brings every line back')
     finish('run-through')
 asyncio.run(main())

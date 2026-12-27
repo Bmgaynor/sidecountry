@@ -160,6 +160,19 @@ export class Renderer {
     this.blob = new T.Mesh(g, this.shadowMat); this.scene.add(this.blob);
   }
 
+  // Another skier on the hill: the same body in see-through blue, posed simply
+  setGhost(sim, look) {
+    if (this.ghost) { this.scene.remove(this.ghost); this.ghost.traverse(m => m.geometry?.dispose()); } this.ghost = null; this.ghostSim = sim; if (!sim) return;
+    const keep = {}, parts = ['skier', 'leanG', 'body', 'skis', 'thighs', 'torso', 'arms', 'bag']; for (const k of parts) keep[k] = this[k];
+    this.skier = null; this.makeSkier(look); const g = this.ghost = this.skier, mat = this.ghostMat ??= new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.55, emissive: 0x2f5fc4, emissiveIntensity: 0.45, depthWrite: false });
+    g.traverse(m => { if (m.isMesh && m !== this.bag) m.material = mat; }); this.ghostLean = this.leanG; this.torso.rotation.x = 0.5; for (const a of this.arms) a.rotation.x = -0.4; Object.assign(this, keep);
+  }
+  poseGhost() {
+    const s = this.ghostSim, g = this.ghost; if (!g) return; const n = this.t.grad(s.p.x, s.p.z); g.position.set(s.p.x, s.p.y, s.p.z);
+    g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(-n.x, 1, -n.z).normalize()).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), s.heading)); this.ghostLean.rotation.z = s.steer * 0.45;
+    const d = Math.hypot(s.p.x - this.cam.position.x, s.p.z - this.cam.position.z); g.visible = d > 3.2;
+  }
+
   makeFx() {
     // Ski tracks: a ring buffer of quads per ski
     this.trackMax = 1500; const n = this.trackMax * 2;
@@ -303,7 +316,7 @@ export class Renderer {
     this.body.position.y = -crouch * 0.22; this.torso.rotation.set(0.32 + crouch * 0.75, -this.lean * 0.35, -this.lean * 0.3);
     this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
     this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17); });
-    this.bag.visible = !!s.popped;
+    this.bag.visible = !!s.popped; this.poseGhost();
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
 
     // Tracks and spray

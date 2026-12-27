@@ -1,10 +1,23 @@
 {
   "next": [
-    "Race a friend's ghost with just a link",
-    "Save every line and score, with a backup file",
-    "More of what was observed each day last winter"
+    "More of what was observed each day last winter",
+    "A ski partner who follows and calls hazards",
+    "Live racing, two browsers talking directly"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T05:19:00Z",
+      "version": "0.9",
+      "title": "Send a friend your line",
+      "done": [
+        "Every run you ski is saved in your browser with its line and score",
+        "Watch any saved run again, turn by turn",
+        "Share a run as a link. Your friend can watch it, then race it, with no account and no server",
+        "Race your own best run and see how far ahead you are",
+        "The lines you draw on the map are remembered for each run",
+        "Save a backup of your whole history to a file, and load it anywhere"
+      ]
+    },
     {
       "time": "2026-12-27T05:09:00Z",
       "version": "0.8",

@@ -5,6 +5,7 @@ import { spot } from './plan.js';
 import { playable, sameDayLastYear, read, RATINGS } from './days.js';
 import { dial, RATING, weighText } from './runs.js';
 import { bugLink } from './version.js';
+import { Recorder, Replay, keep, pack, recText, unpack } from './replay.js';
 import { lump } from './lump.js';
 import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
@@ -41,7 +42,7 @@ const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock
 const keys = new Set(), touch = { l: false, r: false, lens: false, pop: false };
 audio.mute(store.get('mute') === '1');
 
-function setState(s) { state = s; body.dataset.state = s; for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
+function setState(s) { state = s; body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.dataset.state = s; for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
 // The wardrobe
 let look = parse(store.get('skier'));
 function wear(o) { look = o; store.set('skier', JSON.stringify(o)); r.makeSkier(o); racks(); }
@@ -54,7 +55,7 @@ function racks() {
   const hat = group('Hat', 'hat', names('hat', HATS)), hd = document.createElement('div'); hd.append(...dots('hatColor', 'hat')); hat.append(hd);
   $('racks').replaceChildren(hat, group('Jacket', 'jacket', dots('jacket', 'jacket')), group('Pants', 'pants', dots('pants', 'pants')), pack, group('Skis', 'skis', dots('skis', 'skis')));
 }
-function title() { sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
+function title() { undress(); ghost = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
   const c = b.forecast, w = b.windReal ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. The game assumes loading from the ${f.windFrom}.`;
@@ -96,7 +97,7 @@ function brief() {
   const b = store.get('best.' + place()); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
 function drop() {
-  audio.start(); sim = build(); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); r.load(sim); sim.airbag = look.pack === 'airbag'; lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
+  audio.start(); undress(); sim = build(); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); r.load(sim); sim.airbag = look.pack === 'airbag'; lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
 }
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
@@ -122,13 +123,14 @@ const lensOn = () => lensLock || touch.lens || keys.has('ShiftLeft') || keys.has
 
 function events() {
   for (const e of sim.ev) {
+    rec?.mark(e.type); if (e.type === 'replayed') { replayed(); break; }
     if (e.type === 'turn') { audio.blip(330 + Math.min(e.links, 16) * 28); if (e.links > 1 && e.links % 4 === 0) toast(`${e.links} linked turns`, 'good', 1100); }
     if (e.type === 'score') toast(`${e.label}  +${e.n}`, 'good');
     if (e.type === 'land') { r.burst(Math.min(90, 14 + e.impact * 7), 5); audio.thump(90, 0.18, Math.min(0.6, e.impact * 0.06)); }
     if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
     if (e.type === 'release') { audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
-    if (e.type === 'airbag') { r.burst(160, 9); audio.thump(120, 0.5, 1); toast(`Airbag out. Last one.  −${e.lost}`, 'bad', 3000); }
+    if (e.type === 'airbag') { r.burst(160, 9); audio.thump(120, 0.5, 1); toast(e.lost ? `Airbag out. Last one.  −${e.lost}` : 'Airbag out', 'bad', 3000); }
     if (e.type === 'over') over(e.how);
   }
   sim.ev.length = 0;
@@ -145,25 +147,77 @@ function reveal() {
   const rv = sim.t.dayInfo?.reveal; $('reveal').hidden = !rv; if (!rv) return;
   $('revealText').textContent = `${rv.fell >= 1 ? `${Math.round(rv.fell)} in. of new snow fell` : 'No new snow settled'}, and it ran ${rv.lo}° to ${rv.hi}°. ${rv.missed == null ? '' : rv.missed ? `That was ${rv.missed} than forecast. ` : 'The forecast had it about right. '}${rv.worse ? `Conditions got worse than the morning brief: ${rv.name}.` : 'The danger held where the brief put it.'}`;
 }
+// Lines you have skied: saved here, watched again, raced, or sent as a link. No server: the whole run is in the link.
+let rec = null, ghost = null, rival = null, saved = null, dressed = true;
+const runs = () => { try { const a = JSON.parse(store.get('runs') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const whereText = q => (q.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}, ${nice(q.day)}` : `Practice mountain ${q.seed}`), secs = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function undress() { if (!dressed) { r.makeSkier(look); dressed = true; } }
+function saveRun(how) {
+  if (!rec || sim.replay) return; rec.see(sim, true); const run = { place: place(), ...(st.on ? { line: st.line, day: st.day } : { seed }), score: Math.round(sim.score), how, time: sim.time, when: new Date().toISOString(), look, mine: st.on ? +store.get('rating.' + st.day) || 0 : 0, plan: map.plan && map.seed === sim.t.seed ? map.plan : [], ev: rec.ev, rec: recText(rec) }; rec = null; saved = run;
+  store.set('runs', JSON.stringify(keep(runs(), run))); navigator.storage?.persist?.().catch(() => {});
+}
+const runLink = q => { const u = new URL(location.href); u.search = q.line ? `?line=${q.line}&day=${q.day}` : `?seed=${q.seed}`; u.hash = 'watch=' + pack({ ...q, name: store.get('who') || '' }); return u.href; };
+async function shareRun(q, btn) {
+  const url = runLink(q), text = `Watch my line: ${whereText(q)}, ${q.score.toLocaleString()} points in Sidecountry`, was = btn.textContent;
+  try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url }); else { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = was; }, 2000); } } catch (e) { if (e?.name !== 'AbortError') { btn.textContent = 'Could not share'; setTimeout(() => { btn.textContent = was; }, 2000); } }
+}
+async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.line = q.line; st.day = q.day; } else { st.on = false; seed = q.seed; } body.classList.toggle('real', st.on); }
+function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day]), st.trees[q.line]); }
+let show = null, sent = location.hash.match(/^#watch=(.+)$/);
+async function watch(q, run) {
+  await goTo(q); show = { q, run }; audio.start(); ghost = null; rec = null; sim = new Replay(terrainFor(q, run), run); if (run.plan.length > 1) sim.setPlan(run.plan);
+  r.setGhost(null); r.makeSkier(run.look); dressed = false; r.load(sim); lensLock = false; $('watchText').textContent = `${run.name ? run.name + ' on ' : ''}${whereText(q)}`; setState('play');
+}
+async function race(q, run) { await goTo(q); rival = run; drop(); toast(`Racing ${run.name || 'the ghost'}. Get down in one piece.`, 'info', 2600); }
+function guest(q, run, done) {
+  show = { q, run }; undress(); const who = run.name || 'Someone'; $('guestTitle').textContent = done ? (run.how === 'buried' ? 'That line ended in a burial' : run.name ? `That was ${run.name}'s line` : 'That was the line') : `${who} sent you a line`;
+  $('guestText').textContent = `${whereText(q)}. ${run.how === 'road' ? `${run.score.toLocaleString()} points in ${secs(run.time)}.` : 'The slope let go and it did not end well. Worth watching for where it went wrong.'}`; $('guestWatch').textContent = done ? 'Watch again' : 'Watch it'; $('guestNo').textContent = done ? 'Done' : 'Not now'; setState('guest'); $('guestWatch').focus();
+}
+function replayed() { sim.ev.length = 0; guest(show.q, show.run, true); }
+function runList() {
+  const all = runs(); $('who').value = store.get('who') || ''; $('runSum').textContent = all.length ? `${all.length} saved. Your best on each run is always kept.` : 'Ski a run and it is saved here, ready to watch, race or share.';
+  $('runList').replaceChildren(...all.slice(0, 60).map(q => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), d = document.createElement('div'), run = unpack(pack(q)); b.textContent = whereText(q); s.textContent = `${q.score.toLocaleString()} points, ${q.how === 'road' ? secs(q.time) : 'buried'}. Skied ${new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(q.when))}.`; d.className = 'mini';
+    const btn = (t, f) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = t; e.onclick = () => f(e); d.append(e); };
+    if (run && (!q.line || st.lines.some(l => l.id === q.line))) { btn('Watch', () => watch(q, run)); btn('Race it', () => race(q, run)); btn('Share', e => shareRun(q, e)); } btn('Delete', e => { if (e.dataset.sure) { store.set('runs', JSON.stringify(runs().filter(x => x.when !== q.when))); runList(); } else { e.dataset.sure = 1; e.textContent = 'Really delete?'; } }); li.append(b, s, d); return li; }));
+}
+// A shared link, opened. Checked before anything is drawn.
+function opened() {
+  const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed } : { line: params.get('line'), day: params.get('day') };
+  if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
+}
+const FILE = /^(runs|log|skier|who|mute|best\..+|rating\..+|plan\..+)$/;
+function backup() {
+  const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.')) o.data[k.slice(12)] = localStorage.getItem(k); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function restore(f) {
+  try {
+    const o = JSON.parse(await f.text()); if (o.sidecountry !== 1) throw 0; const mine = runs(), all = JSON.parse(o.data.runs || '[]').filter(q => q && typeof q.score === 'number' && q.look && unpack(pack(q))), have = new Set(mine.map(q => q.when)), days = log(), key = e => e.day + e.line, had = new Set(days.map(key));
+    for (const [k, v] of Object.entries(o.data)) if (FILE.test(k) && typeof v === 'string' && !['runs', 'log'].includes(k) && (store.get(k) == null || k.startsWith('best.') && +v > +store.get(k))) store.set(k, v);
+    store.set('runs', JSON.stringify([...mine, ...all.filter(q => !have.has(q.when))].sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 200))); store.set('log', JSON.stringify([...days, ...JSON.parse(o.data.log || '[]').filter(e => e?.day && !had.has(key(e)))].slice(-200))); look = parse(store.get('skier')); r.makeSkier(look); showLog(); $('runSum').textContent = 'Backup loaded.';
+  } catch { $('runSum').textContent = 'That file is not a Sidecountry backup. Nothing was changed.'; }
+}
 // Days that end without skiing down
 function endDay(how) {
   if (state === 'title') { climb = null; sim = build(); }
   $('endTitle').textContent = how === 'home' ? 'You stayed home' : how === 'turned' ? 'You turned around' : 'Caught on the way up';
-  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = true; $('again').textContent = 'Try this day again';
+  $('endNote').textContent = how === 'caught' ? 'The slope above your track let go.' : ''; $('final').hidden = $('stats').hidden = $('share').hidden = $('rewatch').hidden = true; $('again').textContent = 'Try this day again';
   judge(how); reveal(); setState('over'); $('again').focus();
 }
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
   $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
   $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); return li; }));
-  setState('log'); $('logBack').focus();
+  runList(); setState('log'); $('logBack').focus();
 }
 function over(how) {
+  saveRun(how); $('rewatch').hidden = !saved;
   $('final').hidden = $('stats').hidden = $('share').hidden = false; $('again').textContent = 'Lap it';
   const prev = +(store.get('best.' + place()) || 0), best = sim.score > prev && how === 'road'; if (best) store.set('best.' + place(), sim.score);
   const faces = sim.t.forecast();
   $('endTitle').textContent = how === 'road' ? (sim.slides ? 'Made it down, barely' : 'Clean to the bottom') : 'Buried';
   $('endNote').textContent = how === 'road' ? (sim.slides ? 'You set off a slide on the way down. Check the slope lens before you commit.' : 'Good read.') : sim.t.real ? `The slab was on ${faces.faces}-facing slopes. Look for a line on the map that stays off them.` : `Slab was sitting on slopes that drop to your ${faces.loadedSide}. Hold the slope lens and stay off the hatching.`;
+  if (rival) { const d = sim.score - rival.score, who = rival.name || 'the ghost'; $('endNote').textContent = how !== 'road' ? $('endNote').textContent : `${d >= 0 ? `You beat ${who}` : `${who[0].toUpperCase() + who.slice(1)} beat you`} by ${Math.abs(d).toLocaleString()} points${rival.how === 'road' ? `, and you were ${Math.abs(sim.time - rival.time).toFixed(1)} s ${sim.time <= rival.time ? 'faster' : 'slower'}` : ''}.`; }
   judge(how); reveal();
   $('endScore').textContent = sim.score.toLocaleString(); $('endBest').textContent = best ? 'New best for this zone' : prev ? `Best ${prev.toLocaleString()}` : '';
   const m = Math.floor(sim.time / 60), s = Math.floor(sim.time % 60);
@@ -176,6 +230,7 @@ function over(how) {
 function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
   $('speed').textContent = Math.round(sim.speed * 2.237);
+  if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = '';
   $('drop').style.transform = `translateY(${Math.max(0, Math.min(1, sim.p.z / sim.t.length)) * 100}%)`;
   $('stress').style.opacity = sim.stress > 0.06 ? 1 : 0; $('stressBar').style.transform = `scaleX(${sim.stress})`; $('stress').classList.toggle('hot', sim.stress > 0.42);
   const c = $('chase'), near = sim.nearest ?? 999; c.classList.toggle('on', near < 90);
@@ -190,7 +245,7 @@ function loop(now) {
 }
 function tick(dt, forced) {
   const inp = forced || input();
-  if (state === 'play') { acc += dt; while (acc >= DT) { sim.step(inp); acc -= DT; } events(); hud(); }
+  if (state === 'play') { acc += dt; while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } events(); hud(); }
   audio.update(sim, state === 'play');
   r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), title: state === 'title', closet: state === 'closet', paused: state !== 'play', calm });
 }
@@ -207,6 +262,7 @@ if (r) {
     if (e.code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
   });
   addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#watch=')) location.reload(); });
   addEventListener('blur', () => { keys.clear(); pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   addEventListener('resize', () => r.resize());
@@ -217,10 +273,14 @@ if (r) {
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
   $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = showLog; $('logBack').onclick = title;
   $('dress').onclick = closet; $('dressed').onclick = title; $('shuffle').onclick = () => wear(surprise()); r.makeSkier(look);
-  $('go').onclick = () => { climb = null; drop(); }; $('new').onclick = newZone; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = newZone; $('resume').onclick = () => pause(false); $('quit').onclick = title; $('bPause').onclick = () => pause(true);
-  $('share').onclick = async () => { const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
+  $('go').onclick = () => { climb = null; rival = null; drop(); }; $('new').onclick = () => { rival = null; newZone(); }; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = () => { rival = null; newZone(); }; $('resume').onclick = () => pause(false); $('quit').onclick = () => { rival = null; title(); }; $('bPause').onclick = () => pause(true);
+  map.save = (t, pts, ups) => { if (st.on && t.real) store.set('plan.' + t.meta.id, JSON.stringify([pts, ups].map(a => a.map(p => [Math.round(p.x), Math.round(p.z)])))); };
+  map.recall = t => { if (!t.real) return null; try { const [p, u] = JSON.parse(store.get('plan.' + t.meta.id)).map(a => a.slice(0, 200).map(([x, z]) => { if (!Number.isFinite(x + z) || Math.abs(x) > t.half || z > t.length + 1 || z < -30) throw 0; return { x, z }; })); return p.length && u.length ? { pts: p, ups: u } : null; } catch { return null; } };
+  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
+  $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
+  $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); window.__game = { closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, r, tick, drop, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { title(); opened(); window.__game = { watch, runs, runLink, get ghost() { return ghost; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, r, tick, drop, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

@@ -97,3 +97,9 @@ body:not(.real) #run{display:none}.runTop{display:flex;gap:14px;align-items:cent
 @media(min-width:860px){#mapSide{border-radius:0;margin-top:0}#call h3{font-size:34px}#closet h2{font-size:64px}#closet{top:0;border-radius:0;background:linear-gradient(90deg,#e4ecf9 0,#e4ecf9e0 40%,#0000 58%)}#closet>:first-child{margin-top:auto}}
 @media(max-width:859px){.panel h1{font-size:54px!important}#title{gap:12px}}
 @media(max-width:859px){#mapBox{padding-bottom:20px}}
+/* Watching and racing saved lines */
+[data-state=guest] #guest{display:flex}#guest{background:linear-gradient(#e4ecf900 10%,#e4ecf9f0 60%)}#guestText{font-size:23px;max-width:28em}
+#watchBar{display:none;position:fixed;width:max-content;left:50%;bottom:calc(var(--b) + 10px);transform:translateX(-50%);align-items:center;gap:14px;background:#fff;border-radius:99px;padding:7px 8px 7px 20px;font-weight:700;font-size:19px;line-height:1.15;max-width:calc(100vw - 28px)}#watchBar button{background:var(--rope);border-radius:99px;min-height:44px;padding:8px 20px}
+.watch[data-state=play] #watchBar{display:flex}.watch #pads,.watch #mult,.watch #stress,.watch #bMap{display:none!important}#gap{display:block;font-weight:700;font-size:18px}
+#runList{list-style:none;padding:0;display:grid;gap:10px;width:min(640px,100%)}#runList li{background:#fff;border-radius:var(--r2);padding:12px 18px 14px}#runList b,#runList span{display:block}#runList b{font-size:22px;line-height:1.15}.mini{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mini button{min-height:44px;padding:8px 16px;background:var(--ice);font-size:18px}
+.mine2{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.mine2 input{font:700 20px "Barlow Condensed",sans-serif;color:var(--ink);border:0;border-radius:99px;min-height:48px;padding:0 18px;width:190px;background:#fff;-webkit-user-select:text;user-select:text}#keepNote{font-size:18px;color:var(--blue);max-width:36em}#season h3{font-size:34px;margin-top:14px}
