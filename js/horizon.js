@@ -1,6 +1,6 @@
 // The real ridges around you, from a coarse grid of the ground for about 25 km. Pure. Drawn by render.js as flat layers, nearest last.
 // Past the edge of the grid there is nothing to show, so the last layer simply ends there.
-export const BANDS = [[8000, 24000], [2600, 8000], [450, 2600]];
+export const BANDS = [[13000, 24000], [7500, 13000], [4200, 7500], [2200, 4200], [1100, 2200], [450, 1100]];
 // Latitude and longitude to UTM zone 10 metres, good to about a metre here
 export function utm(lat, lon) {
   const a = 6378137, e = 0.00669437999014, k = 0.9996, r = Math.PI / 180, p = lat * r, s = Math.sin(p), c = Math.cos(p), t = Math.tan(p) ** 2, u = e / (1 - e), n = a / Math.sqrt(1 - e * s * s), C = u * c * c, A = c * (lon + 123) * r;

@@ -26,7 +26,7 @@ export class RealTerrain extends Terrain {
   // Wind side first, then the shape of the ground: more just under a ridge and in a gully, less on a rib or low on a long open face
   sheltered(g, x, z, w) {
     const dot = (-g.x * w.x - g.z * w.z) / (Math.hypot(g.x, g.z) || 1); if (!this.fine || x == null) return smooth(0.22, 0.6, dot); if (dot < -0.1) return 0;
-    const [ridge, gully] = this.drift(x, z, w), hollow = Math.max(0, gully); return Math.min(1, smooth(0.22 - 0.3 * hollow, 0.6 - 0.25 * hollow, dot) * clamp(0.5 + 0.5 * ridge + 0.4 * hollow + 0.55 * Math.min(0, gully), 0, 1));
+    const [ridge, gully] = this.drift(x, z, w), hollow = Math.max(0, gully); return Math.min(1, smooth(0.22 - 0.3 * hollow, 0.6 - 0.25 * hollow, dot) * clamp(0.68 + 0.45 * ridge + 0.4 * hollow + 0.6 * Math.min(0, gully), 0, 1));
   }
   // How close below a ridge (0 to 1) and how far into a gully (1) or out on a rib (-1), read off the ground every 8 m and blended between
   drift(x, z, w) {

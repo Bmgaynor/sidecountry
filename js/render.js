@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.min.js';
 import { STOCK, SWATCH } from './skier.js';
 import { RADIUS } from './safe.js';
-import { skyline } from './horizon.js';
+import { BANDS as SKY, skyline } from './horizon.js';
 import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
 import { CLEAR } from './weather.js';
 import { Pace } from './pace.js';
@@ -61,9 +61,10 @@ export class Renderer {
     layer(1500, -160, 330, 5, 0xc3d3ea, 0xa9bfe0, -2);
     layer(1200, -260, 300, 11, 0xc3d3ea, 0x8da9d3, -1);
     // The real ridges, on real terrain. Filled in by ridges() from where you stand
-    this.sham = this.far.children.slice(1); this.ranges = [[1500, 0xc3d3ea, 0xb4c7e6, -4], [1300, 0xb9cbe8, 0x9ab3da, -3], [1100, 0xa9bfe0, 0x7f9ccb, -2]].map(([rad, low, high, order]) => {
-      const S = 540, pos = new Float32Array((S + 1) * 6), col = [], idx = [], a = new T.Color(low), b = new T.Color(high); for (let i = 0; i <= S; i++) { const t = i / S * Math.PI * 2; pos.set([Math.sin(t) * rad, -900, Math.cos(t) * rad, Math.sin(t) * rad, -900, Math.cos(t) * rad], i * 6); col.push(a.r, a.g, a.b, b.r, b.g, b.b); if (i < S) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide, depthWrite: false })); m.renderOrder = order; m.frustumCulled = false; m.visible = false; m.userData = { col, rad }; this.far.add(m); return m;
+    this.sham = this.far.children.slice(1); const pale = new T.Color(0xc3d3ea), deep = new T.Color(0x6f8fc4); this.ranges = SKY.map((_, n) => {
+      // Three rows: the crest, a band of haze under it, and the foot far below
+      const S = 540, f = (n + 1) / SKY.length, rad = 1560 - n * 90, pos = new Float32Array((S + 1) * 9), col = [], idx = [], b = pale.clone().lerp(deep, 0.2 + 0.8 * f), a = pale.clone().lerp(deep, 0.35 * f); for (let i = 0; i <= S; i++) { const t = i / S * Math.PI * 2, x = Math.sin(t) * rad, z = Math.cos(t) * rad; pos.set([x, -900, z, x, -900, z, x, -900, z], i * 9); for (const c of [a, a, b]) col.push(c.r, c.g, c.b); if (i < S) for (const r of [0, 1]) { const q = i * 3 + r; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); } }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide, depthWrite: false })); m.renderOrder = n * 0.1 - 2.9; m.frustumCulled = false; m.visible = false; m.userData = { col, rad, rows: 3, drop: 60 + 110 * f }; this.far.add(m); return m;
     });
     this.scene.add(this.far);
   }
@@ -72,7 +73,7 @@ export class Renderer {
   ridges(p) {
     const g = this.horizon, on = !!g && !!this.t.real; if (this.realSky !== on) { this.realSky = on; for (const m of this.sham) m.visible = !on; for (const m of this.ranges) m.visible = on; this.seenFrom = null; } if (!on) return;
     const q = this.seenFrom; if (q && q.t === this.t && Math.hypot(p.x - q.x, p.z - q.z) < 60) return; this.seenFrom = { t: this.t, x: p.x, z: p.z }; const rows = skyline(g, this.t.meta, p.x, this.t.height(p.x, p.z) + 3, p.z);
-    this.ranges.forEach((m, n) => { const a = m.geometry.attributes.position, r = rows[n]; for (let i = 0; i < r.length; i++) a.array[i * 6 + 4] = r[i] <= -1 ? -900 : r[i] * m.userData.rad + 60; a.needsUpdate = true; });
+    this.ranges.forEach((m, n) => { const a = m.geometry.attributes.position, r = rows[n]; for (let i = 0; i < r.length; i++) { const y = r[i] <= -1 ? -900 : r[i] * m.userData.rad + 60; a.array[i * 9 + 7] = y; a.array[i * 9 + 4] = Math.max(-900, y - m.userData.drop); } a.needsUpdate = true; });
   }
   materials() {
     const m = this.snowMat = new T.MeshLambertMaterial({ color: 0xf1f5ff });
@@ -236,7 +237,7 @@ export class Renderer {
     this.w = w; this.murk.value = clamp(Math.max(w.cloud * 0.75, w.flat), 0, 1); const haze = new T.Color(FOG).lerp(new T.Color(0xbfc9d9), this.murk.value); this.scene.fog.color.copy(haze);
     const d = this.t.sun, low = this.dusk.value = d ? 1 - smooth(5, 16, d.high) : 0; this.sunDir.copy(d || SUN); if (d) this.sunDir.y = Math.max(0.07, this.sunDir.y); this.sunDir.normalize(); this.sun.position.copy(this.sunDir); this.thaw.value = this.t.thaw ? 1 : 0; this.sun.color.setHex(0xffecd0).lerp(new T.Color(0xff8a55), low); haze.lerp(new T.Color(0xd9b3bd), low); this.scene.fog.color.copy(haze);
     const pink = new T.Color(0xf2a98f), dusky = new T.Color(0x8f86b8), raw = haze.clone().convertLinearToSRGB(); this.haze.value.set(raw.r, raw.g, raw.b);
-    for (const m of this.far.children) if (m.userData.col) { const a = m.geometry.attributes.color, c = m.userData.col, h = [haze.r, haze.g, haze.b], k = clamp(w.cloud * 0.35 + w.flat, 0, 1), top = m.renderOrder === -1 ? dusky.clone().lerp(pink, 0.45) : pink, tip = [top.r, top.g, top.b]; for (let i = 0; i < c.length; i++) a.array[i] = lerp(lerp(c[i], (i / 3 | 0) % 2 ? tip[i % 3] : h[i % 3], low * 0.85), h[i % 3], k); a.needsUpdate = true; }
+    for (const m of this.far.children) if (m.userData.col) { const a = m.geometry.attributes.color, c = m.userData.col, h = [haze.r, haze.g, haze.b], k = clamp(w.cloud * 0.35 + w.flat, 0, 1), top = m.renderOrder === -1 ? dusky.clone().lerp(pink, 0.45) : pink, tip = [top.r, top.g, top.b]; for (let i = 0; i < c.length; i++) a.array[i] = lerp(lerp(c[i], (i / 3 | 0) % (m.userData.rows || 2) === (m.userData.rows || 2) - 1 ? tip[i % 3] : h[i % 3], low * 0.85), h[i % 3], k); a.needsUpdate = true; }
     const f = this.flakes, u = f.material.uniforms; f.visible = w.fall > 0; u.amt.value = clamp(w.fall * 1.15, 0, 1); u.blow.value.set(this.t.wind.x, this.t.wind.z).normalize().multiplyScalar(1 + w.fall * 3); this.open = w.flat;
   }
   // Flat light: no shadows, no far side of the valley. In the trees there is something dark to judge the snow against

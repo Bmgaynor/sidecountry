@@ -543,3 +543,20 @@ test('plan B: the last look uses what the climb showed, and judges using it, not
   for (const a of [0, 300]) for (const b of [0, 300]) for (const saw of [true, false]) for (const pick of ['a', 'b', 'down']) { const w = g(a, b, saw, pick); assert.ok(w.title && w.text.length > 40); assert.doesNotMatch(w.title + w.text, /undefined|NaN|null/); for (const how of ['caught', 'buried']) assert.equal(g(a, b, saw, pick, how), null); }
   const nws = json('nws-stevens.json').days, l = json('lines.json').find(q => q.id === 'licht-s'), t = new RealTerrain(l, grid(l.id), read(json('snotel-791.json').days, '2025-12-26', 0, nws['2025-12-26'])), w = weighUp(t, route(t, 'steep'), route(t, 'clean')); assert.ok(w.a > w.b);
 });
+test('the fine ground agrees with the survey, sharpens it, and marks its cliffs', () => {
+  const day = read(days, '2025-12-26', 0, nws['2025-12-26']); for (const l of lines) {
+    assert.equal(l.fine.step, 2); const g = grid(l.id), t = new RealTerrain(l, g, day, trees(l.id)), old = new RealTerrain(l, new Uint16Array(g), day, trees(l.id)); let n = 0, sum = 0, rocks = 0; assert.ok(t.fine && !old.fine);
+    for (let z = 20; z < l.length; z += 23) for (let x = -400; x <= 400; x += 23) { n++; sum += Math.abs(t.raw(x, z) - old.raw(x, z)); } assert.ok(sum / n < 0.6 && sum / n > 0.02, `${l.id} differs by ${sum / n}`);
+    for (let a = -8; a < 8; a++) for (let b = 1; b < l.length / 48; b++) for (const q of t.tile(a, b)) if (q.rock) { rocks++; assert.ok(!t.cliff(q.x, q.z)); assert.ok(Math.hypot(q.x, q.z) > 30, 'no rock on the start'); } if (l.id === 'licht-ne') assert.ok(rocks > 60, `${rocks}`);
+  }
+});
+test('wind loads the lee under a ridge and in gullies, spares ribs, and never the windward side', () => {
+  const t = new RealTerrain(lines[4], grid(lines[4].id), read(days, '2025-12-26', 0, nws['2025-12-26']), trees(lines[4].id)), w = { x: 0, z: 1 }, on = f => { t.raw = f; t.drifts = new Map(); return t; }, S = (x, z) => t.sheltered(t.grad(x, z), x, z, w), ground = t.raw; t.node = (i, j) => t.raw(i * 3, j * 3);
+  on((x, z) => 500 - 0.7 * Math.max(0, z - 100)); const crest = S(0, 120), low = S(0, 500); assert.ok(crest > low + 0.2, `${crest} ${low}`); assert.ok(low > 0.4, 'a long lee face is still suspect'); assert.equal(on((x, z) => 500 + 0.7 * z).sheltered(t.grad(0, 200), 0, 200, w), 0);
+  const plain = 500 - 0; on((x, z) => plain - 0.7 * z + 6 * Math.cos(x / 18)); const rib = S(0, 300), gully = S(18 * Math.PI, 300); assert.ok(gully > 0.8 && rib < 0.35, `${gully} ${rib}`); t.raw = ground;
+});
+test('the skyline is the real ground around the pass', async () => {
+  const m = json('horizon.json'), g = await unpackFine(readFileSync(data('horizon.fine')), m); for (const l of lines) assert.ok(Math.abs(ground(g, ...toUtm(...l.built.top)) * 3.2808 - l.topFt) < 200, l.id);
+  assert.ok(Math.abs(ground(g, ...toUtm(47.7451, -121.0890)) * 3.2808 - 4061) < 160, 'the highway at the pass'); assert.equal(ground(g, 0, 0), -1);
+  const rows = skyline(g, lines[0], 0, lines[0].topFt / 3.2808, 0); assert.ok(rows.every(r => r.length === 541 && Math.abs(r[0] - r[540]) < 0.01 && Math.max(...r) < 1.2)); assert.ok(Math.max(...rows[0]) > -0.05, 'there are peaks to see');
+});
