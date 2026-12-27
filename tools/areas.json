@@ -4,7 +4,8 @@
  "areas": [
   {"id": "stevens", "name": "Stevens Pass north side", "mountain": "stevens", "side": "left", "ll": [47.7590, -121.0960], "road": "US 2"},
   {"id": "yodelin", "name": "Yodelin", "mountain": "yodelin", "ll": [47.7655, -121.0570], "road": "US 2"},
-  {"id": "lichtenberg", "name": "Lichtenberg Mountain", "mountain": "lichtenberg", "side": "up", "at": "Lichtenberg Mountain", "road": "US 2"},
+  {"id": "lichtenberg", "name": "Lichtenberg", "mountain": "lichtenberg", "side": "", "at": "Lichtenberg Mountain", "road": "US 2"},
+  {"id": "mccausland", "name": "Mount McCausland", "mountain": "mccausland", "side": "left", "ll": [47.8035, -121.1110], "road": "US 2"},
   {"id": "nason", "name": "Nason Ridge", "at": "Rock Mountain", "near": [47.806, -120.96], "road": "US 2"},
   {"id": "jimhill", "name": "Jim Hill Mountain", "at": "Jim Hill Mountain", "road": "US 2"},
   {"id": "chiwaukum", "name": "Chiwaukum Mountains", "at": "Chiwaukum Mountains", "road": "US 2"},

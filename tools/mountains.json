@@ -44,5 +44,21 @@
    "licht-ne"
   ],
   "blurb": "Three faces off one summit ridge, and all of them are big."
+ },
+ {
+  "id": "mccausland",
+  "name": "Mount McCausland",
+  "center": [
+   47.7995,
+   -121.0985
+  ],
+  "half": 1900,
+  "view": 90,
+  "lines": [
+   "mcc-s",
+   "mcc-n",
+   "mcc-e"
+  ],
+  "blurb": "A small summit above Lake Valhalla. Sun on one side, shade on the other."
  }
 ]

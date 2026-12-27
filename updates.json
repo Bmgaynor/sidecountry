@@ -1,10 +1,22 @@
 {
   "next": [
-    "Three runs on Mount McCausland, above Lake Valhalla",
     "A groomed run and a rope line before the gate",
-    "A snowpack test before you drop in"
+    "A snowpack test before you drop in",
+    "Storm days: snowfall and flat light"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T09:05:00Z",
+      "version": "0.15",
+      "title": "Mount McCausland",
+      "done": [
+        "Three new runs off one small summit above Lake Valhalla, for ten in all",
+        "South side: short, steep and straight down to the lake",
+        "North bowl: 48° off the top, then a long mellow finish. The lidar stops partway, so 45% of its trees are estimated from a photo",
+        "East side: rolls and benches, and the easiest way down",
+        "A run with a stretch of 45° or more now always counts as Complex"
+      ]
+    },
     {
       "time": "2026-12-27T08:45:00Z",
       "version": "0.14",

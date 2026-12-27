@@ -53,7 +53,7 @@ for m in out['mountains']:
         r = dict(max=round(float(steep.max())), avg=round(math.degrees(math.atan((y[0] - y[-1]) / s[-1]))), over30=round(float(ds[p >= 30].sum() / ds.sum()), 2), over35=round(float(ds[p >= 35].sum() / ds.sum()), 2), open=round(float(1 - at(cv).mean()), 2), around=round(float(start.sum() / near.sum()), 2), cliff=round(float((near & (sl > 50)).sum() / near.sum()), 3), dropFt=round(float(y[0] - y[-1]) * FT), topFt=round(float(y[0]) * FT), lengthFt=round(float(s[-1]) * FT / 10) * 10,
                  faces=[round(float(v), 2) for v in octo], path=[[round(float(e)), round(float(n_))] for e, n_ in q[::4]])
         # Rating: the game's own rule, in the spirit of simple / challenging / complex terrain
-        r['rating'] = 'complex' if r['max'] >= 40 and r['around'] >= .4 or r['over35'] >= .3 or r['cliff'] >= .03 and r['around'] >= .3 else 'simple' if r['max'] < 32 and r['around'] < .2 else 'challenging'
+        r['rating'] = 'complex' if r['max'] >= 45 or r['max'] >= 40 and r['around'] >= .4 or r['over35'] >= .3 or r['cliff'] >= .03 and r['around'] >= .3 else 'simple' if r['max'] < 32 and r['around'] < .2 else 'challenging'
         out['runs'][i] = r; print(i, {k: v for k, v in r.items() if k != 'path'})
 for m in out['mountains']: winter(m, *T.transform(*m['center'][::-1]))
 json.dump(out, open('data/map/runs.json', 'w'), separators=(',', ':'))
