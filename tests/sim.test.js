@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { unpack as unpackFine } from '../js/fine.js';
+import { ground, skyline, utm as toUtm } from '../js/horizon.js';
 import { BONUS, RADIUS, safeAt, safeSpots } from '../js/safe.js';
 import { Partner } from '../js/partner.js';
 import { dial, loadedShare, loadedSides, sunOnRun, versus, versusText, weigh } from '../js/runs.js';
@@ -124,7 +126,8 @@ test('a line only goes down, and holding it pays', () => {
 const data = f => new URL('../data/' + f, import.meta.url), json = f => JSON.parse(readFileSync(data(f)));
 const lines = json('lines.json'), days = json('snotel-791.json').days, list = playable(days, '2026-12-26'), nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days;
 const trees = id => { const b = readFileSync(data(`lines/${id}.trees`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-const grid = id => { const b = readFileSync(data(`lines/${id}.u16`)); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const FINE = {}; for (const l of JSON.parse(readFileSync(data('lines.json')))) if (l.fine) FINE[l.id] = await unpackFine(readFileSync(data(`lines/${l.id}.fine`)), l.fine);
+const grid = id => { const b = readFileSync(data(`lines/${id}.u16`)); const g = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); if (FINE[id]) g.fine = FINE[id]; return g; };
 test('last winter: the brief never leaks the day, and the default is this date last year', () => {
   assert.equal(sameDayLastYear(list, '2026-12-26'), '2025-12-26'); assert.ok(list.length > 100);
   assert.ok(list.every(d => d <= '2026-11-26'), 'recent days must not be playable');

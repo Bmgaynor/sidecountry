@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.min.js';
 import { STOCK, SWATCH } from './skier.js';
 import { RADIUS } from './safe.js';
+import { skyline } from './horizon.js';
 import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
 import { CLEAR } from './weather.js';
 import { Pace } from './pace.js';
@@ -59,9 +60,20 @@ export class Renderer {
     };
     layer(1500, -160, 330, 5, 0xc3d3ea, 0xa9bfe0, -2);
     layer(1200, -260, 300, 11, 0xc3d3ea, 0x8da9d3, -1);
+    // The real ridges, on real terrain. Filled in by ridges() from where you stand
+    this.sham = this.far.children.slice(1); this.ranges = [[1500, 0xc3d3ea, 0xb4c7e6, -4], [1300, 0xb9cbe8, 0x9ab3da, -3], [1100, 0xa9bfe0, 0x7f9ccb, -2]].map(([rad, low, high, order]) => {
+      const S = 540, pos = new Float32Array((S + 1) * 6), col = [], idx = [], a = new T.Color(low), b = new T.Color(high); for (let i = 0; i <= S; i++) { const t = i / S * Math.PI * 2; pos.set([Math.sin(t) * rad, -900, Math.cos(t) * rad, Math.sin(t) * rad, -900, Math.cos(t) * rad], i * 6); col.push(a.r, a.g, a.b, b.r, b.g, b.b); if (i < S) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide, depthWrite: false })); m.renderOrder = order; m.frustumCulled = false; m.visible = false; m.userData = { col, rad }; this.far.add(m); return m;
+    });
     this.scene.add(this.far);
   }
 
+  // Redrawn every 60 m or so, because ridges sink behind each other as you drop
+  ridges(p) {
+    const g = this.horizon, on = !!g && !!this.t.real; if (this.realSky !== on) { this.realSky = on; for (const m of this.sham) m.visible = !on; for (const m of this.ranges) m.visible = on; this.seenFrom = null; } if (!on) return;
+    const q = this.seenFrom; if (q && q.t === this.t && Math.hypot(p.x - q.x, p.z - q.z) < 60) return; this.seenFrom = { t: this.t, x: p.x, z: p.z }; const rows = skyline(g, this.t.meta, p.x, this.t.height(p.x, p.z) + 3, p.z);
+    this.ranges.forEach((m, n) => { const a = m.geometry.attributes.position, r = rows[n]; for (let i = 0; i < r.length; i++) a.array[i * 6 + 4] = r[i] <= -1 ? -900 : r[i] * m.userData.rad + 60; a.needsUpdate = true; });
+  }
   materials() {
     const m = this.snowMat = new T.MeshLambertMaterial({ color: 0xf1f5ff });
     m.onBeforeCompile = s => {
@@ -468,7 +480,7 @@ export class Renderer {
     }
     this.reach.value = o.fly || o.title || o.closet ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
     this.cam.updateProjectionMatrix();
-    this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);
+    this.ridges(p); this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);
     this.gl.render(this.scene, this.cam);
   }
 }

@@ -84,6 +84,7 @@ export class PlanMap {
           const lit = Math.max(0, Math.min(1, 0.62 + 0.55 * (gx * 0.55 + 0.5 + gz * 0.42) * l)); let R = 236 * lit + 10, G = 242 * lit + 8, B = 251 * lit + 4;
           const q = this.shade ? BAND[band(s)] : ''; if (q) { const m = 0.62; R = R * (1 - m) + parseInt(q.slice(1, 3), 16) * m; G = G * (1 - m) + parseInt(q.slice(3, 5), 16) * m; B = B * (1 - m) + parseInt(q.slice(5, 7), 16) * m; }
           if (usePic && q) { R = parseInt(q.slice(1, 3), 16); G = parseInt(q.slice(3, 5), 16); B = parseInt(q.slice(5, 7), 16); }
+          if (t.fine && s > 55 && (i + j) % 3 === 0) { R = 20; G = 32; B = 46; }
           img.data.set([R, G, B, usePic ? (q ? 105 : 0) : 255], ((j - j0) * nx + i) * 4);
           // Contours by marching squares
           const lo = Math.ceil((Math.min(a, b, c, e) - zero) / step), hi = Math.floor((Math.max(a, b, c, e) - zero) / step);

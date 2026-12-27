@@ -170,7 +170,7 @@ export class Terrain {
     return clamp(angle * this.prime(g, x, z), 0, 1);
   }
   // How much slab the wind has left here, before counting the angle
-  prime(g, x, z) { const lee = this.lee(g); return lee && lee * this.patch(x, z) * this.danger.k; }
+  prime(g, x, z) { const lee = this.lee(g, x, z); return lee && lee * this.patch(x, z) * this.danger.k; }
   // Slab is patchy, even on a slope that is all one angle
   patch(x, z, s = this.s) { return smooth(-0.45, 0.25, noise(x / 75, z / 85, s + 11)); }
   treeDensity(x, z, n) {

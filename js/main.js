@@ -27,6 +27,7 @@ import { carryText, climbNotes, dayNow, grim as endedBadly, jot, judgeBoth, left
 import { DAY as FIRST, LITTLE, NEXT, OFFER, STEPS, callSay, drawSay, example, findSay, offered, sides, windSay } from './guide.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay } from './daily.js';
 import { FACE, PULLS, callText, logText, opinion, talkText } from './talk.js';
+import { unpack as unpackFine } from './fine.js';
 import { planText, signs, topText, weighUp } from './planb.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
@@ -45,7 +46,8 @@ async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
   const [lines, runs, snow, nws, obs] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} })), get('data/obs-stevens.json').catch(() => ({ days: {} }))]);
   st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.peaks = Object.fromEntries(runs.mountains.map(m => [m.id, m.name])); st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
-  st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
+  st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); const l = st.lines.find(q => q.id === id), G = new Uint16Array(g); if (l?.fine) { try { G.fine = await unpackFine(await get(`data/lines/${id}.fine`, 'arrayBuffer'), l.fine); } catch { /* an old browser keeps the 5 m ground */ } } st.trees[id] = t; st.grids[id] = G; };
+  Promise.all([get('data/horizon.json'), get('data/horizon.fine', 'arrayBuffer')]).then(([m, b]) => unpackFine(b, m)).then(g => { r.horizon = g; }).catch(() => { /* the drawn ridges stay */ });
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
   if (!st.list.includes(st.day)) st.day = sameDayLastYear(st.list, iso());
