@@ -1,9 +1,7 @@
 """Runs in GitHub Actions. Saves public data for the Stevens Pass zone into data/.
-Elevation: USGS 3DEP (public domain). Snow: NRCS SNOTEL station 791, Stevens Pass.
+Snow: NRCS SNOTEL station 791, Stevens Pass.
 Forecasts: National Weather Service Seattle zone forecast (public domain), from the Iowa Environmental Mesonet archive."""
 import json, os, sys, time, urllib.request, urllib.parse
-import numpy as np, rasterio
-from pyproj import Transformer
 from datetime import date
 def get(url, tries=6):
     for i in range(tries):
@@ -15,22 +13,6 @@ def get(url, tries=6):
 def once(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={'user-agent': 'sidecountry-game (github.com/Bmgaynor/sidecountry)'}), timeout=180) as r: return r.read()
 os.makedirs('data', exist_ok=True)
-BOX = [-121.16, 47.705, -121.02, 47.82]   # west, south, east, north. Change it and the terrain is fetched again.
-if not os.path.exists('data/stevens-5m.json') or json.load(open('data/stevens-5m.json')).get('box') != BOX:
-    T = Transformer.from_crs(4326, 32610, always_xy=True)
-    W, S, E, N = BOX; cell = 5
-    x0, y0 = T.transform(W, S); x1, y1 = T.transform(E, N)
-    x0, y0 = (int(v // 100 * 100) for v in (x0, y0)); w, h = int((x1 - x0) // cell), int((y1 - y0) // cell)
-    # USGS 1/3 arc-second bulk file: a cloud-optimised GeoTIFF, far steadier than the live image server
-    from rasterio.warp import reproject, Resampling
-    from rasterio.transform import from_origin
-    z = np.zeros((h, w), 'f4')
-    with rasterio.open('/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n48w122/USGS_13_n48w122.tif') as d:
-        win = d.window(W - .01, S - .01, E + .01, N + .01)
-        reproject(d.read(1, window=win), z, src_transform=d.window_transform(win), src_crs=d.crs, dst_transform=from_origin(x0, y0 + h * cell, cell, cell), dst_crs='EPSG:32610', resampling=Resampling.cubic)
-    print('dem', z.shape, z.min(), z.max()); assert z.shape == (h, w) and 500 < z.min() < z.max() < 2600
-    np.round(z * 10).astype('<u2').tofile('data/stevens-5m.u16')
-    json.dump(dict(box=BOX, epsg=32610, x0=x0, y1=y0 + h * cell, cell=cell, w=w, h=h, unit='decimetres, rows run north to south', source='USGS 3DEP, public domain'), open('data/stevens-5m.json', 'w'), indent=1)
 y = date.today().year; start = date(y - 2, 10, 1)
 # periodRef START: a value dated D is the reading at midnight as D begins. The default (END) would leak the day into its own morning brief.
 u = 'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?' + urllib.parse.urlencode(dict(stationTriplets='791:WA:SNTL', elements='SNWD,WTEQ,PREC,TAVG,TMAX,TMIN', duration='DAILY', periodRef='START', beginDate=str(start), endDate=str(date.today())))
