@@ -58,10 +58,11 @@
 <section id="map" aria-label="Map">
   <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" aria-label="Topographic map. Tap to read a slope."></canvas></div>
   <div id="mapSide">
-    <div class="mapTools"><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button></div>
+    <div class="mapTools"><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div>
     <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines</i><i class="ring">Safe spot</i><svg id="north" viewBox="0 0 24 30" width="24" height="30" aria-label="North"><path d="M12 1l6 12h-4v8h-4v-8H6z" fill="currentColor"/><text x="12" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg></div>
     <p id="mapWind"></p>
     <p id="spot" role="status"></p>
+    <div id="trk" hidden><p id="trkText"></p><div class="mini"><button id="trkUse" type="button">Make it my line</button><button id="trkDrop" type="button">Remove track</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p></div>
     <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapBack" type="button">Back</button></div>

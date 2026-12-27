@@ -13,6 +13,7 @@ import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
+import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
 export function bot(sim, careful) {
@@ -231,4 +232,26 @@ test('a partner follows, waits when asked, calls the loaded side and keeps quiet
   // Left and right are the skier's own, checked against the map
   const q = new Partner(s); let seen = 0; for (let z = 100; z < l.length - 100; z += 20) for (const x of [-120, -60, 0, 60, 120]) { q.sim = { p: { x, z }, heading: 0, speed: 9, nearest: 999 }; q.quiet = q.look = 0; const m = q.say(0.1); if (!m) continue; seen++; const side = k => [30, 45, 60].filter(d => spot(t, x + Math.sin(k) * d, z + Math.cos(k) * d).suspect).length >= 2; if (/^Loaded left/.test(m)) assert.ok(side(0.6) && !side(-0.6)); if (/^Loaded right/.test(m)) assert.ok(side(-0.6) && !side(0.6)); }
   assert.ok(seen > 3); q.sim = { ...q.sim, nearest: 50 }; q.quiet = q.look = 0; assert.equal(q.say(0.1), '');
+});
+
+test('a GPX track lands on the right run, in the right place', () => {
+  const lines = JSON.parse(readFileSync(new URL('../data/lines.json', import.meta.url))), l = lines.find(q => q.id === 'yodelin'), [a, b] = [l.built.top, l.built.bottom];
+  // Checked against PROJ
+  for (const [ll, en] of [[[47.758655, -121.094245], [642820.03, 5291235.03]], [[47.8075, -121.1005], [642217.96, 5296651.93]]]) { const q = utm(...ll); assert.ok(Math.hypot(q[0] - en[0], q[1] - en[1]) < 0.1, q.join()); }
+  const mid = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], pt = ([x, y], k = 'trkpt') => `<${k} lon="${y}" lat='${x}'><ele>1</ele></${k}>`;
+  // Up, then down: only the way down becomes the plan
+  const go = [...Array(41)].map((_, i) => mid(1 - i / 40)).concat([...Array(41)].map((_, i) => mid(i / 40)));
+  const o = parseGpx(`<?xml version="1.0"?><gpx creator="x"><metadata><name>Not this</name></metadata><trk><name><![CDATA[Dawn & <b>back</b>]]></name><trkseg>${go.map(p => pt(p)).join('\n')}</trkseg></trk></gpx>`);
+  assert.equal(o.name, 'Dawn & back'); assert.equal(bestRun(o, lines, 'skyline').id, 'yodelin');
+  const parts = place(o, l); assert.ok(Math.abs(lengthOf(parts) - 2 * l.length) < 30); for (const p of parts[0]) assert.ok(Math.abs(p.x) < 2);
+  const t = { real: true, half: 498, length: l.length, azimuth: 0, height: (x, z) => 1500 - z * 0.5, slopeOf: g => Math.atan(Math.hypot(g.x, g.z)) * 180 / Math.PI, lee: () => 0 };
+  const w = wayDown(parts, t); assert.equal(w[0].z, 22); assert.ok(w[w.length - 1].z > l.length - 5); for (let i = 1; i < w.length; i++) assert.ok(w[i].z > w[i - 1].z);
+  assert.match(trackText(o, parts, t), /27° at its steepest/);
+  assert.equal(wayDown(place({ ...o, segs: [o.segs[0].slice(0, 40)] }, l), t), null, 'a climb is not a way down');
+  // Routes count too, however far apart the points are
+  const rte = parseGpx(`<gpx><rte>${[a, b].map(p => pt(p, 'rtept')).join('')}</rte></gpx>`); assert.equal(rte.name, 'Your track'); assert.ok(Math.abs(lengthOf(place(rte, l)) - l.length) < 20);
+  // Somewhere else, or not a track at all
+  const far = parseGpx(`<gpx><trk><trkseg>${pt([46.85, -121.76])}${pt([46.86, -121.75])}</trkseg></trk></gpx>`); assert.equal(bestRun(far, lines, 'skyline'), null); assert.ok(nearest(far, lines).metres > 9e4);
+  for (const bad of ['', 'hello', '<gpx></gpx>', '<gpx><wpt lat="47" lon="-121"/></gpx>', '<gpx><trkseg><trkpt lat="999" lon="1"/><trkpt lat="x" lon="1"/></trkseg></gpx>', null]) assert.equal(parseGpx(bad), null);
+  assert.deepEqual(checkTrack(JSON.parse(JSON.stringify(o))), o); for (const bad of [null, {}, { name: 'x', segs: [[1, 2]] }, { name: 'x', segs: [[[1, 'a'], [1, 2]]] }]) assert.equal(checkTrack(bad), null);
 });

@@ -107,3 +107,5 @@ body:not(.real) #run{display:none}.runTop{display:flex;gap:14px;align-items:cent
 #safe{position:absolute;left:50%;top:calc(var(--t) + 58px);transform:translateX(-50%);display:none;align-items:center;gap:7px;background:var(--rope);color:var(--ink);border-radius:99px;padding:7px 14px;font-weight:700;font-size:19px;line-height:1;white-space:nowrap;text-shadow:none}#safe.on{display:flex}.watch #safe{display:none}
 .key{flex-wrap:wrap;row-gap:4px}.ring::before{content:'';display:inline-block;width:9px;height:9px;border:3px solid var(--ink);background:#fff;border-radius:50%;margin-right:5px;vertical-align:-2px}
 #bWait{display:none;position:fixed;left:50%;bottom:calc(var(--b) + 118px);transform:translateX(-50%);background:var(--rope);color:var(--ink);border-radius:99px;padding:0 22px;min-height:54px;white-space:nowrap;z-index:3}[data-state=play] #bWait{display:block}.touch #bWait{bottom:calc(var(--b) + 210px)}
+
+#trk{border-left:6px dotted var(--patrol);padding-left:12px;font-size:18px;line-height:1.25}#trk .mini{margin-top:7px}#trk .mini button{background:#dbe5f5;font-weight:700}

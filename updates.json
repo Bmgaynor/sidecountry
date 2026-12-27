@@ -1,10 +1,22 @@
 {
   "next": [
-    "More Stevens Pass lines",
-    "Open your own GPX track on the map",
+    "Three runs on Mount McCausland, above Lake Valhalla",
+    "A groomed run and a rope line before the gate",
     "A snowpack test before you drop in"
   ],
   "updates": [
+    {
+      "time": "2026-12-27T08:45:00Z",
+      "version": "0.14",
+      "title": "Bring your own track",
+      "done": [
+        "Tap Open GPX on the topo map to lay a track from your watch, onX, Gaia, CalTopo or Strava over the terrain",
+        "The game finds the run your track crosses and opens that map for you",
+        "See how steep your way down was, and how much of it would be suspect on the day you picked",
+        "Tap Make it my line to plan with it and ski it",
+        "The file stays on your device"
+      ]
+    },
     {
       "time": "2026-12-27T07:55:00Z",
       "version": "0.13",

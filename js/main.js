@@ -13,6 +13,7 @@ import { HATS, PACKS, PACK_NOTE, SWATCH, parse, surprise } from './skier.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { PlanMap } from './planmap.js';
+import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
 const store = { get(k) { try { return localStorage.getItem('sidecountry.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('sidecountry.' + k, v); } catch { /* private mode */ } } };
@@ -117,6 +118,16 @@ function closeMap(go) {
   if (state !== 'map' || map.climbing) return;
   if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); map.climb((how, up) => { climb = up; if (how === 'top') drop(); else endDay(how); }); return; }
   climb = null; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) drop(); else setState(mapFrom); }
+// Your own GPX track. It stays in this browser: not in backups, and never sent.
+const say = t => { map.pick = null; map.draw(); $('spot').textContent = t; };
+async function openGpx(f) {
+  let o = null; try { if (f.size < 3e7) o = parseGpx(await f.text()); } catch { /* unreadable */ } if (state !== 'map' || map.climbing) return;
+  if (!o) { say('No track in that file. Export a GPX track or route and try again.'); return; }
+  const b = bestRun(o, st.lines, st.line); if (!b) { const q = nearest(o, st.lines), mi = q.metres / 1609.34; say(`${o.name} does not cross any run in the game. ${mi < 30 ? `It gets within ${mi < 1 ? 'a mile' : `${Math.round(mi)} miles`} of ${q.name}.` : 'It is a long way from Stevens Pass.'}`); return; }
+  store.set('gpx', JSON.stringify(o)); map.track = o;
+  if (b.id !== st.line) { try { await st.fetch(b.id); } catch { say('That run did not load. Try again.'); return; } if (state !== 'map') return; rival = null; st.line = b.id; title(); openMap(); say(`Your track is on ${sim.t.meta.name}, so here is that map.`); return; }
+  map.setTrack(o); map.setMode('look'); say('');
+}
 function newDay(n) { const i = st.list.indexOf(st.day) + n; if (st.list[i]) { st.day = st.list[i]; title(); } }
 function newZone() { if (st.on) { st.day = st.list[Math.floor(Math.random() * st.list.length)]; title(); return; } seed = 1 + Math.floor(Math.random() * 99999); history.replaceState(null, '', '?seed=' + seed); title(); }
 const coarse = matchMedia('(pointer: coarse)').matches; body.classList.toggle('touch', coarse);
@@ -201,7 +212,7 @@ function opened() {
 }
 const FILE = /^(runs|log|skier|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
-  const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.')) o.data[k.slice(12)] = localStorage.getItem(k); }
+  const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 async function restore(f) {
@@ -297,6 +308,8 @@ if (r) {
   $('go').onclick = () => { climb = null; rival = null; drop(); }; $('new').onclick = () => { rival = null; newZone(); }; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = () => { rival = null; newZone(); }; $('resume').onclick = () => pause(false); $('quit').onclick = () => { rival = null; title(); }; $('bPause').onclick = () => pause(true);
   map.save = (t, pts, ups) => { if (st.on && t.real) store.set('plan.' + t.meta.id, JSON.stringify([pts, ups].map(a => a.map(p => [Math.round(p.x), Math.round(p.z)])))); };
   map.recall = t => { if (!t.real) return null; try { const [p, u] = JSON.parse(store.get('plan.' + t.meta.id)).map(a => a.slice(0, 200).map(([x, z]) => { if (!Number.isFinite(x + z) || Math.abs(x) > t.half || z > t.length + 1 || z < -30) throw 0; return { x, z }; })); return p.length && u.length ? { pts: p, ups: u } : null; } catch { return null; } };
+  try { map.track = checkTrack(JSON.parse(store.get('gpx'))); } catch { map.track = null; }
+  $('mGpx').onclick = () => $('gpxFile').click(); $('gpxFile').onchange = e => { if (e.target.files[0]) openGpx(e.target.files[0]); e.target.value = ''; }; $('trkDrop').onclick = () => { store.set('gpx', ''); map.setTrack(null); map.draw(); };
   $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };

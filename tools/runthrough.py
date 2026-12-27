@@ -1,6 +1,6 @@
 """The run-through: one whole day on every run, the way a player does it. Map, plan, climb, ski, verdict, log.
 Usage: python3 tools/runthrough.py [run id ...]. Set SHOTS=1 to refresh the pictures on the how-to page."""
-import asyncio, io, json, os, sys
+import asyncio, io, json, math, os, sys
 from PIL import Image
 from stage import BOT, OUT, ROOT, SKI, URL, check, finish, stage
 RUNS = sys.argv[1:] or [l['id'] for l in json.load(open(f'{ROOT}/data/lines.json'))]; HOME = {r: m['id'] for m in json.load(open(f'{ROOT}/data/map/runs.json'))['mountains'] for r in m['lines']}; DAY = '2025-12-26'
@@ -45,6 +45,17 @@ async def main():
             if st == 'over':   # the climb ended the day, so ski this run once anyway
                 await pg.evaluate(f'window.__hold=true;window.__bot={BOT};__game.drop()'); r = await pg.evaluate(SKI, 420); check(r[1] in ('road', 'buried'), f'without the climb the run ends ({r[1]}, {r[2]} s, {r[3]} points)'); await pg.wait_for_timeout(1500)
             check(await pg.evaluate("JSON.parse(localStorage['sidecountry.log']).length") == i + 1, 'the season log has it'); await pg.evaluate('window.__hold=false')
+        # Your own GPX track: opened, moved to the run it belongs on, turned into a plan, taken away again
+        print('gpx'); L = {l['id']: l for l in json.load(open(f'{ROOT}/data/lines.json'))}; t, b = (L['yodelin']['built'][k] for k in ('top', 'bottom'))
+        def gpx(name, pts): f = f'{OUT}/{name}.gpx'; open(f, 'w').write('<gpx><trk><name>Dawn lap</name><trkseg>' + ''.join(f'<trkpt lat="{y:.6f}" lon="{x:.6f}"></trkpt>' for y, x in pts) + '</trkseg></trk></gpx>'); return f
+        way = [(t[0] + (b[0] - t[0]) * f + .0006 * math.sin(f * 9), t[1] + (b[1] - t[1]) * f) for f in [i / 60 for i in range(61)]]
+        await pg.goto('about:blank'); await pg.goto(f'{URL}index.html?line=skyline&day={DAY}'); await pg.wait_for_function('window.__game'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]')
+        async with pg.expect_file_chooser() as fc: await pg.click('#mGpx')
+        await (await fc.value).set_files(gpx('far', [(46.85, -121.76), (46.86, -121.75)])); await pg.wait_for_function("document.getElementById('spot').textContent.includes('does not cross')"); check(not await pg.is_visible('#trk'), 'a track from somewhere else is turned down, with a reason')
+        await pg.set_input_files('#gpxFile', gpx('lap', way[::-1] + way)); await pg.wait_for_function("__game.sim.t.meta.id==='yodelin'&&__game.state==='map'"); await pg.wait_for_selector('#mapBase[data-ready]')
+        check('Your track is on Yodelin' in await pg.inner_text('#spot') and 'Dawn lap' in await pg.inner_text('#trkText'), 'a GPX track opens the run it crosses'); await pg.evaluate("document.getElementById('mapBox').scrollTop=0"); await snap(pg, 'gpx')
+        await pg.click('#trkUse'); check(await pg.evaluate('__game.map.pts.length>2&&__game.map.pts.at(-1).z>800') and await pg.is_visible('#lineBox'), 'and becomes the planned line'); await pg.screenshot(path=f'{OUT}/run_gpxplan.png')
+        await pg.reload(); await pg.wait_for_function('window.__game'); await pg.click('#plan'); check(await pg.is_visible('#trk'), 'the track is still there after a reload'); await pg.click('#trkDrop'); check(not await pg.is_visible('#trk') and not await pg.evaluate("localStorage['sidecountry.gpx']"), 'and gone when removed')
         # Saved lines: listed, watched, raced, sent to a friend, backed up
         print('saved lines'); n = await pg.evaluate('__game.runs().length'); check(n == len(RUNS), f'{n} runs saved'); await pg.goto('about:blank'); await pg.goto(URL + 'index.html'); await pg.wait_for_function('window.__game')
         await pg.click('#log'); check(await pg.locator('#runList li').count() == n, 'saved lines survive a reload'); await pg.fill('#who', 'Tester'); await pg.locator('#who').blur(); await pg.evaluate("document.getElementById('season').scrollTop=0"); await snap(pg, 'lines')
