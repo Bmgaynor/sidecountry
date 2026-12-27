@@ -13,7 +13,7 @@ async def main():
         pg = await page('phone')
         for i, run in enumerate(RUNS):
             star = run == 'skyline' or len(RUNS) == 1; print(run)
-            await pg.goto('about:blank'); await pg.goto(f'{URL}map/index.html?day={DAY}#{HOME[run]}/{run}'); await pg.wait_for_selector('#stage[data-ready]')
+            await pg.goto('about:blank'); await pg.goto(f'{URL}map/index.html?day={DAY}#{HOME[run]}/{run}'); await pg.evaluate("localStorage['sidecountry.guide']='no'"); await pg.wait_for_selector('#stage[data-ready]')
             check(await pg.locator('#run .btn.main').count() == 1, 'the map offers this run')
             if run == 'licht-s' or star: await pg.wait_for_timeout(700); await pg.evaluate("document.getElementById('mName').scrollIntoView()"); await snap(pg, 'pick')
             await pg.click('#run .btn.main'); await pg.wait_for_function('window.__game')

@@ -1,8 +1,9 @@
-// A trip report: one picture of the day to save or send. Drawn here, on the device. Nothing is uploaded.
+// Trip reports: one picture of a day, or of two days in a row, to save or send. Drawn here, on the device. Nothing is uploaded.
 import { CELL } from './terrain.js';
 import { BANDS } from './settings.js';
 import { FT, band } from './plan.js';
-import { exposure, thin } from './second.js';
+import { exposure, thin, unflat } from './second.js';
+import { noteText, warns, weekday } from './weekend.js';
 export const W = 1080; const INK = '#14202e', FAT = '"Bagel Fat One","Barlow Condensed",sans-serif', COND = '"Barlow Condensed","Arial Narrow",sans-serif', TONE = { 1: '#5fb85b', 2: '#fadb40', 3: '#f58c21', 4: '#c9261f', 5: INK };
 // Words onto lines no wider than `wide`. `size` measures a string. Pure
 export function wrap(text, wide, size) {
@@ -28,24 +29,65 @@ function hill(t, bands) {
   }
   g.putImageData(img, 0, 0); return c;
 }
+// The brushes both reports share
+const brush = c => {
+  const g = c.getContext('2d'), font = (s, f = COND, w = 500) => { g.font = `${f === FAT ? 400 : w} ${s}px ${f}`; }, size = s => g.measureText(s).width;
+  return { g, font, size, say: (text, x, y, wide, gap, max = 9) => { const l = wrap(text, wide, size).slice(0, max); l.forEach((s, i) => g.fillText(s, x, y + i * gap)); return y + l.length * gap; }, card: (x, y, w, h, color, r = 34) => { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); } };
+};
+const M = 56;
+function banner({ g, font, size }, H, name, under) {
+  g.fillStyle = '#e4ecf9'; g.fillRect(0, 0, W, H); g.fillStyle = '#2f5fc4'; g.fillRect(0, 0, W, 214); g.fillStyle = '#e4ecf9'; g.beginPath(); g.moveTo(0, 226); g.lineTo(0, 200); g.bezierCurveTo(250, 160, 420, 226, 640, 200); g.bezierCurveTo(820, 178, 960, 176, W, 206); g.lineTo(W, 226); g.fill();
+  g.fillStyle = '#f3f7ff'; g.textBaseline = 'alphabetic'; let s = 78; do font(s -= 2, FAT); while (size(name) > W - M * 2); g.fillText(name, M, 98); font(36, COND, 700); g.fillText(under, M, 148);
+}
+// The map with the way up and down, keeping its shape inside a box. Answers with its size and what the lines on it mean
+function chart(g, t, x0, top, bw, bh, up, down, bands) {
+  const k = Math.min(bw / (t.half * 2), bh / t.length), mw = t.half * 2 * k, mh = t.length * k, X = p => x0 + (p.x + t.half) * k, Z = p => top + p.z * k;
+  g.save(); g.beginPath(); g.roundRect(x0, top, mw, mh, 26); g.clip(); g.imageSmoothingEnabled = true; g.drawImage(hill(t, bands), x0, top, mw, mh); g.lineJoin = g.lineCap = 'round';
+  const line = (pts, color, w, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p), Z(p)) : g.moveTo(X(p), Z(p)))); g.setLineDash(dash); g.strokeStyle = color; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
+  line(up, '#fff', 9); line(up, '#23508f', 5, [12, 9]); line(down, '#fff', 11); line(down, INK, 6); const bad = [...exposure(t, down).parts, ...exposure(t, up, 170).parts]; for (const p of bad) { line(p, INK, 9); g.lineCap = 'butt'; line(p, '#f4c430', 9, [8, 8]); g.lineCap = 'round'; } g.restore();
+  return { mw, mh, marks: [down.length > 1 && 'Solid: down.', up.length > 1 && 'Dashed: up.', bad.length && 'Striped: suspect slopes.'].filter(Boolean) };
+}
+// The verdict, along the bottom. Answers with where it ends
+function ruling({ g, font, size, card }, cy, { title, text, good, foot = '', lump }) {
+  const fg = good === false ? '#fff' : INK, cw = W - M * 2 - 72 - (lump ? 190 : 0); font(34); const lines = wrap(text, cw, size).slice(0, 6), ch = 132 + lines.length * 41 + (foot ? 50 : 4); card(M, cy, W - M * 2, ch, good === false ? '#d8432a' : good ? '#cfe8c9' : '#fff');
+  g.fillStyle = fg; let s = 54; do font(s -= 2, FAT); while (size(title) > cw); g.fillText(title, M + 36, cy + 76); font(34); lines.forEach((l, i) => g.fillText(l, M + 36, cy + 128 + i * 41)); font(34, COND, 700); g.fillText(foot, M + 36, cy + 128 + lines.length * 41 + 14); if (lump) g.drawImage(lump, W - M - 196, cy + ch / 2 - 70, 170, 170 * lump.height / lump.width); return cy + ch;
+}
+function small({ g, font }, H, warn) { g.fillStyle = '#34507a'; font(27, COND, 700); g.fillText(warn, M, H - 38); font(25); g.fillText('Terrain: USGS. Snow: USDA SNOTEL. Weather: National Weather Service.', M, H - 74); }
 // what: reportText()'s answer plus { good, trail, up, lump }. `lump` is a loaded picture of him, or nothing on a grim day
 // Drawn twice when the first go shows that the words need a taller or shorter picture
 export function drawReport(c, t, what, alt = false, H = 1440) {
-  c.width = W; c.height = H; const g = c.getContext('2d'), M = 56, font = (s, f = COND, w = 500) => { g.font = `${f === FAT ? 400 : w} ${s}px ${f}`; }, size = s => g.measureText(s).width;
-  const say = (text, x, y, wide, gap, max = 9) => { const l = wrap(text, wide, size).slice(0, max); l.forEach((s, i) => g.fillText(s, x, y + i * gap)); return y + l.length * gap; }, card = (x, y, w, h, color) => { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, 34); g.fill(); };
-  g.fillStyle = '#e4ecf9'; g.fillRect(0, 0, W, H); g.fillStyle = '#2f5fc4'; g.fillRect(0, 0, W, 214); g.fillStyle = '#e4ecf9'; g.beginPath(); g.moveTo(0, 226); g.lineTo(0, 200); g.bezierCurveTo(250, 160, 420, 226, 640, 200); g.bezierCurveTo(820, 178, 960, 176, W, 206); g.lineTo(W, 226); g.fill();
-  g.fillStyle = '#f3f7ff'; g.textBaseline = 'alphabetic'; let s = 78; do font(s -= 2, FAT); while (size(what.name) > W - M * 2); g.fillText(what.name, M, 98); font(36, COND, 700); g.fillText(`${what.date}, Stevens Pass zone`, M, 148);
-  // The map keeps its shape inside its box
-  const top = 246, bw = 520, bh = 700, k = Math.min(bw / (t.half * 2), bh / t.length), mw = t.half * 2 * k, mh = t.length * k, x0 = M, X = p => x0 + (p.x + t.half) * k, Z = p => top + p.z * k;
-  g.save(); g.beginPath(); g.roundRect(x0, top, mw, mh, 26); g.clip(); g.imageSmoothingEnabled = true; g.drawImage(hill(t, alt ? BANDS.alt : BANDS.stock), x0, top, mw, mh); g.lineJoin = g.lineCap = 'round';
-  const line = (pts, color, w, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p), Z(p)) : g.moveTo(X(p), Z(p)))); g.setLineDash(dash); g.strokeStyle = color; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
-  const up = thin(what.up || []), down = thin(what.trail || []); line(up, '#fff', 9); line(up, '#23508f', 5, [12, 9]); line(down, '#fff', 11); line(down, INK, 6); const bad = [...exposure(t, down).parts, ...exposure(t, up, 170).parts]; for (const p of bad) { line(p, INK, 9); g.lineCap = 'butt'; line(p, '#f4c430', 9, [8, 8]); g.lineCap = 'round'; } g.restore();
-  g.fillStyle = '#34507a'; font(26); const bits = [down.length > 1 && 'Solid: down.', up.length > 1 && 'Dashed: up.', bad.length && 'Striped: suspect slopes.'].filter(Boolean).join(' '); if (bits) say(bits, M, top + mh + 34, mw, 30, 2);
+  c.width = W; c.height = H; const b = brush(c), { g, font, size, say, card } = b; banner(b, H, what.name, `${what.date}, Stevens Pass zone`);
+  const top = 246, { mw, mh, marks } = chart(g, t, M, top, 520, 700, thin(what.up || []), thin(what.trail || []), alt ? BANDS.alt : BANDS.stock);
+  g.fillStyle = '#34507a'; font(26); const bits = marks.join(' '); if (bits) say(bits, M, top + mh + 34, mw, 30, 2);
   // Beside it: the morning, then the day
   const rx = M + mw + 40, rw = W - M - rx; let y = top + 34; g.fillStyle = INK; font(38, FAT); g.fillText('That morning', rx, y); y += 26; font(36, COND, 800); const dw = size(what.danger) + 44; card(rx, y, dw, 54, TONE[what.level]); g.fillStyle = what.level > 3 ? '#fff' : INK; g.fillText(what.danger, rx + 22, y + 39); y += 88; g.fillStyle = '#34507a'; font(27); y = say(what.by, rx, y, rw, 30) + 12; g.fillStyle = INK; font(33); y = say(what.brief, rx, y, rw, 39) + 40;
   font(38, FAT); g.fillText('What it did', rx, y); y += 46; font(33); y = say(what.did, rx, y, rw, 39);
   // The call
-  const cy = Math.max(top + mh + (bits ? 84 : 24), y), fg = what.good === false ? '#fff' : INK, cw = W - M * 2 - 72 - (what.lump ? 190 : 0); font(34); const lines = wrap(what.text, cw, size).slice(0, 5), ch = 132 + lines.length * 41 + 50; card(M, cy, W - M * 2, ch, what.good === false ? '#d8432a' : what.good ? '#cfe8c9' : '#fff');
-  g.fillStyle = fg; font(52, FAT); g.fillText(what.title, M + 36, cy + 76); font(34); lines.forEach((l, i) => g.fillText(l, M + 36, cy + 128 + i * 41)); font(34, COND, 700); g.fillText(what.foot, M + 36, cy + 128 + lines.length * 41 + 14); if (what.lump) g.drawImage(what.lump, W - M - 196, cy + ch / 2 - 70, 170, 170 * what.lump.height / what.lump.width);
-  g.fillStyle = '#34507a'; font(27, COND, 700); g.fillText(what.warn, M, H - 38); font(25); g.fillText('Terrain: USGS. Snow: USDA SNOTEL. Weather: National Weather Service.', M, H - 74); const fit = Math.round(cy + ch + 144); if (H === 1440 && fit !== H) drawReport(c, t, what, alt, fit);
+  const end = ruling(b, Math.max(top + mh + (bits ? 84 : 24), y), what), fit = Math.round(end + 144); small(b, H, what.warn); if (H === 1440 && fit !== H) drawReport(c, t, what, alt, fit);
+}
+const HOW = { road: 'Skied it', home: 'Stayed home', turned: 'Turned around', caught: 'Caught on the climb', buried: 'Buried' };
+// The words for a finished trip: `q` is the trip, `both` what judgeBoth() made of it, `ts` the two terrains. Pure
+export function tripText(q, both, ts, nameOf = id => id) {
+  const day = (d, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(d + 'T00:00:00Z')), long = { weekday: 'long', month: 'long', day: 'numeric' }, notes = [...q.notes].sort((a, b) => warns(b) - warns(a));
+  return {
+    name: 'Two days in a row', date: `${day(q.days[0], long)} and ${day(q.days[1], { ...long, year: 'numeric' })}`, first: weekday(q.days[0]),
+    days: q.calls.map((c, i) => ({ head: day(q.days[i], { weekday: 'long' }), run: ts[i].meta.name, danger: ts[i].dayInfo.danger.name, level: ts[i].dayInfo.danger.level, by: ts[i].dayInfo.danger.mine ? 'My own rating.' : "The game's estimate.", turned: `Turned out ${ts[i].dayInfo.reveal.name}.`, title: c.title || HOW[c.how], how: c.title ? HOW[c.how] : '', good: c.good, up: unflat(c.up, ts[i]), trail: unflat(c.way, ts[i]) })),
+    notes: notes.slice(0, 4).map(n => ({ bad: warns(n), text: (n.line === q.calls[0].line ? '' : `${nameOf(n.line)}: `) + noteText(n) })), title: both.title, text: both.text, good: both.good,
+    warn: 'Sidecountry. Game only. Not for trip planning. Past days, not today. Real forecast: nwac.us',
+  };
+}
+// what: tripText()'s answer plus { lump }. Two maps side by side, what the first day showed, and one verdict
+export function drawTrip(c, ts, what, alt = false, H = 1700) {
+  c.width = W; c.height = H; const b = brush(c), { g, font, size, say, card } = b, bw = 468, top = 346, X = [M, W - M - bw], tall = Math.max(...ts.map(t => Math.min(620, t.length * bw / (t.half * 2)))), marks = new Set(); banner(b, H, what.name, `${what.date}, Stevens Pass`);
+  let y = top + tall, low = 0; what.days.forEach((d, i) => {
+    const x = X[i]; g.fillStyle = INK; font(42, FAT); g.fillText(d.head, x, 270); g.fillStyle = '#34507a'; let s = 34; do font(--s, COND, 700); while (size(d.run) > bw); g.fillText(d.run, x, 316);
+    const m = chart(g, ts[i], x, top, bw, 620, d.up, d.trail, alt ? BANDS.alt : BANDS.stock); m.marks.forEach(k => marks.add(k));
+  });
+  if (marks.size) { g.fillStyle = '#34507a'; font(26); g.fillText(['Solid: down.', 'Dashed: up.', 'Striped: suspect slopes.'].filter(k => marks.has(k)).join(' '), M, y + 36); y += 36; }
+  what.days.forEach((d, i) => {
+    const x = X[i]; let q = y + 28; font(34, COND, 800); const dw = size(d.danger) + 40; card(x, q, dw, 52, TONE[d.level], 26); g.fillStyle = d.level > 3 ? '#fff' : INK; g.fillText(d.danger, x + 20, q + 38); g.fillStyle = '#34507a'; font(26); g.fillText(d.by, x + dw + 14, q + 35); q += 90; g.fillStyle = INK; font(32); q = say(d.turned, x, q, bw, 38) - 14;
+    font(34, FAT); const l = wrap(d.title, bw - 48, size), h = 34 + l.length * 40 + (d.how ? 36 : 0); card(x, q, bw, h, d.good === false ? '#d8432a' : d.good ? '#cfe8c9' : '#fff', 24); g.fillStyle = d.good === false ? '#fff' : INK; l.forEach((s, n) => g.fillText(s, x + 24, q + 48 + n * 40)); font(28); g.fillText(d.how, x + 24, q + 46 + l.length * 40); low = Math.max(low, q + h);
+  });
+  y = low + 62; if (what.notes.length) { g.fillStyle = INK; font(38, FAT); g.fillText(`Noticed on ${what.first}`, M, y); y += 20; for (const n of what.notes) { font(30); const l = wrap(n.text, W - M * 2 - 48, size), h = 26 + l.length * 36; card(M, y, W - M * 2, h, n.bad ? '#f4c430' : '#fff', 22); g.fillStyle = INK; l.forEach((s, i) => g.fillText(s, M + 24, y + 42 + i * 36)); y += h + 10; } y += 24; } else y -= 28;
+  const fit = Math.round(ruling(b, y, what) + 144); small(b, H, what.warn); if (H === 1700 && fit !== H) drawTrip(c, ts, what, alt, fit);
 }

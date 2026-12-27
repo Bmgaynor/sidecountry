@@ -20,6 +20,6 @@
 .sheet{background:#fff;border-radius:var(--r1);padding:20px 22px}
 .foot2{margin-top:64px;padding-top:22px;padding-bottom:34px;font-size:18px;color:var(--blue)}.foot2 p+p{margin-top:8px}.foot2 strong{color:var(--ink)}.foot2 .links{display:flex;flex-wrap:wrap;gap:4px 22px;margin-bottom:14px;font-size:20px}.foot2 .links a{padding:8px 0;color:var(--ink)}
 .lump .eyes{transform-box:fill-box;transform-origin:center}@media(prefers-reduced-motion:no-preference){.lump .eyes{animation:blink 5.2s infinite}.lump{transform-origin:50% 100%}.lump.hop{animation:hop .45s}}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}@keyframes hop{35%{transform:translateY(-10px) scale(.97,1.05)}70%{transform:scale(1.04,.95)}}
-@media(max-width:560px){.nav{gap:2px;font-size:18px}.nav a{padding:9px 11px}.nav a[href*="log/"]{display:none}}
+@media(max-width:560px){.nav{gap:2px;font-size:18px}.nav a{padding:9px 11px}.nav a:first-child{font-size:22px}.nav a[href*="log/"]{display:none}}
 /* Clear slope colors, from Settings. Shared by the game and the big map */
 .alt .a27{background:#ffe680;color:var(--ink)}.alt .a30{background:#5fb3e6;color:var(--ink)}.alt .a35{background:#1f5fbf;color:#fff}.alt .a45{background:#1a1236;color:#fff}

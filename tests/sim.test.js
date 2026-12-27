@@ -24,8 +24,9 @@ import { IDLE, fresh, readPad } from '../js/pad.js';
 import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
 import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/second.js';
-import { reportText, wrap } from '../js/report.js';
+import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
+import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, sides, windSay } from '../js/guide.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
 
 // A bot that looks ahead for trees, and optionally avoids loaded slopes.
@@ -482,8 +483,25 @@ test('two days in a row: notes carry over, both calls are judged, and a grim day
   const keep = { ...q, notes, calls: [call('home', null)] }; assert.deepEqual(parseTrip(JSON.stringify(keep), list), keep); for (const bad of ['', 'null', '{}', '[]', '{"days":["x","y"],"notes":[],"calls":[]}', JSON.stringify({ ...keep, days: ['2025-12-27', '2025-12-30'] }), JSON.stringify({ ...keep, calls: [{ how: 'flew' }] })]) assert.equal(parseTrip(bad, list), null);
   const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, D = d => read(days, d, 0, nws[d]); assert.match(carryText(D('2025-12-22'), D('2025-12-23'), [1, 0, 0, 0, 0, 0, 0, 0]), /wind has moved.*Monday/);
 });
+test('the two-day report: both days dated, warnings first, and saved lines checked', () => {
+  const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, D = d => read(days, d, 0, nws[d]), line = id => json('lines.json').find(l => l.id === id), a = D('2025-12-22'), b = D('2025-12-23'), list = playable(days, '2027-02-01');
+  const ts = [new RealTerrain(line('licht-s'), grid('licht-s'), a), new RealTerrain(line('skyline'), grid('skyline'), b, null, 0, leftover(a))], n = (kind, l) => ({ kind, line: l, x: 1, z: 2, aspect: 'east', ft: 5000 });
+  const q = { ...startTrip('2025-12-22'), notes: [n('solid', 'licht-s'), n('hollow', 'skyline'), n('crack', 'licht-s')], calls: [{ line: 'licht-s', how: 'road', good: false, name: 'Considerable', title: 'Too close', hour: 0, way: [0, 22, 30, 300, 0, 900], up: [0, 900, 0, 6] }, { line: 'skyline', how: 'home', good: true, name: 'Considerable' }] };
+  assert.deepEqual(parseTrip(JSON.stringify(q), list), q, 'lines survive a reload'); for (const bad of [{ way: [1, 2, 3] }, { way: 'x' }, { up: [1, null] }, { hour: 'late' }, { title: 7 }]) assert.equal(parseTrip(JSON.stringify({ ...q, calls: [{ ...q.calls[0], ...bad }] }), list), null);
+  const w = tripText(q, judgeBoth(q), ts, id => line(id).name); assert.equal(w.date, 'Monday, December 22 and Tuesday, December 23, 2025'); assert.match(w.warn, /Game only. Not for trip planning.*not today.*nwac/); assert.equal(w.days[0].trail.length, 3); assert.equal(w.days[1].trail.length, 0); assert.equal(w.days[1].title, 'Stayed home'); assert.equal(w.days[1].how, '');
+  assert.ok(w.notes[0].bad && w.notes[1].bad && !w.notes[2].bad, 'warnings come first'); assert.ok(w.notes.some(k => /^Cracks/.test(k.text))); assert.ok(w.notes.some(k => /^Skyline/.test(k.text)), 'notes from another run say so'); assert.doesNotMatch(JSON.stringify(w), /undefined|NaN/);
+});
 test('signs on the climb become notes that say which way the slope faced', () => {
   const nws = json('nws-stevens.json').days, d = read(json('snotel-791.json').days, '2025-12-26', 0, nws['2025-12-26']); let n = 0;
   for (const l of json('lines.json')) { const t = new RealTerrain(l, grid(l.id), d), a = analyseUp(t, suggest(t)), got = climbNotes(t, events(t, a), a.samples); for (const q of got) if (q.aspect) { n++; assert.match(noteText(q), /-facing snow near [\d,]+ ft/); assert.ok(q.ft > 2500 && q.ft < 7000); } }
   assert.ok(n >= 3, `${n} notes`);
+});
+test('the guided first day: offered once, teaches from the brief alone, and can be planned clean', () => {
+  const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days, lines = json('lines.json'), list = playable(days, '2027-02-01'), day = read(days, FIRST.day, 0, nws[FIRST.day], obs[FIRST.day]);
+  const o = { seen: null, played: 0, lines, list }; assert.ok(offered(o)); for (const q of [{ seen: 'no' }, { seen: 'done' }, { played: 1 }, { list: [] }, { lines: [] }]) assert.ok(!offered({ ...o, ...q }));
+  const { from, loaded } = sides(day); assert.equal(day.windBy, 'forecast', 'the wind is really in the brief'); assert.notEqual(from, loaded); assert.match(windSay(day, loaded), /^Yes/); assert.match(windSay(day, from), new RegExp(`^Other side.*${loaded}-facing`)); assert.doesNotMatch(windSay(day), new RegExp(`\\b${loaded}\\b`), 'the question does not give the answer');
+  const t = new RealTerrain(lines.find(l => l.id === FIRST.line), grid(FIRST.line), day), q = example(t), s = spot(t, q.x, q.z); assert.ok(s.suspect && Math.abs(q.x) < 300 && q.z < 420, 'there is trouble to find near the top'); assert.match(findSay(day, s), /That's it/); assert.match(findSay(day, { ...s, suspect: false, slope: 12 }), /too gentle/); assert.match(findSay(day, { ...s, suspect: false, slope: 35, cover: 0, aspect: from }), /isn't loading/);
+  const line = pts => analyse(t, [{ x: 0, z: 22 }, ...pts.map(([x, z]) => ({ x, z }))]); assert.match(drawSay(null), /Tap below/); assert.match(drawSay(line([[q.x, q.z]])), /suspect. Undo/);
+  const clean = line([[-60, 120], [-90, 500], [-90, 900], [-40, t.length]]); assert.ok(clean.complete && clean.suspect <= LITTLE, `${clean.suspect} m suspect`); assert.match(drawSay(clean), /That is a plan/);
+  assert.ok(callSay('buried', false).grim && callSay('caught', false).grim && !callSay('road', false).grim); assert.notEqual(callSay('road', true).text, callSay('road', false).text); for (const w of [windSay(day), findSay(day), callSay('road', true).text]) assert.doesNotMatch(w, /undefined|NaN/);
 });

@@ -5,6 +5,29 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T18:59:00Z",
+      "version": "0.37",
+      "title": "Trip report for two days in a row",
+      "done": [
+        "Finish two days in a row and put the whole trip on one picture",
+        "It has both maps with your lines, what you noticed on the first day, and the verdict on the two calls together",
+        "The trip keeps your lines, so you can make the picture later from the start screen too",
+        "Like the one-day report, it is dated, marked as a game, and drawn on your device"
+      ]
+    },
+    {
+      "time": "2026-12-27T18:58:00Z",
+      "version": "0.36",
+      "title": "A guided first day",
+      "done": [
+        "New here? Lump offers to take you through one real day in five short steps",
+        "Read the wind, find the loaded side on the map, draw a line around it, ski it, and see how your call held up",
+        "The map answers every tap in plain words, and tells you when your line crosses suspect snow",
+        "Skip it whenever you like. It is offered once, and How to play can start it again",
+        "The menu on the other pages fits on one line on a phone"
+      ]
+    },
+    {
       "time": "2026-12-27T17:26:00Z",
       "version": "0.35",
       "title": "Quicker to start on a phone",

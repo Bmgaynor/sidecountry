@@ -62,8 +62,8 @@ export function judgeBoth(q) {
 }
 // Back from storage. Anything odd and there is no trip
 export function parse(s, list) {
-  let o = null; try { o = JSON.parse(s); } catch { return null; } const id = v => typeof v === 'string' && /^[\w-]{1,24}$/.test(v), num = v => Number.isFinite(v) && Math.abs(v) < 1e5;
+  let o = null; try { o = JSON.parse(s); } catch { return null; } const id = v => typeof v === 'string' && /^[\w-]{1,24}$/.test(v), num = v => Number.isFinite(v) && Math.abs(v) < 1e5, path = a => a == null || Array.isArray(a) && a.length <= 360 && a.length % 2 === 0 && a.every(num);
   if (!o || !Array.isArray(o.days) || !Array.isArray(o.notes) || !Array.isArray(o.calls) || o.calls.length > 2 || !o.days[1] || nextDay(list, o.days[0]) !== o.days[1]) return null;
-  const notes = o.notes.filter(n => n && KINDS.includes(n.kind) && id(n.line) && (n.aspect == null ? n.kind === 'snow' : /^[a-z]{4,9}$/.test(n.aspect) && num(n.x) && num(n.z) && num(n.ft)) && (n.taps == null || num(n.taps))).slice(0, NOTES), calls = o.calls.filter(c => c && HOWS.includes(c.how) && [true, false, null].includes(c.good) && id(c.line) && id(c.name) && (c.old == null || num(c.old)));
+  const notes = o.notes.filter(n => n && KINDS.includes(n.kind) && id(n.line) && (n.aspect == null ? n.kind === 'snow' : /^[a-z]{4,9}$/.test(n.aspect) && num(n.x) && num(n.z) && num(n.ft)) && (n.taps == null || num(n.taps))).slice(0, NOTES), calls = o.calls.filter(c => c && HOWS.includes(c.how) && [true, false, null].includes(c.good) && id(c.line) && id(c.name) && (c.old == null || num(c.old)) && path(c.way) && path(c.up) && (c.hour == null || num(c.hour)) && (c.title == null || typeof c.title === 'string' && c.title.length < 60));
   return calls.length === o.calls.length ? { days: [...o.days], notes, calls } : null;
 }

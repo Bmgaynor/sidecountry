@@ -22,7 +22,8 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/goals.js` season goals: marks earned by good calls only, kept in `sidecountry.goals`. Pure.
 - `js/second.js` second look: the line from a day that went badly (kept in the log entry as `way`, `up`, `slid`, `hour`, `m`), its suspect stretches, and this time against last time. Pure, from what the map showed only, never from where the slab really was.
 - `js/weekend.js` two days in a row: the notes from day one (`sidecountry.trek`), what they mean for day two, and the verdict on both. Pure. Day two's terrain gets `old`, the first day's slab at reduced strength (`stale()`, `prime()` in `realterrain.js`); an ordinary day never has it. No jokes when someone was caught or buried.
-- `js/report.js` trip report: one dated picture of a finished day, drawn on a canvas on the device. Must always carry the game-only warning, and no Lump when someone was caught or buried.
+- `js/guide.js` the guided first day: which real day, the words for five steps, and when to offer it. Pure, from the brief and map only. `coach()` in `main.js` moves one card between the brief, the map and the end screen. No Lump and no jokes when someone was buried.
+- `js/report.js` trip reports: one dated picture of a finished day, or of two days in a row, drawn on a canvas on the device. Must always carry the game-only warning, and no Lump when someone was caught or buried.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/pace.js` trades sharpness for speed on slow phones. Pure.
 - `js/render.js` Three.js view of a Sim. Ground is built a few rows a frame and trees are readied ahead (`stream`); keep long work out of a single frame. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.
