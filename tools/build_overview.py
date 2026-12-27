@@ -53,8 +53,8 @@ for a in C['areas']:
     if not p: print('NO NAME', a['at'], [n for n in names if a['at'].split()[-1] in n][:12]); continue
     e, nn = T.transform(*p); r = 2500; g = dem(e - r, nn + r, 500, 500, 10, 1) if W < p[0] < E else None
     gy, gx = np.gradient(gaussian_filter(g, 1), 10); s = np.degrees(np.arctan(np.hypot(gx, gy)))
-    areas.append(dict(id=a['id'], name=a['name'], at=a.get('at'), road=a['road'], mountain=a.get('mountain'), p=px(*p), highFt=int(round(float(g.max()) * 3.2808, -1)), lowFt=int(round(float(g.min()) * 3.2808, -1)), steep=round(float((s >= 30).mean()), 2))); print(areas[-1], flush=True)
-places = [dict(name=n, p=px(*find(n))) for n in C['places'] if find(n)]; print('places', [p['name'] for p in places], 'missing', [n for n in C['places'] if not find(n)])
+    areas.append(dict(id=a['id'], name=a['name'], at=a.get('at'), road=a['road'], mountain=a.get('mountain'), side=a.get('side', ''), p=px(*p), highFt=int(round(float(g.max()) * 3.2808, -1)), lowFt=int(round(float(g.min()) * 3.2808, -1)), steep=round(float((s >= 30).mean()), 2))); print(areas[-1], flush=True)
+places = [dict(name=q['name'], p=px(*(q['ll'][::-1] if 'll' in q else find(q['name'])))) for q in C['places'] if 'll' in q or find(q['name'])]; print('places', places)
 
 roads = []
 try:
@@ -84,6 +84,4 @@ for m in json.load(open('tools/mountains.json')):
     n = 1280; g = (np.arange(n) + .5) / n * 2 * H - H; X, Y = np.meshgrid(e + g, nn - g); mx, my = M.transform(X, Y); L = 2 * math.pi * 6378137; a, b = (mx / L + .5) * 65536 * 256, (.5 - my / L) * 65536 * 256
     img = np.zeros((n, n, 3), 'u1'); tx, ty = (a // 256).astype(int), (b // 256).astype(int)
     for t in set(zip(tx.ravel(), ty.ravel())): s = (tx == t[0]) & (ty == t[1]); img[s] = tile(*t)[(b[s] % 256).astype(int), (a[s] % 256).astype(int)]
-    # Winter: dark timber stays, everything else turns to snow
-    f = img.astype('f4') / 255; lum = f @ [.3, .59, .11]; soft = gaussian_filter(lum, 1.2); tree = np.clip((.40 - soft) / .16, 0, 1)[..., None]; snow = np.array([238, 243, 251]) * (.9 + .1 * np.clip(lum * 2, 0, 1))[..., None]; wood = np.array([44, 66, 66]) * (.7 + .9 * lum[..., None])
-    Image.fromarray(np.clip(snow * (1 - tree) + wood * tree, 0, 255).astype('u1')).save(f"data/map/{m['id']}.jpg", quality=78); Image.fromarray(img).save(f"data/map/{m['id']}-photo.jpg", quality=70); print(m['id'], 'trees %.2f' % tree.mean(), flush=True)
+    Image.fromarray(img).save(f"data/map/{m['id']}-photo.jpg", quality=72); print(m['id'], flush=True)
