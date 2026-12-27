@@ -27,6 +27,7 @@ import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/
 import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
 import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, sides, windSay } from '../js/guide.js';
+import { planText, signs, topText, weighUp } from '../js/planb.js';
 import { GAP, PULLS, WORRY, callText, logText, opinion, route, talkText } from '../js/talk.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay, streak } from '../js/daily.js';
 import { bestRun, checkTrack, lengthOf, nearest, parseGpx, place, trackText, utm, wayDown } from '../js/gpx.js';
@@ -531,4 +532,11 @@ test('Robin has an opinion: some days, sometimes right, and only the map tells y
   for (const q of [o('tracks', 0, 200), o('last', 0, 0), o('worry', 200, 0), o('known', 80, 0)]) for (const yes of [true, false]) for (const talked of [true, false]) { for (const how of ['road', 'turned', 'buried']) { const w = callText(q, { yes, talked, how }); titles.add(w.title); assert.doesNotMatch(w.title + w.text, /undefined|NaN|null/); assert.equal(!!w.grim, how === 'buried'); } for (const how of ['home', 'caught']) assert.equal(callText(q, { yes, talked, how }), null); assert.ok(logText({ yes, talked }).length < 90); }
   const g = (q, yes, talked) => callText(q, { yes, talked, how: 'road' }).good; assert.equal(g(o('tracks', 0, 200), true, false), false); assert.equal(g(o('tracks', 0, 200), false, false), true); assert.equal(g(o('worry', 200, 0), true, false), true); assert.equal(g(o('worry', 200, 0), false, true), false); assert.equal(g(o('last', 0, 0), true, true), true); assert.equal(g(o('last', 0, 0), true, false), null);
   assert.ok(titles.size >= 10 && sample && PULLS.worry); assert.match(callText(o('known', 80, 0), { yes: false, talked: false, how: 'road' }).text, /260 ft less/);
+});
+test('plan B: the last look uses what the climb showed, and judges using it, not luck', () => {
+  const crack = { cross: true, sign: 2 }, hollow = { cross: true, sign: 1 }, solid = { cross: true, sign: 0 }, snow = { sign: 1 }, calm = { sign: 0 };
+  assert.equal(signs([solid, calm]).length, 0); assert.match(topText([solid]), /not a promise/); assert.match(topText([crack, hollow, snow]), /cracks shot out.*, and it snowed harder/); assert.match(topText([hollow]), /sounded hollow\. Does/); assert.match(topText([snow]), /way up it snowed/);
+  const g = (a, b, saw, pick, how = 'road') => planText({ a, b, saw, pick }, how); assert.equal(g(300, 0, true, 'a').good, false); assert.equal(g(300, 0, true, 'b').good, true); assert.equal(g(0, 0, false, 'a').good, true); assert.equal(g(0, 0, true, 'a').good, null); assert.equal(g(0, 300, false, 'b').good, false, 'a wilder backup is no backup'); assert.equal(g(300, 0, true, 'down', 'turned').good, true); assert.equal(g(300, 0, false, 'down', 'turned').good, null);
+  for (const a of [0, 300]) for (const b of [0, 300]) for (const saw of [true, false]) for (const pick of ['a', 'b', 'down']) { const w = g(a, b, saw, pick); assert.ok(w.title && w.text.length > 40); assert.doesNotMatch(w.title + w.text, /undefined|NaN|null/); for (const how of ['caught', 'buried']) assert.equal(g(a, b, saw, pick, how), null); }
+  const nws = json('nws-stevens.json').days, l = json('lines.json').find(q => q.id === 'licht-s'), t = new RealTerrain(l, grid(l.id), read(json('snotel-791.json').days, '2025-12-26', 0, nws['2025-12-26'])), w = weighUp(t, route(t, 'steep'), route(t, 'clean')); assert.ok(w.a > w.b);
 });

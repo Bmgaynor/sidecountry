@@ -5,6 +5,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-27T22:00:00Z",
+      "version": "0.40",
+      "title": "Plan B at the top",
+      "done": [
+        "Once you have a line, tap Plan B on the map and draw a mellower one beside it",
+        "At the top of the climb you get a last look: what the snow told you on the way up",
+        "Then choose: plan A, plan B, or back down the way you came",
+        "The end of the day looks at whether you used what you saw",
+        "Plan B is saved with the rest of your plan"
+      ]
+    },
+    {
       "time": "2026-12-27T21:09:00Z",
       "version": "0.39",
       "title": "Robin has an opinion",

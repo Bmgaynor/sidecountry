@@ -18,6 +18,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/safe.js` safe spots, chosen from slope, wind side and what hangs above, never from where the slab really is. Stopping in one banks the score. Pure.
 - `js/partner.js` Robin, the ski partner: follows, waits, calls hazards from slope and wind side only. Silent during a slide, never caught or hurt. Pure.
 - `js/talk.js` Robin has an opinion: on some days Robin wants another line, and the player says yes, talks it over or keeps theirs. Pure, from the map and wind side only. What Robin says must never hint whether the line is good: sometimes it is. `chat` in `main.js` holds the answer; a line taken from Robin never overwrites the saved plan. `__robin` forces it in tests. Always say the talk is made up.
+- `js/planb.js` plan B: a second line (`alt` in `planmap.js`, third part of the saved plan), chosen at the top after the climb, and whether the player used what the climb showed. Pure, from signs met and the map only. Nothing is said about it when someone was caught or buried.
 - `js/pit.js` the snowpack test: taps to break a column. Pure. Reads the slab in the ground at one spot, varies, and sometimes misses. A quiet result must never read as safe.
 - `js/gpx.js` reads a player's own GPX track, finds its run and turns the descent into a plan. Pure. The track stays in localStorage (`sidecountry.gpx`): never uploaded, never in backups.
 - `js/goals.js` season goals: marks earned by good calls only, kept in `sidecountry.goals`. Pure.
