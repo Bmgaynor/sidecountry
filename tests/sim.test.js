@@ -804,8 +804,8 @@ test('dig in the right place: judged on the map only, no digging under a loaded 
   for (const id of ['skyline', 'licht-s', 'heather', 'mcc-n']) {
     const l = lines.find(q => q.id === id), d = '2025-12-26', t = new RealTerrain(l, new Uint16Array(bin(id + '.u16')), read(days, d, 0, nws[d], obs[d]), bin(id + '.trees'));
     for (let z = 200, k = 0; z < t.length - 200 && k < 3; z += 97) for (let x = -200; x <= 200; x += 41) {
-      const want = spot(t, x, z); if (!want.suspect || !S.worth(want)) continue; k++; asked++; const own = S.match(t, want, x, z); for (const r of own.rows.slice(0, 3)) assert.equal(r.ok, 'yes', 'a slope is just like itself');
-      const b = S.best(t, want); if (b?.grade === 'good') found++; if (b) assert.ok(!b.stop); const patch = t.patch; t.patch = () => 0; const a = S.match(t, want, x + 60, z); t.patch = () => 1; assert.deepEqual(S.match(t, want, x + 60, z), a, 'the real slab changes nothing'); t.patch = patch;
+      const want = spot(t, x, z); if (!want.suspect || !S.worth(want) || t.slopeOf(t.grad(x, z)) < 28) continue; k++; asked++; const own = S.match(t, want, x, z); for (const r of own.rows.slice(0, 3)) assert.equal(r.ok, 'yes', 'a slope is just like itself');
+      const b = S.best(t, want); if (b?.grade === 'good') found++; if (b) { assert.ok(!b.stop); assert.ok(t.slopeOf(t.grad(b.x, b.z)) >= 28, 'steep enough that a quiet test means something'); } const patch = t.patch; t.patch = () => 0; const a = S.match(t, want, x + 60, z); t.patch = () => 1; assert.deepEqual(S.match(t, want, x + 60, z), a, 'the real slab changes nothing'); t.patch = patch;
       for (let i = 0; i < 60; i++) { const m = S.match(t, want, -300 + i * 37 % 600, 60 + i * 71 % (t.length - 120)); grades[m.stop ? 'stop' : m.grade] = 1; assert.equal(m.rows.length, 5); assert.doesNotMatch(m.text + m.rows.map(r => r.text), /undefined|NaN|\bsafe\b/); assert.equal(m.stop, m.rows[4].ok === 'no'); if (m.grade === 'good') assert.ok(!m.rows.slice(0, 4).some(r => r.ok === 'no')); } break;
     }
   }

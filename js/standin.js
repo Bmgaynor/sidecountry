@@ -10,12 +10,13 @@ export function pitch(t, x, z) {
   let long = 0; for (const up of [1, -1]) { let X = x, Z = z; for (let d = 6; d < 200; d += 6) { const g = t.grad(X, Z), m = Math.hypot(g.x, g.z); if (m < 0.1) break; X += g.x / m * 6 * up; Z += g.z / m * 6 * up; if (Math.abs(X) > t.half || Z < -20 || Z > t.length || spot(t, X, Z).slope < 29) break; long += 6; } } return long;
 }
 // A slope worth asking about is one that could slide
-export const worth = s => s.slope >= 27 && s.slope <= 55;
+export const worth = s => s.slope >= 30 && s.slope <= 52;
 export function match(t, want, x, z) {
   const s = spot(t, x, z), rows = [], add = (kind, ok, text) => rows.push({ kind, ok, text }), rate = (v, a, b) => (v <= a ? 'yes' : v <= b ? 'near' : 'no');
   const turn = apart(aspectOf(t, x, z), aspectOf(t, want.x, want.z)), side = s.slope < 5 ? 'no' : rate(turn, 32, 58); add('side', side, side === 'yes' ? 'Faces the same way' : s.slope < 5 ? 'Flat, so it faces nowhere' : s.aspect === want.aspect ? `Turned ${Math.round(turn)}° from yours` : `Faces ${s.aspect}. Yours faces ${want.aspect}`);
   const dh = s.ft - want.ft, height = rate(Math.abs(dh), 400, 900); add('height', height, height === 'yes' ? 'About the same height' : `${n(Math.round(Math.abs(dh) / 50) * 50)} ft ${dh > 0 ? 'higher' : 'lower'}`);
-  const da = s.slope - want.slope, angle = rate(Math.abs(da), 5, 9); add('angle', angle, angle === 'yes' ? 'About as steep' : `${Math.round(Math.abs(da))}° ${da > 0 ? 'steeper' : 'gentler'}`);
+  // Ground too gentle to hold a slab gives a quiet test on any day, so it can never stand in for a slope that does
+  const da = s.slope - want.slope, mild = Math.min(s.slope, t.slopeOf(t.grad(x, z))) < 28, angle = mild ? 'no' : rate(Math.abs(da), 5, 9); add('angle', angle, mild ? 'Too gentle to hold a slab' : angle === 'yes' ? 'About as steep' : `${Math.round(Math.abs(da))}° ${da > 0 ? 'steeper' : 'gentler'}`);
   let tree = 99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of t.tile(Math.floor((x + i * 8) / 48), Math.floor((z + j * 8) / 48))) tree = Math.min(tree, Math.hypot(k.x - x, k.z - z));
   const drift = strength(t) > 0 && read(t, x, z).kind === 'drift', clear = drift || tree < 2.5 ? 'no' : tree < 4.5 ? 'near' : 'yes'; add('clear', clear, drift ? 'In the drift behind a tree' : { yes: 'Clear of trees', near: 'Trees close by', no: 'Right beside a tree' }[clear]);
   const over = above(t, x, z).exposed, big = s.suspect && pitch(t, x, z) > BIG; add('above', over || big ? 'no' : 'yes', big ? 'In the middle of a big suspect slope' : over ? 'Suspect slope hangs above' : 'Nothing suspect hangs above');
