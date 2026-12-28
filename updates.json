@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T09:04:00Z",
+      "version": "0.59",
+      "title": "One run, one week, and field notes",
+      "done": [
+        "New on the start screen: One run, one week. Seven real mornings in a row, and you may ski the run once. Go today, or wait?",
+        "Each morning shows only that day's brief. At the end the whole week is on one strip, and a tap says what each day did",
+        "You're judged on what each morning showed, never on luck. Leave half way and the week waits for you",
+        "After a real day, write down what you saw: signs, how the snow felt, the loaded side and how sure you are",
+        "Then see the game's own list beside yours: what you caught and what you walked past. The season log keeps the result"
+      ]
+    },
+    {
       "time": "2026-12-28T07:39:00Z",
       "version": "0.58",
       "title": "Quicker map, straighter tracks",

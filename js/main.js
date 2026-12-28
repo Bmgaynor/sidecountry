@@ -33,11 +33,13 @@ import { MOST, SIDES, TOP, add as addCall, afterText, callSaid, merge as mergeCa
 import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from './tendays.js';
 import { layersIn } from './layers.js';
 import * as mornings from './morning.js';
+import * as weeks from './week.js';
 import { DARE, REFUSED, duel, hello, open as openDare, seal } from './dare.js';
 import { Hiker, PACES, START, signText } from './climb.js';
 import { Change, SAY, USUAL, picture as gearPicture } from './change.js';
 import { TELL, TOLD, backAt, wordCard } from './word.js';
 import { aheadText, bar, clockCard, late, leftText, outing, rise as sunrise, set as sunset } from './daylight.js';
+import * as fnote from './fieldnote.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -336,13 +338,17 @@ function pairUp(line) {
   const ids = st.lines.map(l => l.id).filter(id => id !== round?.line), id = line || ids[Math.floor(Math.random() * ids.length)], day = d => read(st.days, d, 0, st.nws[d], st.obs[d]), q = mornings.deal(fresh.length > 40 ? fresh : all, day, st.runs[id]); if (!q) return;
   round = { ...q, line: id, briefs: q.days.map(day), pick: null }; showPair(); $('pair').scrollTop = 0; $('pairHead').focus({ preventScroll: true });
 }
-function morningCard(b, i) {
-  const c = made('article', '', 'card'), w = weather(b), [head, said] = weatherText(w, dropTimes(b, w).corn), look = made('p'), list = tenDays(st.days, b.day), notes = daysThatMatter(list), more = made('details'), pic = made('div'), done = round.pick != null; c.dataset.at = i;
+// One past morning as a card, from what was known before 7 AM. The estimate is never in here
+function pastMorning(b) {
+  const w = weather(b), [head, said] = weatherText(w, dropTimes(b, w).corn), look = made('p'), list = tenDays(st.days, b.day), notes = daysThatMatter(list), more = made('details'), pic = made('div');
   look.append(made('b', `${head}. `), said); pic.innerHTML = chart(list, notes); more.append(made('summary', `The ten days before: ${headline(notes)}`), pic, ...notes.map(n => { const p = made('p'); p.append(made('b', `${n.when}: ${n.head}. `), n.text); return p; }), made('small', GUESS));
   const early = dawn(b.obs).map(([n, t]) => { const p = made('p'); p.append(made('b', `${n}: `), t); return p; });
-  c.append(made('h3', `Morning ${'AB'[i]}`), made('small', nice(b.day)));
-  if (done) { const a = mornings.after(b), p = made('p', '', 'rate'), s = made('span', b.danger.name, 'chip'), go = made('button', 'Open this morning'), why = made('p'), did = made('p'); s.dataset.level = b.danger.level; p.append(s, ' ', made('small', "the game's estimate")); why.append(made('b', 'What gave it away. '), a.clue); did.append(made('b', 'What the day did. '), a.did); go.type = 'button'; go.onclick = () => openMorning(b.day); c.dataset.mine = round.pick === i; c.append(p, why, did, go); return c; }
-  c.append(look, made('p', snowLine(b)), made('p', skyLine(b, { windFrom: compass(b.windFrom) })), made('p', `Yesterday ran ${b.lo}° to ${b.hi}°. ${waterLine(b)}`), ...early.slice(0, 1), more); if (early.length > 1) { const d = made('details'); d.append(made('summary', 'More dawn readings'), ...early.slice(1)); c.append(d); } return c;
+  const out = [look, made('p', snowLine(b)), made('p', skyLine(b, { windFrom: compass(b.windFrom) })), made('p', `Yesterday ran ${b.lo}° to ${b.hi}°. ${waterLine(b)}`), ...early.slice(0, 1), more]; if (early.length > 1) { const d = made('details'); d.append(made('summary', 'More dawn readings'), ...early.slice(1)); out.push(d); } return out;
+}
+function morningCard(b, i) {
+  const c = made('article', '', 'card'); c.dataset.at = i; c.append(made('h3', `Morning ${'AB'[i]}`), made('small', nice(b.day)));
+  if (round.pick != null) { const a = mornings.after(b), p = made('p', '', 'rate'), s = made('span', b.danger.name, 'chip'), go = made('button', 'Open this morning'), why = made('p'), did = made('p'); s.dataset.level = b.danger.level; p.append(s, ' ', made('small', "the game's estimate")); why.append(made('b', 'What gave it away. '), a.clue); did.append(made('b', 'What the day did. '), a.did); go.type = 'button'; go.onclick = () => openMorning(b.day, round.line, 'pair', 'pairSum'); c.dataset.mine = round.pick === i; c.append(p, why, did, go); return c; }
+  c.append(...pastMorning(b)); return c;
 }
 function showPair() {
   const q = round, run = st.runs[q.line], done = q.pick != null, v = done && mornings.say(...q.briefs, run, q.best, q.pick); $('pairText').hidden = done; $('pairText').textContent = 'Read both, look at the run, and pick the day you would rather go. Or neither.'; $('pairSaid').hidden = !done;
@@ -355,7 +361,37 @@ function pickMorning(p) {
   round.pick = p; const v = mornings.say(...round.briefs, st.runs[round.line], round.best, p); store.set('picks', JSON.stringify(mornings.add(mornings.parse(store.get('picks')), v.good === true))); store.set('calls', JSON.stringify(round.days.reduce((a, d) => addCall(a, d, 0), calls())));
   showPair(); $('pair').scrollTop = 0; $('pairNext').focus({ preventScroll: true });
 }
-async function openMorning(d) { const id = round.line; try { await st.fetch(id); } catch { $('pairSum').textContent = 'That run did not load. Try again.'; return; } if (state !== 'pair') return; Object.assign(st, { on: true, line: id, day: d, hour: 0 }); rival = null; title(); $('title').scrollTop = 0; }
+async function openMorning(d, id, from, tell) { try { await st.fetch(id); } catch { $(tell).textContent = 'That run did not load. Try again.'; return; } if (state !== from) return; Object.assign(st, { on: true, line: id, day: d, hour: 0 }); rival = null; title(); $('title').scrollTop = 0; }
+// One run, one week: seven mornings in a row, one at a time, and you may ski it once. A week you leave half way waits for you
+let wk = null; const chip = b => { const e = made('span', b.danger.name, 'chip'); e.dataset.level = b.danger.level; return e; };
+const weekKept = () => weeks.parse(store.get('week'), st.lines.map(l => l.id), st.list), keepWeek = q => store.set('week', JSON.stringify(q)), plainRead = d => read(st.days, d, 0, st.nws[d], st.obs[d]);
+function openWeek(line, again = false) {
+  const kept = weekKept(); let now = kept.now; if (!now) {
+    const seen = calls(), had = new Set(log().map(e => e.day)), today = pickDaily(iso(), st.list, st.lines.map(l => l.id))?.day, ids = st.lines.map(l => l.id).filter(id => id !== wk?.line), id = again ? ids[Math.floor(Math.random() * ids.length)] : line, read1 = {}, start = weeks.deal(st.list, d => read1[d] ||= plainRead(d), st.runs[id], Math.random, d => d === today || d in seen || had.has(d)); if (!start) return; now = { line: id, start, at: 0 }; keepWeek({ ...kept, now });
+  }
+  wk = { ...now, briefs: weeks.days(now.start).map(plainRead), end: null, went: null, look: null }; showWeek(); setState('week'); $('week').scrollTop = 0; $('weekHead').focus({ preventScroll: true });
+}
+function showWeek() {
+  const q = wk, run = st.runs[q.line], end = q.end, b = q.briefs[q.at], short = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')).replace(/^(\d+) (\w+)$/, '$2 $1');
+  $('weekText').hidden = !!end; $('weekText').textContent = q.at === 0 ? "Seven real mornings in a row, one at a time. You may ski this run once. Go today, or wait for something better? You won't know what's coming, but the forecast has an idea." : `Morning ${q.at + 1} of ${weeks.LONG}. ${q.at === weeks.LONG - 1 ? 'The last one.' : 'You waited, so here is the next.'}`;
+  $('weekSaid').hidden = !end; if (end) { $('weekSaid').dataset.good = end.good; $('weekTitle').textContent = end.title; $('weekWhy').textContent = end.text; $('weekLump').innerHTML = lump(end.good ? 'happy' : end.good === false ? 'nope' : 'side', 84); }
+  $('weekDial').innerHTML = dial(run.faces, null, 84); $('weekName').textContent = st.lines.find(l => l.id === q.line).name; $('weekFacts').textContent = `${RATING[run.rating]} terrain, ${run.max}° at its steepest, ${Math.round((1 - run.open) * 20) * 5}% timber. Faces ${facing(run.faces)}.`;
+  // The strip fills in as the mornings go by. At the end it holds the whole week, and a tap says what a day did
+  $('weekStrip').hidden = !end && !q.at; $('weekStrip').replaceChildren(...q.briefs.slice(0, end ? weeks.LONG : q.at).map((m, i) => {
+    const li = made('li'), e = made(end ? 'button' : 'div'), f = weeks.fit(m, run); li.dataset.went = q.went === i; e.append(made('b', short(m.day)), chip(m), made('span', m.new24 >= 1 ? `${Math.round(m.new24)} in. new` : 'None new'));
+    if (end) { const w = made('i', weeks.FIT[f]); w.dataset.fit = f; e.type = 'button'; e.append(w); if (m.reveal.worse) e.append(made('small', `Turned out ${m.reveal.name}`)); if (q.went === i) e.append(made('strong', 'You went')); e.setAttribute('aria-pressed', q.look === i); e.onclick = () => { q.look = i; showWeek(); $('weekStrip').children[i].firstChild.focus({ preventScroll: true }); }; } li.append(e); return li; }));
+  $('weekPick').hidden = !end; if (end) { const m = q.briefs[q.look], a = mornings.after(m), did = made('p'); did.append(made('b', 'What the day did. '), a.did); $('weekPick').replaceChildren(made('h3', nice(m.day)), made('p', weeks.why(m, run)), did); }
+  $('weekDay').hidden = !!end; if (!end) {
+    const c = made('article', '', 'card'), rate = made('p', '', 'rate'), fc = made('details'); rate.append(chip(b), ' ', made('small', "the game's estimate")); c.append(made('h3', nice(b.day)), rate, ...pastMorning(b)); if (b.forecast) { fc.append(made('summary', "Read that morning's forecast"), ...b.forecast.periods.map(([n, t]) => { const p = made('p'); p.append(made('b', `${n[0] + n.slice(1).toLowerCase()}. `), t); return p; }), made('small', 'National Weather Service, Seattle. A past forecast.')); c.append(fc); } $('weekDay').replaceChildren(c);
+    store.set('calls', JSON.stringify(addCall(calls(), b.day, 0)));   // its estimate is on the screen, so the game never asks for your own call on it
+  }
+  for (const id of ['weekYes', 'weekNo']) $(id).hidden = !!end; $('weekNo').textContent = q.at === weeks.LONG - 1 ? 'Stay home' : 'Wait a day'; $('weekNext').hidden = !end; $('weekSki').hidden = !end || q.went == null; $('weekSum').textContent = weeks.tallyText(weekKept().done);
+}
+function weekMove(go) {
+  const q = wk, kept = weekKept(); if (go || q.at === weeks.LONG - 1) { q.went = go ? q.at : null; q.look = go ? q.at : 0; q.end = weeks.judge(q.briefs, st.runs[q.line], q.went); keepWeek(weeks.finish(kept, q.end.good)); store.set('calls', JSON.stringify(q.briefs.reduce((a, b) => addCall(a, b.day, 0), calls()))); }
+  else { q.at++; keepWeek({ ...kept, now: { line: q.line, start: q.start, at: q.at } }); }
+  showWeek(); $('week').scrollTop = 0; $(q.end ? 'weekNext' : 'weekHead').focus({ preventScroll: true });
+}
 // Settings: colors, size and keys
 let set = parseSettings(store.get('settings')), setFrom = 'title', asking = null;
 function apply() { body.classList.toggle('alt', set.alt); body.classList.toggle('big', set.big); setBands(set.alt); if (r) r.alt.value = set.alt ? 1 : 0; $('oAlt').setAttribute('aria-checked', set.alt); $('oBig').setAttribute('aria-checked', set.big); const c = Object.entries(ACTIONS), k = q => keyName(set.keys[q]);
@@ -371,9 +407,9 @@ function pads(dt) {
   const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
   if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
   if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', note: 'fieldnote', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
-  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet' || state === 'pair') title(); else if (state === 'settings') setState(setFrom); }
+  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet' || state === 'pair' || state === 'week') title(); else if (state === 'settings') setState(setFrom); else if (state === 'note') setState('over'); }
 }
 function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
@@ -396,6 +432,7 @@ function events() {
     if (e.type === 'rope') { audio.thump(110, 0.2, 0.5); toast('Caught the rope. Next time, use the gate.', 'bad', 2400); }
     if (e.type === 'bank') { audio.blip(880); r.bankSpot(sim.spots); toast(`Regrouped. ${e.n.toLocaleString()} banked`, 'good', 2000); navigator.vibrate?.(30); }
     if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
+    if (e.type === 'whumpf' && !sim.replay && sim.t.real) (sim.felt ||= []).push(note(sim.t, 'whumpf', sim.p.x, sim.p.z));
     if (e.type === 'whumpf' && !sim.replay && sim.t.real && !rival) takeNotes([note(sim.t, 'whumpf', sim.p.x, sim.p.z)]);
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
     if (e.type === 'release') { sim.slid ||= { x: e.x, z: e.z }; audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
@@ -411,7 +448,7 @@ function askWait() { if (!duo && state === 'play' && pal?.ask()) { toast(`${NAME
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = $('wordEnd').hidden = true; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
+  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = $('wordEnd').hidden = $('noteCard').hidden = true; field = null; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
   trip = { t, title: v.title, text: v.text, how, good: v.good, score: sim.score, time: sim.time, trail: how === 'road' || how === 'buried' ? [...sim.trail] : [], up: climb?.walked || [], mood: grim ? '' : how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral' };
@@ -424,8 +461,26 @@ function judge(how) {
   if (v.good === false) { const up = climb?.walked || climb?.samples || [], hit = how === 'caught' ? up[up.length - 1] : sim.slid; Object.assign(entry, { hour: t.hour || 0, way: how === 'caught' ? [] : flat(sim.trail), up: flat(up), ...(how !== 'caught' && { m: Math.round(m) }), ...(hit && { slid: [Math.round(hit.x), Math.round(hit.z)] }) }); }
   const back = climb?.word && !rival ? backAt(climb, how, how === 'road' ? sim.crashes : 0) : null, told = back && wordCard(climb.word, how, back, sim.trail); if (told) { climb.day.back = back.hour; entry.word = told.title; $('wordEnd').hidden = false; $('wordEnd').dataset.good = told.good; $('wordTitle').textContent = told.title; $('wordText').textContent = told.text; $('wordTell').textContent = TELL; $('wordTell').disabled = false; }
   const own = climb?.day && !rival ? clockCard(climb, how) : null; $('ownTime').hidden = !own; if (own) { $('ownTime').dataset.good = own.good; $('ownTitle').textContent = own.title; $('ownText').textContent = own.text; entry.clock = own.title; }
-  missed = canLook(entry) ? entry : null; $('oMap').textContent = missed ? 'Take a second look' : 'Plan a line'; if (t.old) entry.trip = t.old.day; judgeTop(how); judgeChat(how, entry); both(how, v, entry); if (then) again = v.good === false ? { ...entry, look: lookBack(t, entry) } : null;
+  missed = canLook(entry) ? entry : null; $('oMap').textContent = missed ? 'Take a second look' : 'Plan a line'; if (t.old) entry.trip = t.old.day; judgeTop(how); judgeChat(how, entry); offerNote(how); both(how, v, entry); if (then) again = v.good === false ? { ...entry, look: lookBack(t, entry) } : null;
   const all = old.filter(e => !mine(e)); all.push(entry); store.set('log', JSON.stringify(all.slice(-200)));
+}
+// Write down what you saw. The game's list stays covered until your own note is in
+let field = null;
+function offerNote(how) {
+  if (!fnote.offered(sim.t, how) || guide || rival) return; const felt = [...(sim.felt || []), ...(sim.slid && how === 'road' ? [note(sim.t, 'slide', sim.slid.x, sim.slid.z)] : [])];
+  field = { day: st.day, line: st.line, got: fnote.truth(sim.t, { met: climb?.met, samples: climb?.samples, felt, trail: how === 'road' ? sim.trail : [] }), n: { signs: [], snow: '', side: null, sure: '' }, end: null }; noteCard();
+}
+function noteCard() { const v = field.end; $('noteCard').hidden = false; $('noteHead').textContent = v ? v.title : 'Write down what you saw'; $('noteSay').textContent = v ? v.text : "Signs, snow, wind. Then see the game's list beside yours."; $('noteGo').textContent = v ? 'Read it again' : 'Fill in a field note'; $('noteCard').dataset.good = v ? v.good : ''; }
+function openNote() { $('fnText').textContent = `${st.lines.find(l => l.id === field.line).name}, ${nice(field.day)}. From memory, before you see the game's list.`; showNote(); setState('note'); $('fieldnote').scrollTop = 0; $('fnHead').focus({ preventScroll: true }); }
+function showNote() {
+  const { n, end } = field, fill = (box, all, on, set) => $(box).replaceChildren(...Object.entries(all).map(([k, name], i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = name; b.setAttribute('aria-pressed', on(k)); if (box === 'fnSide') { b.dataset.at = name; b.setAttribute('aria-label', `${COMPASS[k]}-facing`); } b.onclick = () => { set(k); showNote(); $(box).children[i].focus({ preventScroll: true }); }; return b; }));
+  $('fnForm').hidden = $('fnGo').hidden = $('fnText').hidden = !!end; $('fnBack').hidden = !end; $('fnHead').textContent = end ? "Your note and the game's" : 'What did you see?'; $('fnNo').classList.toggle('main', !!end); $('fnNo').textContent = end ? 'Back to the day' : 'Back';
+  if (!end) { fill('fnSigns', { ...fnote.SIGNS, [fnote.NONE]: 'No signs at all' }, k => n.signs.includes(k), k => { n.signs = fnote.tick(n.signs, k); }); fill('fnSnow', fnote.SNOW, k => n.snow === k, k => { n.snow = k; }); fill('fnSide', { ...SIDES }, k => n.side === +k, k => { n.side = +k; }); fill('fnSure', fnote.SURE, k => n.sure === k, k => { n.sure = k; }); $('fnGo').disabled = !fnote.ready(n); return; }
+  $('fnSum').dataset.good = end.good; $('fnTitle').textContent = end.title; $('fnWhy').textContent = end.text; const MARK = { both: 'Got it', near: 'Close', missed: 'Missed', extra: 'Only yours' };
+  $('fnRows').replaceChildren(...end.rows.map(q => { const li = made('li'); li.dataset.mark = q.mark; li.append(made('b', q.what), made('i', q.mark === 'missed' && !Object.values(fnote.SIGNS).includes(q.what) ? 'Not quite' : MARK[q.mark]), made('span', q.text)); return li; }));
+}
+function sendNote() {
+  field.end = fnote.compare(field.got, field.n); store.set('log', JSON.stringify(log().map(e => (e.day === field.day && e.line === field.line ? { ...e, seen: field.end.log } : e)))); noteCard(); showNote(); $('fieldnote').scrollTop = 0; $('fnHead').focus({ preventScroll: true });
 }
 // A day of the trip is over: write down the call and the last notes, and after the second one, judge the pair
 function both(how, v, entry) {
@@ -483,7 +538,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(week|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -542,7 +597,7 @@ function goalList() {
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
   $('seasonPic').hidden = !seasonText(all); $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
-  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (typeof e.clock === 'string') { const w = document.createElement('small'); w.textContent = `${e.clock.slice(0, 60)}.`; li.append(w); } if (typeof e.word === 'string') { const w = document.createElement('small'); w.textContent = `The note at home: ${e.word.slice(0, 60)}.`; li.append(w); } if (typeof e.robin === 'string') { const w = document.createElement('small'); w.textContent = e.robin.slice(0, 90); li.append(w); } if (typeof e.both === 'string') { const w = document.createElement('small'); w.textContent = `Two days in a row: ${e.both}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
+  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (typeof e.clock === 'string') { const w = document.createElement('small'); w.textContent = `${e.clock.slice(0, 60)}.`; li.append(w); } if (typeof e.word === 'string') { const w = document.createElement('small'); w.textContent = `The note at home: ${e.word.slice(0, 60)}.`; li.append(w); } if (typeof e.seen === 'string') { const w = document.createElement('small'); w.textContent = `Field note: ${e.seen.slice(0, 80)}.`; li.append(w); } if (typeof e.robin === 'string') { const w = document.createElement('small'); w.textContent = e.robin.slice(0, 90); li.append(w); } if (typeof e.both === 'string') { const w = document.createElement('small'); w.textContent = `Two days in a row: ${e.both}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
   const c = tallyCalls(calls()); $('calls').hidden = !c.n; if (c.n) { $('callSum').textContent = tallyText(c); $('callStrip').innerHTML = strip(c.steps); }
   goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
 }
@@ -665,7 +720,8 @@ if (r) {
     if (e.repeat) return; keys.add(code); held.add(e.code); if (duo && e.code !== 'Escape' && code !== 'KeyP') return;
     if (state === 'settings') { setState(setFrom); return; }
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); }
-    else if (e.code === 'Escape' && state === 'pair') title();
+    else if (e.code === 'Escape' && (state === 'pair' || state === 'week')) title();
+    else if (e.code === 'Escape' && state === 'note') $('fnNo').click();
     else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
     if (state === 'hike') { if (over2) { const n = /^Digit([1-5])$/.exec(e.code); if (n) $('changeTiles').children[n[1] - 1]?.click(); return; } if (code === 'KeyV') $('hView').click(); if (code === 'KeyM') hikeMap(); if (e.code === 'Escape' && hiker.going && $('hikeAsk').hidden) hikeMain(); else if (e.code === 'Escape' && $('hikeAsk').dataset.kind === 'back') hikeAnswer(true); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); hikeMain(); } return; }
     if (code === 'KeyF') askWait();
@@ -689,6 +745,8 @@ if (r) {
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
   $('callOn').onclick = () => callMode(true); $('callOff').onclick = () => callMode(false); $('callGo').onclick = () => makeCall(false); $('callSkip').onclick = () => makeCall(true); $('callSend').onclick = () => sendDare($('callSend')); $('dailyGo').onclick = goDaily; $('dailyShare').onclick = () => shareDaily($('dailyShare')); $('dayShare').onclick = () => shareDaily($('dayShare')); $('days2').onclick = $('onward').onclick = setOut; $('trekEnd').onclick = () => { keepTrek(null); title(); }; map.dug = (t, p) => { if (t.real) takeNotes([note(t, 'pit', p.x, p.z, p.broke ? p.n : null)]); if (onTrek()) showTrek(sim.t.dayInfo); };
+  $('noteGo').onclick = openNote; $('fnGo').onclick = sendNote; $('fnNo').onclick = () => { setState('over'); $('noteGo').focus({ preventScroll: true }); };
+  $('weekGo').onclick = () => openWeek(st.line); $('weekYes').onclick = () => weekMove(true); $('weekNo').onclick = () => weekMove(false); $('weekNext').onclick = () => openWeek('', true); $('weekBack').onclick = title; $('weekSki').onclick = () => openMorning(wk.briefs[wk.went].day, wk.line, 'week', 'weekSum');
   $('pairGo').onclick = () => pairUp(st.line); $('pairNext').onclick = () => pairUp(); $('pairBack').onclick = title; $('pairA').onclick = () => pickMorning(0); $('pairB').onclick = () => pickMorning(1); $('pairNone').onclick = () => pickMorning('none');
   $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = $('goalGo').onclick = showLog; $('logBack').onclick = title;
   $('bWait').onclick = askWait; $('dress').onclick = closet; $('dressed').onclick = title; $('shuffle').onclick = () => wear({ ...surprise(), pack: look.pack, ride: look.ride }); r.makeSkier(look); map.pace = gear(look).up;

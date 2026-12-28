@@ -727,3 +727,33 @@ test('the suggested track is direct, and a lucky low day is not called a careful
   for (const [id, most] of [['skyline', 1800], ['yodelin-back', 2750], ['licht-s', 2650]]) { const t = new RealTerrain(load('lines.json').find(l => l.id === id), new Uint16Array(bin(id + '.u16')), read(days, '2025-12-26'), bin(id + '.trees')), up = analyseUp(t, suggest(t)); assert.ok(up.done && up.length < most, `${id} ${up.length | 0} m`); }
   const day = (level, name) => ({ reveal: { level, name } }); assert.doesNotMatch(verdict(day(1, 'Low'), 'road', 1463).text, /Only/); assert.match(verdict(day(1, 'Low'), 'road', 1463).text, /^You spent 4,800 ft/); assert.equal(verdict(day(1, 'Low'), 'road', 1463).good, true); assert.match(verdict(day(3, 'Considerable'), 'road', 100).text, /^Only 330 ft/);
 });
+
+test('a field note is set beside what the game really gave you, and never on a grim day', async () => {
+  const fn = await import('../js/fieldnote.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days;
+  const l = load('lines.json').find(q => q.id === 'licht-s'), make = (d, hour = 0) => new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, d, 0, nws[d], obs[d]), bin(l.id + '.trees'), hour), t = make('2025-12-26');
+  for (const [how, ok] of [['road', true], ['turned', true], ['home', false], ['caught', false], ['buried', false]]) assert.equal(fn.offered(t, how), ok); assert.equal(fn.offered(new Terrain(5), 'road'), false);
+  assert.deepEqual(fn.tick(['crack'], 'none'), ['none']); assert.deepEqual(fn.tick(['none'], 'crack'), ['crack']); assert.deepEqual(fn.tick(['crack'], 'crack'), []);
+  const samples = Array.from({ length: 30 }, (_, i) => ({ x: 0, z: 800 - i * 20, overload: i / 30 })), met = [{ at: 2, end: 9, cross: true, sign: 2 }, { at: 12, end: 18, cross: true, sign: 0 }, { at: 20, end: 26, cross: true, sign: 1 }, { at: 5, sign: 0 }], felt = [{ kind: 'whumpf', line: l.id, x: 0, z: 90, aspect: 'south', ft: 5000 }, { kind: 'whumpf', line: l.id, x: 9, z: 90, aspect: 'east', ft: 5000 }];
+  const got = fn.truth(t, { met, samples, felt }), side = Math.round(((got.windFrom + 180) % 360) / 45) % 8; assert.deepEqual(got.signs.map(s => s.kind), ['crack', 'hollow', 'whumpf'], 'solid snow and snow as forecast are not signs, and a repeat counts once');
+  const full = { signs: ['whumpf', 'crack', 'hollow'], snow: got.snow, side, sure: 'sure' }; assert.ok(fn.ready(full) && !fn.ready({ ...full, side: null }) && !fn.ready({ ...full, signs: [] })); const a = fn.compare(got, full); assert.equal(a.good, true); assert.match(a.log, /^3 of 3 signs caught, right/);
+  const b = fn.compare(got, { ...full, signs: ['none'] }); assert.equal(b.good, false); assert.equal(b.rows.filter(r => r.mark === 'missed').length, 3); assert.match(b.text, /gap between sure and right/); assert.equal(fn.compare(got, { ...full, signs: [...full.signs, 'slide'] }).good, null); assert.equal(fn.compare(got, { ...full, side: (side + 4) % 8 }).good, false);
+  const calm = { ...got, signs: [] }; assert.equal(fn.compare(calm, { ...full, signs: ['none'] }).good, true);
+  for (const g of [got, calm, { ...got, old: (got.windFrom + 180) % 360 }]) for (const signs of [['none'], ['slide'], ['crack', 'snow'], full.signs]) for (const snow of Object.keys(fn.SNOW)) for (let s = 0; s < 8; s++) for (const sure of Object.keys(fn.SURE)) { const v = fn.compare(g, { signs, snow, side: s, sure }); assert.doesNotMatch(JSON.stringify(v), /undefined|NaN|\bsafe\b/); assert.ok(v.log.length < 80 && v.rows.length >= 3); }
+  const kinds = new Set(); for (const d of playable(days, '2026-12-27')) kinds.add(fn.snowOf({ dayInfo: read(days, d, 0, nws[d], obs[d]), weather: weather(read(days, d, 0, nws[d], obs[d])) }, [])); assert.ok(kinds.size >= 4, [...kinds].join()); const c = playable(days, '2026-12-27').find(d => make(d).corn); assert.ok(['frozen', 'corn', 'wet'].includes(fn.snowOf(make(c, 12), samples)));
+});
+
+test('one run, one week: judged on what each morning showed, never on how it turned out', async () => {
+  const wk = await import('../js/week.js'), { weighText } = await import('../js/runs.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, runs = load('map/runs.json').runs, all = playable(days, '2026-12-27'), memo = {}, day = d => memo[d] ||= read(days, d, 0, nws[d], obs[d]);
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, titles = new Set(); let dry = 0, n = 0;
+  for (const run of Object.values(runs)) for (let k = 0; k < 25; k++) {
+    const start = wk.deal(all, day, run, r), list = wk.days(start), b = list.map(day), f = b.map(q => wk.fit(q, run)); assert.ok(list.length === 7 && list.every(d => all.includes(d))); assert.ok(new Set(f).size > 1, 'the mornings differ'); n++; if (!f.includes('good')) dry++;
+    for (const at of [null, 0, 1, 2, 3, 4, 5, 6]) {
+      const v = wk.judge(b, run, at); titles.add(v.title); assert.doesNotMatch(v.title + v.text, /undefined|NaN|null/); if (at != null) assert.equal(v.good === true, f[at] === 'good' || f[at] === 'care' && !f.includes('good')); if (at != null && f[at] === 'no') assert.equal(v.good, false);
+      assert.deepEqual(wk.judge(b.map(q => ({ ...q, reveal: { ...q.reveal, level: 5, name: 'Extreme', worse: true } })), run, at), v, 'how it turned out is never scored');
+    }
+    b.forEach((q, i) => { if (f[i] === 'good') assert.notEqual(weighText(q.danger, run, q.windFrom).fit, 'no'); });
+  }
+  assert.ok(dry > n * 0.05 && dry < n * 0.4, `${dry} of ${n} weeks with no good answer`); assert.ok(titles.size >= 8);
+  const start = wk.deal(all, day, runs.skyline, r), now = { line: 'skyline', start, at: 3 }, ok = q => wk.parse(JSON.stringify(q), ['skyline'], all); assert.deepEqual(ok({ now, done: [1, 0, 7, 'x'] }), { now, done: [1, 0] }); for (const bad of [{ ...now, at: 7 }, { ...now, at: '1' }, { ...now, line: 'nope' }, { ...now, start: all.at(-1) }, { ...now, start: 5 }, 4, null]) assert.equal(ok({ now: bad }).now, null); assert.deepEqual(wk.parse('junk', [], []), { now: null, done: [] });
+  assert.deepEqual(wk.finish({ now, done: [1] }, null), { now: null, done: [1, 0] }); assert.match(wk.tallyText([1, 0]), /1 of 2 weeks/);
+});

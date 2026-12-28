@@ -66,7 +66,7 @@
   <section id="run" class="card" aria-label="Your run"><div class="runTop"><span id="runDial"></span><div><h3 id="runName"></h3><p id="runFacts"></p></div></div><div id="fit"><span id="fitLump"></span><p id="fitText"></p></div><a id="pick" class="btn" href="map/index.html">Pick another run</a></section>
   <p id="note"></p><p id="best" class="dim"></p>
   <div class="acts first"><button id="plan" class="main" type="button">Plan a line</button><button id="go" type="button">Just ski it</button></div>
-  <div class="acts"><button id="home" type="button">Stay home</button><button id="dress" type="button">Your skier</button><button id="days2" type="button">Two days in a row</button><button id="pairGo" type="button">Which morning?</button><button id="two" type="button">Two players</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
+  <div class="acts"><button id="home" type="button">Stay home</button><button id="dress" type="button">Your skier</button><button id="days2" type="button">Two days in a row</button><button id="pairGo" type="button">Which morning?</button><button id="weekGo" type="button">One run, one week</button><button id="two" type="button">Two players</button><button id="new" type="button">Random day</button><button id="mode" type="button">Practice mountain</button></div>
   <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>X</kbd> skid <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Tap Skid to kick sideways and dump speed. Tap Slope lens to see angles and wind slab, and tap again to put it away.</p>
   <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><button id="log" type="button">Season log</button><button id="opts" type="button">Settings</button><a href="how-to/index.html">How to play</a><a href="beacon/index.html">Beacon practice</a><a href="map/index.html">Map</a><a href="log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
@@ -111,6 +111,7 @@
 <div id="over" class="panel">
   <h2 id="endTitle"></h2><p id="endNote"></p>
   <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callMine" hidden></p><p id="callThen" hidden></p></div>
+  <div id="noteCard" hidden><small>Your field note</small><h3 id="noteHead"></h3><p id="noteSay"></p><button id="noteGo" type="button"></button></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
   <div id="ownTime" hidden><small>Your own clock</small><h3 id="ownTitle"></h3><p id="ownText"></p></div>
   <div id="wordEnd" hidden><small>The note you left</small><h3 id="wordTitle"></h3><p id="wordText"></p><button id="wordTell" type="button"></button></div>
@@ -139,6 +140,22 @@
   <div id="mornings"></div>
   <div class="acts"><button id="pairA" class="main" type="button">Pick A</button><button id="pairB" class="main" type="button">Pick B</button><button id="pairNone" type="button">Neither</button><button id="pairNext" class="main" type="button">Another pair</button><button id="pairBack" type="button">Back</button></div>
   <p id="pairSum"></p><small id="pairNote">Real mornings from past winters, from what was known before 7 AM. Danger is the game's own estimate, never a real rating.</small></section>
+<section id="week" class="panel" aria-labelledby="weekHead"><h2 id="weekHead" tabindex="-1">One run, one week</h2><p id="weekText"></p>
+  <div id="weekSaid" class="said2" role="status" hidden><span id="weekLump"></span><div><h3 id="weekTitle"></h3><p id="weekWhy"></p></div></div>
+  <div id="weekRun" class="run2"><span id="weekDial"></span><div><h3 id="weekName"></h3><p id="weekFacts"></p></div></div>
+  <ol id="weekStrip" aria-label="The week so far"></ol><div id="weekPick" class="card" role="status" hidden></div>
+  <div id="weekDay"></div>
+  <div class="acts"><button id="weekYes" class="main" type="button">Go today</button><button id="weekNo" class="main" type="button">Wait a day</button><button id="weekSki" type="button">Ski that morning</button><button id="weekNext" class="main" type="button">Another week</button><button id="weekBack" type="button">Back</button></div>
+  <p id="weekSum"></p><small>Seven real mornings in a row from a past winter, from what was known before 7 AM. Danger is the game's own estimate, never a real rating.</small></section>
+<section id="fieldnote" class="panel" aria-labelledby="fnHead"><h2 id="fnHead" tabindex="-1">What did you see?</h2><p id="fnText"></p>
+  <div id="fnForm"><div class="opt" role="group" aria-labelledby="fnA"><h3 id="fnA">Signs you met</h3><p>Tick every one you noticed.</p><div id="fnSigns" class="ticks"></div></div>
+    <div class="opt" role="group" aria-labelledby="fnB"><h3 id="fnB">How the snow felt</h3><div id="fnSnow" class="ticks"></div></div>
+    <div class="opt" role="group" aria-labelledby="fnC"><h3 id="fnC">The side the wind loaded</h3><div id="fnSide" class="rose"></div></div>
+    <div class="opt" role="group" aria-labelledby="fnD"><h3 id="fnD">How sure are you?</h3><div id="fnSure" class="ticks"></div></div></div>
+  <div id="fnBack" hidden><div id="fnSum"><h3 id="fnTitle"></h3><p id="fnWhy"></p></div><ul id="fnRows"></ul>
+    <p id="fnReal">Forecasters rely on notes like this from real skiers. See what goes in a good one at <a href="https://avalanche.ca/mountain-information-network/submission-guidelines" target="_blank" rel="noopener">Avalanche Canada</a>, and what people are seeing now at <a href="https://nwac.us/observations/" target="_blank" rel="noopener">NWAC</a>. Real days only. Please don't send them one from a game.</p></div>
+  <div class="acts"><button id="fnGo" class="main" type="button" disabled>Compare notes</button><button id="fnNo" type="button">Back</button></div>
+  <small>The signs are made up by the game from that day's snow. Your note stays on this device. Nothing is sent.</small></section>
 <section id="closet" class="panel" aria-label="Your skier"><h2>Your skier</h2><div id="racks"></div><div class="acts"><button id="dressed" class="main" type="button">Looking good</button><button id="shuffle" type="button">Surprise me</button></div></section>
 <section id="duo" class="panel" aria-label="Two players"><h2 id="duoTitle"></h2><p id="duoText"></p><div id="duoKeys"><p><b>Left side</b><kbd>A</kbd><kbd>D</kbd> turn <kbd>W</kbd> tuck <kbd>S</kbd> brake <kbd>Q</kbd> skid <kbd>E</kbd> jump <kbd>F</kbd> slope lens</p><p><b>Right side</b><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>/</kbd> skid <kbd>Right shift</kbd> jump <kbd>.</kbd> slope lens. Or a controller.</p></div><div class="acts"><button id="duoGo" class="main" type="button">Drop in</button><button id="duoNo" type="button">Back</button></div></section>
 <section id="settings" class="panel" aria-label="Settings"><h2>Settings</h2>
