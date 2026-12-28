@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
 import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from '../js/tendays.js';
+import { Climb, Hiker, MOST as MOST_TURNS } from '../js/climb.js';
 import { DARE, duel, hello, mask, open as openDare, seal } from '../js/dare.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
@@ -621,4 +622,15 @@ test('a morning sent to a friend: comes back whole, gives nothing away, and anyt
   const b = read(D, d.day), mine = l => record(b, l, [0]); for (const l of [1, 2, 3, 4]) for (const t of [1, 2, 3, 4]) { const v = duel(b, mine(l), { ...d, level: t }); assert.equal(v.cols.length, 3); assert.equal(v.title, l === t ? 'You both said the same' : `You called it ${['', 'one step', 'two steps', 'three steps'][Math.abs(l - t)]} ${l > t ? 'higher' : 'lower'} than Zoë`); assert.doesNotMatch(JSON.stringify(v), /undefined|NaN/); }
   const seen = duel(b, null, { ...d, name: '' }); assert.equal(seen.cols.length, 2); assert.match(seen.title, /Your friend's call/);
   const r = record(b, 2, [0, 4]); assert.deepEqual(parseCalls(JSON.stringify({ '2026-01-02': r })), { '2026-01-02': r }); assert.equal(parseCalls(JSON.stringify({ '2026-01-02': { ...r, p: 999 } }))['2026-01-02'].p, undefined);
+});
+test('the climb: the map and the 3D view walk the same one, kick turns wait, and choices end it the same way', () => {
+  const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days, day = '2025-12-26'; let caught = 0, taps = 0;
+  for (const l of json('lines.json')) for (const straight of [false, true]) {
+    const t = new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id)), up = () => analyseUp(t, straight ? [upStart(t), { x: 0, z: 6 }] : suggest(t)), quick = new Climb(t, up()), c = new Climb(t, up()), h = new Hiker(c); assert.deepEqual(c.ev, events(t, up()), 'the same signs');
+    for (let i = 0; i < 9999 && !quick.over; i++) { quick.walk(0.7, 0, true); if (quick.ask) quick.answer(true); }
+    let n = 0, turns = 0, was = 0; for (; n < 60 * 600 && !c.over; n++) { h.update(1 / 60); if (c.ask) { assert.equal(c.ask.at <= h.i, true); c.answer(true); } if (h.turning && !h.swing) turns++; if (h.turning && (!h.swing || h.swing.a >= 1 && h.swing.taps < 2)) h.tap(); assert.ok(h.i >= was && [h.p.x, h.p.y, h.p.z, h.heading, h.view].every(Number.isFinite) && Math.abs(h.p.x) <= t.half); was = h.i; }
+    assert.equal(c.over, quick.over, l.id); assert.deepEqual(c.result.met, quick.result.met); assert.equal(c.result.walked.length, quick.result.walked.length); assert.equal(turns, c.over === 'top' ? c.turns.filter(k => k.tap).length : turns); assert.ok(turns <= MOST_TURNS); taps += turns; if (c.over === 'caught') caught++;
+    if (c.ev.some(e => e.cross)) { const q = new Climb(t, up(), 2); for (let i = 0; i < 9999 && !(q.ask?.cross); i++) { q.walk(1, 1, true); if (q.ask && !q.ask.cross) q.answer(true); } assert.ok(q.lead === q.skiers[1] && q.skiers[0].i === 0); q.answer(false); assert.equal(q.over, 'turned'); assert.ok(q.result.walked.length < q.S.length); q.walk(50); assert.equal(q.over, 'turned'); }
+  }
+  assert.ok(caught && taps > 10);
 });

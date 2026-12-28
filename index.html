@@ -83,14 +83,23 @@
     <div id="trk" hidden><p id="trkText"></p><div class="mini"><button id="trkUse" type="button">Make it my line</button><button id="trkDrop" type="button">Remove track</button></div></div>
     <div id="talk" role="dialog" aria-labelledby="talkHead" aria-describedby="talkText" hidden><span id="talkFace"></span><div><h3 id="talkHead">Robin has an idea</h3><p id="talkText" role="status"></p></div><div class="acts"><button id="talkOver" class="main" type="button">Talk it over</button><button id="talkYes" type="button">Take Robin's line</button><button id="talkNo" type="button">Keep our line</button></div></div>
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
-    <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
+    <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p></div>
-    <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapBack" type="button">Back</button></div>
+    <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapQuick" type="button" hidden>Quick climb on the map</button><button id="mapBack" type="button">Back</button></div>
   </div>
   <div id="pit" role="dialog" aria-modal="true" aria-labelledby="pitHead" hidden><div class="pitCard"><h2 id="pitHead">Tap the column</h2><p id="pitWhere"></p>
     <svg id="pitPic" viewBox="0 0 320 250" aria-hidden="true"><path d="M0 0H320V250H0z" fill="#8fb4ee"/><path d="M0 62H320V250H0z" fill="#dfe8f7"/><path d="M0 62H320M0 118H320M0 150H320M0 205H320" stroke="#b5c7e4" stroke-width="3"/><path d="M84 62h20V232H84zM216 62h20V232h-20z" fill="#9db4da"/><path d="M104 146H216V232H104z" fill="#fff" stroke="#14202e" stroke-width="5" stroke-linejoin="round"/><path d="M108 188h104" stroke="#cfdcf0" stroke-width="4"/><g id="pitTop"><path d="M104 62H216V142H104z" fill="#fff" stroke="#14202e" stroke-width="5" stroke-linejoin="round"/><path d="M108 92h104M108 118h104" stroke="#cfdcf0" stroke-width="4"/></g><path id="pitWeak" d="M104 144H216" stroke="#14202e" stroke-width="3" stroke-dasharray="3 6"/><g id="pitShovel" stroke="#14202e" stroke-width="4" stroke-linejoin="round"><path d="M154 -30h12v58h-12z" fill="#c78b4e"/><path d="M126 26h68l-6 32h-56z" fill="#d8432a"/></g></svg>
     <p id="pitSay" role="status"></p><div class="acts"><button id="pitTap" class="main" type="button">Tap</button><button id="pitDone" type="button">Fill it in</button></div></div></div>
 </section>
+
+<section id="hike" aria-label="The climb">
+  <div id="hikeLook" aria-hidden="true"></div>
+  <div id="hikeTop"><div id="hikeNow"><b id="hikeTime"></b><span id="hikeFt"></span><i id="hikeBar"><i></i></i></div><div><button id="hView" type="button" aria-pressed="false">First person</button><button id="hMap" type="button">Use the map</button></div></div>
+  <p id="hikeSay" role="status"></p>
+  <div id="hikeAsk" role="alertdialog" aria-labelledby="hikeAskText" hidden><p id="hikeAskText"></p><small id="hikeMade">Made up by the game from that day's snow.</small><div class="acts"><button id="hOn" type="button">Keep going</button><button id="hBack" class="main" type="button">Turn around</button></div></div>
+  <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
+</section>
+<div id="white" aria-hidden="true"></div>
 
 <div id="paused" class="panel"><h2>Paused</h2><div class="acts"><button id="resume" class="main" type="button">Keep skiing</button><button id="pMap" type="button">Check the map</button><button id="quit" type="button">Back to the gate</button><button id="pOpts" type="button">Settings</button></div><p class="foot"><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a></p></div>
 

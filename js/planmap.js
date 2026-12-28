@@ -10,7 +10,8 @@ import { TAPS, dig, force, pitSpot, pitText } from './pit.js';
 import { better, exposure, lookText } from './second.js';
 import { compass } from './days.js';
 import { flagText, warns, weekday } from './weekend.js';
-import { addUp, analyseUp, clock, events, reached, suggest, upStart } from './tour.js';
+import { addUp, analyseUp, clock, reached, suggest, upStart } from './tour.js';
+import { Climb } from './climb.js';
 const $ = id => document.getElementById(id), INK = '#14202e';
 
 let BAND = BANDS.stock; export const setBands = alt => { BAND = alt ? BANDS.alt : BANDS.stock; };
@@ -165,7 +166,7 @@ export class PlanMap {
     const n = v => Math.round(v).toLocaleString(), p = this.pick, on = this.pts.length > 1, el = $('spot');
     const real = this.t.real, up = reached(this.ups), busy = !!this.climbing || !!this.idea;
     $('mapEnd').textContent = this.you ? 'Keep skiing' : up ? 'Start the climb' : on ? (real ? 'Skip the climb' : 'Ski this line') : real ? 'Ski without a plan' : 'Duck the gate';
-    for (const id of ['mLook', 'mDraw', 'mUndo', 'mUp']) $(id).hidden = !!this.you || busy || (id === 'mUp' && !real); $('mAlt').hidden = !!this.you || busy || !real || !(on || this.alt.length > 1); $('mAuto').hidden = this.mode !== 'up' || !!this.you || busy; $('mPhoto').hidden = !real; $('mPit').hidden = busy; $('mGpx').hidden = !real || !!this.you || busy; $('trk').hidden = !this.parts || !!this.you || busy || this.mode !== 'look'; $('mapEnd').hidden = $('mapBack').hidden = busy;
+    for (const id of ['mLook', 'mDraw', 'mUndo', 'mUp']) $(id).hidden = !!this.you || busy || (id === 'mUp' && !real); $('mAlt').hidden = !!this.you || busy || !real || !(on || this.alt.length > 1); $('mAuto').hidden = this.mode !== 'up' || !!this.you || busy; $('mPhoto').hidden = !real; $('mPit').hidden = busy; $('mGpx').hidden = !real || !!this.you || busy; $('trk').hidden = !this.parts || !!this.you || busy || this.mode !== 'look'; $('mapEnd').hidden = $('mapBack').hidden = busy; $('mapQuick').hidden = busy || !!this.you || !up || !real;
     $('mUndo').disabled = this.drawing.length < 2; if (this.climbing) { $('lineBox').hidden = true; return; }
     if (p) { el.replaceChildren(); const b = document.createElement('b'); b.textContent = `${this.you && p.x === this.you.x ? 'You are on ' : ''}${Math.round(p.slope)}°, facing ${p.aspect}`; const s = document.createElement('span'); s.textContent = ` at ${n(p.ft)} ft. ${p.wet ? 'Steep, and the sun has soaked it. Suspect.' : p.old ? `Steep enough, and ${weekday(this.t.old.day)}'s wind loaded it. Suspect.` : p.suspect ? 'Steep enough and on the loaded side. Suspect.' : p.slope < 27 ? 'Too gentle to slide by itself. Check what is above.' : p.slope < 30 ? 'Just under slide angle.' : p.slope > 50 ? 'Cliff.' : p.cover > 0.55 ? 'Slide angle, but in thick trees.' : 'Slide angle, but on the scoured side.'}`; if (p.sun != null) s.textContent += this.you && p.x === this.you.x ? ` ${SURFACE[this.t.snow(p.x, p.z)]}.` : p.sun ? ` ${p.sun} ${p.sun === 1 ? 'hour' : 'hours'} of sun on it by ${clock(this.t.hour)}.` : ` No sun on it yet at ${clock(this.t.hour)}.`; el.append(b, s); }
     else if (this.mode === 'alt') el.textContent = this.alt.length > 1 ? this.backup ? up ? 'Plan B is ready. You choose at the top.' : 'Plan B is ready. Draw a way up too: you choose at the top.' : 'Carry plan B to the bottom.' : 'Draw a mellower line, in case the climb changes your mind.';
@@ -189,21 +190,16 @@ export class PlanMap {
   // Robin's line beside yours, until you have settled on one
   ask(line) { this.setMode('look'); this.idea = line; this.pick = null; this.draw(); }
   get upDone() { return this.t?.real && reached(this.ups); }
-  // Walk the track in fast time. Stops where there is something to decide.
-  climb(done) {
-    const a = analyseUp(this.t, this.ups, this.pace), ev = events(this.t, a), S = a.samples, walkIn = (this.t.meta.walk || 0) * 1.609 / 4, total = a.hours - walkIn, t0 = this.t.hour ? this.t.hour - total : 7.5 + walkIn, sec = Math.min(14, 5 + S.length * 0.03);
-    let i = 0, last = 0, wait = false; const c = this.climbing = { pos: S[0] }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
-    const finish = how => { a.walked = S.slice(0, Math.floor(i) + 1); a.met = ev.filter(e => e.seen); this.climbing = null; $('choice').hidden = true; done(how, a); };
-    const ask = e => { wait = true; $('choice').hidden = false; $('choiceText').textContent = e.text; $('goOn').textContent = e.cross ? 'Cross it' : 'Keep going'; $('goOn').onclick = () => { $('choice').hidden = true; wait = false; if (e.slides) { i = Math.min(S.length - 1, (e.at + e.end) >> 1); c.pos = S[i]; this.draw(); finish('caught'); } }; $('goBack').onclick = () => finish('turned'); $('goBack').focus({ preventScroll: true }); };
+  newClimb() { return new Climb(this.t, analyseUp(this.t, this.ups, this.pace)); }
+  // Walk the track on the map, in fast time. Stops where there is something to decide. `hike` can be a climb already under way
+  climb(done, hike = this.newClimb()) {
+    const S = hike.S, me = hike.skiers[0], sec = Math.min(14, 5 + S.length * 0.03), here = () => S[Math.floor(me.i)]; let last = 0, asked = null; const c = this.climbing = { pos: here() }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
+    const show = () => { c.pos = here(); const box = $('mapBox'); $('spot').textContent = `${hike.time}, ${Math.round(c.pos.ft).toLocaleString()} ft`; this.draw(); return box; }, finish = () => { this.climbing = null; $('choice').hidden = true; done(hike.over, hike.result); };
+    const ask = e => { asked = e; $('choice').hidden = false; $('choiceText').textContent = e.text; $('goOn').textContent = e.cross ? 'Cross it' : 'Keep going'; $('goOn').onclick = () => { $('choice').hidden = true; hike.answer(true); if (hike.fate != null) { hike.walk(Infinity, 0, true); show(); finish(); } }; $('goBack').onclick = () => { hike.answer(false); finish(); }; $('goBack').focus({ preventScroll: true }); };
     const step = now => {
       if (this.climbing !== c) return; const dt = Math.min(0.1, (now - (last || now)) / 1000) * (window.__fast || 1); last = now;
-      if (!wait) {
-        const to = Math.min(S.length - 1, i + dt * S.length / sec), e = ev.find(q => !q.seen && q.at <= to);
-        i = e ? e.at : to; c.pos = S[Math.floor(i)]; if (e) { e.seen = true; ask(e); }
-        const box = $('mapBox'), y = c.pos.z * this.k - box.clientHeight * 0.5; box.scrollTop += (y - box.scrollTop) * Math.min(1, dt * 5);
-        $('spot').textContent = `${clock(t0 + total * i / S.length)}, ${Math.round(c.pos.ft).toLocaleString()} ft`; this.draw();
-        if (i >= S.length - 1) { finish('top'); return; }
-      }
+      if (!hike.ask) { hike.walk(dt * S.length / sec, 0, true); const box = show(), y = c.pos.z * this.k - box.clientHeight * 0.5; box.scrollTop += (y - box.scrollTop) * Math.min(1, dt * 5); }
+      if (hike.ask && hike.ask !== asked) ask(hike.ask); if (hike.over) { finish(); return; }
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

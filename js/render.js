@@ -263,7 +263,7 @@ export class Renderer {
     if (this.hadSnow) { this.deb.count = 0; this.cloudPos.fill(-9999); this.cloudGeo.attributes.position.needsUpdate = true; this.hadSnow = false; }
     this.bag.visible = false; this.camYaw = 0; this.first = true; this.roadOn = null; this.pull = 0;
     if (this.props) { this.scene.remove(this.props); disposeGroup(this.props); }
-    this.props = this.makeProps(); this.scene.add(this.props);
+    this.props = this.makeProps(); this.props.visible = !sim.hike; this.scene.add(this.props);
     if (this.wands) { this.scene.remove(this.wands); disposeGroup(this.wands); this.wands = null; }
     if (sim.marks) {
       // Bamboo wands along the planned line
@@ -285,6 +285,7 @@ export class Renderer {
     }
     if (this.line) { this.scene.remove(this.line, this.pin); this.line.geometry.dispose(); this.pin?.geometry.dispose(); this.line = this.pin = null; }
     this.skis.forEach(k => { k.visible = !sim.sled; }); this.thighs.forEach(k => { k.visible = !sim.sled; }); if (this.sledMesh) this.sledMesh.removeFromParent(); if (sim.sled) { this.leanG.add(this.makeSled()); this.camYaw = Math.PI; this.climbY = null; }
+    this.skis.forEach(k => { k.position.set(k.position.x, 0, 0); k.rotation.y = 0; }); this.body.rotation.x = 0; this.thighs.forEach(k => { k.rotation.x = -0.35; }); this.body.visible = this.blob.visible = true; this.crack(null);
     if (sim.replay) this.drawLine(sim.run.pts);
     this.stream(true);
   }
@@ -305,7 +306,33 @@ export class Renderer {
   }
   // Looking back up at the slope needs the ground above you, not below
   setFly(on) { if (this.flying === !!on) return; this.flying = !!on; this.first = true; if (this.sim) this.stream(true); }
-  get span() { return this.flying || this.sim?.sled ? [-9, 5] : [-2, 9]; }
+  get span() { return this.flying || this.sim?.sled || this.sim?.hike ? [-9, 5] : [-2, 9]; }
+  // Cracks running out over the snow from the ski tips. They grow in half a second. Call with nothing to clear them
+  crack(s) {
+    if (this.cracks) { this.scene.remove(this.cracks); this.cracks.geometry.dispose(); this.cracks = null; } if (!s) return; const P = [], idx = [], t = this.t, r = rng(Math.floor(s.p.x * 7 + s.p.z * 13) >>> 0);
+    const rays = [-1.25, -0.7, -0.2, 0.3, 0.8, 1.3].map(a => { let way = s.heading + a, x = s.p.x + Math.sin(s.heading) * 1.1 + Math.sin(way) * 0.3, z = s.p.z + Math.cos(s.heading) * 1.1 + Math.cos(way) * 0.3; return Array.from({ length: 13 }, (_, i) => { const q = [x, z, way, 0.045 * (1 - i / 13) + 0.012]; way = s.heading + a + (r() - 0.5) * 1.5; x += Math.sin(way) * 0.62; z += Math.cos(way) * 0.62; return q; }); });
+    for (let i = 0; i < 12; i++) for (const ray of rays) { const n = P.length / 3; for (const [x, z, way, w] of [ray[i], ray[i + 1]]) for (const k of [-1, 1]) { const X = x + Math.cos(way) * w * k, Z = z - Math.sin(way) * w * k; P.push(X, t.height(X, Z) + 0.06, Z); } idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.setDrawRange(0, 0); const m = this.cracks = new T.Mesh(g, this.crackMat ??= new T.MeshBasicMaterial({ color: 0x4a6596, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.frustumCulled = false; m.userData = { n: idx.length, f: 0 }; this.scene.add(m);
+  }
+  // Skinning: skis slide one after the other, poles swing across. In a kick turn one ski comes round, then the other
+  poseHiker(s) {
+    const a = Math.sin(s.step), k = Math.min(1, s.speed / 0.5), w = s.swing, g = this.t.grad(s.p.x, s.p.z), sh = Math.sin(s.heading), ch = Math.cos(s.heading), { up, yaw, q: nod, S } = this._f;
+    // Upright on the slope: the skis tip with the track, and the uphill one stands higher
+    const pitch = Math.atan(clamp(g.x * sh + g.z * ch, -0.8, 0.8)), roll = clamp(g.x * ch - g.z * sh, -0.9, 0.9); this.skier.quaternion.copy(yaw.setFromAxisAngle(up, s.heading)).multiply(nod.setFromAxisAngle(S.set(1, 0, 0), -pitch)); this.body.rotation.x = pitch * 0.55; this.leanG.rotation.set(0, 0, 0); this.body.position.set(0, -0.03 - Math.abs(a) * 0.02 * k, 0); this.torso.rotation.set(0.3 + 0.12 * k, a * 0.1 * k, 0);
+    this.skis.forEach((q, i) => { const d = i ? 1 : -1, first = w && (w.by > 0) === !!i, turned = w ? w.by * ((first ? w.a : w.b) - w.a * 0.4 - w.b * 0.6) : 0; q.position.set(d * 0.17, d * 0.17 * roll + (w ? Math.sin(Math.PI * (first ? w.a : w.b)) * 0.3 : 0), a * d * 0.3 * k + (s.first ? 0.75 : 0)); q.rotation.y = turned; });
+    this.thighs.forEach((q, i) => { q.rotation.x = -0.25 - a * (i ? 1 : -1) * 0.32 * k; }); this.arms.forEach((q, i) => { q.rotation.x = -0.42 + a * (i ? 1 : -1) * 0.5 * k; }); this.body.visible = this.blob.visible = !s.first;
+  }
+  // Low behind the skier, or through their eyes, looking up the hill. Dragging turns your head
+  hikeCam(s, dt, o) {
+    const t = this.t, p = s.p, yaw = s.view + s.look.yaw, sx = Math.sin(yaw), cz = Math.cos(yaw), snap = this.first || this.wasFirst !== s.first; this.first = false; this.wasFirst = s.first; let y;
+    if (s.first) { y = p.y + 1.78 + (o.calm ? 0 : Math.abs(Math.sin(s.step)) * 0.03 * Math.min(1, s.speed)); this.cam.position.set(p.x, snap ? y : this.cam.position.y + (y - this.cam.position.y) * Math.min(1, dt * 12), p.z); }
+    else { const R = this.cam.aspect < 1 ? 6.4 : 5.6, x = p.x - sx * R, z = p.z - cz * R; y = Math.max(p.y + 1.5, t.height(x, z) + 1.4, t.height(p.x - sx * R / 2, p.z - cz * R / 2) + 1.2); this.cam.position.set(x, snap ? y : this.cam.position.y + (y - this.cam.position.y) * Math.min(1, dt * 7), z); }
+    const D = 14, h = t.height(p.x + sx * D, p.z + cz * D), cy = this.cam.position.y; let want = lerp(cy, h + (s.first ? 0 : 1.2), 0.65);
+    if (!s.first) { const R = Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z), most = Math.atan2(p.y + 1 - cy, R) + this.baseFov * Math.PI / 180 * (s.climb.ask ? 0.04 : 0.15); want = Math.min(want, cy + Math.tan(most) * (D + R)); }   // never so high that the skier drops out of the picture
+    this.aim = snap ? want : this.aim + (want - this.aim) * Math.min(1, dt * 4);
+    this.shake = Math.max(0, this.shake - dt * 1.6); const j = o.calm ? 0 : this.shake * 0.25, w = this.clock.value; this.cam.position.y += Math.sin(w * 53) * j; this.cam.lookAt(p.x + sx * D, this.aim, p.z + cz * D); this.cam.rotateX(s.look.tilt); this.cam.fov = this.baseFov;
+    if (this.cracks) { const u = this.cracks.userData; u.f = Math.min(1, u.f + dt * 2.2); this.cracks.geometry.setDrawRange(0, Math.floor(u.n * u.f / 3) * 3); }
+  }
   // Banked spots turn white
   bankSpot(spots) { spots.forEach((s, i) => { if (s.done) for (const o of [0, 1]) this.rings?.children[i * 2 + o].material.color.set(0xffffff); }); }
   makeProps() {
@@ -422,7 +449,7 @@ export class Renderer {
     this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
     this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17 - s.kick * 0.045); });
     if (s.sled) { this.leanG.rotation.set(0, 0, this.lean * 0.3); this.body.position.set(0, 0.02, -0.28); this.torso.rotation.set(0.42, -this.lean * 0.2, -this.lean * 0.3); this.arms.forEach(a => { a.rotation.x = -0.75; }); } else this.body.position.z = 0;
-    this.bag.visible = !!s.popped; this.poseGhost();
+    if (s.hike) this.poseHiker(s); this.bag.visible = !!s.popped; this.poseGhost();
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
 
     // Tracks and spray
@@ -480,7 +507,7 @@ export class Renderer {
     } else if (o.fly) {
       const a = o.calm ? 0.25 : Math.sin(this.clock.value * 0.16) * 0.75, R = 120, k = this.first ? 1 : Math.min(1, dt * 2.6), f = this.eye ??= new T.Vector3(); f.lerp(P.set(p.x, p.y, p.z), k); this.first = false;
       const cx = f.x + Math.sin(a) * R, cz = f.z + Math.cos(a) * R, up = this.cam.aspect < 1 ? 62 : 46; this.cam.position.set(cx, Math.max(f.y + up, t.height(cx, cz) + 40), cz); this.cam.lookAt(f.x, f.y - 4, f.z); this.cam.fov = this.cam.aspect < 1 ? 62 : 48;
-    } else if (o.title) {
+    } else if (s.hike) this.hikeCam(s, dt, o); else if (o.title) {
       const a = Math.PI + Math.sin(this.clock.value * 0.11) * 0.5, R = 15; const cx = p.x + Math.sin(a) * R, cz = p.z + Math.cos(a) * R;
       this.cam.position.set(cx, Math.max(t.height(cx, cz) + 3, p.y + 7), cz); this.cam.lookAt(p.x, p.y + 1, p.z + 14); this.cam.fov = this.baseFov; this.first = true;
     } else {
@@ -502,7 +529,7 @@ export class Renderer {
     if (this.line) {
       this.line.visible = this.pin.visible = !!o.fly; if (o.fly) { let n = this.lineN = s.at < this.lineWas ? 0 : this.lineN || 0; while (n < this.lineAt.length - 1 && this.lineAt[n] < s.at) n++; this.lineN = n; this.lineWas = s.at; this.line.geometry.setDrawRange(0, n * 6); this.pin.position.set(p.x, p.y + 7 + (o.calm || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8), p.z); }
     }
-    this.reach.value = o.fly || o.title || o.closet ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
+    this.reach.value = o.fly || o.title || o.closet || s.first ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
     this.cam.updateProjectionMatrix();
     this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);
     this.gl.render(this.scene, this.cam);

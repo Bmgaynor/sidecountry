@@ -22,11 +22,11 @@ async def main():
             await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mUp'); await pg.click('#mAuto')
             check(await pg.evaluate('__game.map.upDone'), 'the suggested track reaches the top')
             if star: await pg.evaluate("document.getElementById('mapBox').scrollTop=0"); await snap(pg, 'plan')
-            await pg.evaluate('window.__fast=8'); await pg.click('#mapEnd'); asked = 0
+            await pg.evaluate('window.__fast=8'); await pg.click('#mapQuick'); asked = 0
             for _ in range(600):
                 if await pg.evaluate('__game.state') != 'map': break
                 if await pg.is_visible('#choice'):
-                    if star and not asked: await snap(pg, 'choice')
+                    if star and not asked: await pg.screenshot(path=f'{OUT}/run_choice.png')
                     asked += 1; await pg.click('#goOn')
                 await pg.wait_for_timeout(40)
             st = await pg.evaluate('__game.state')

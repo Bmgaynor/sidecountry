@@ -33,7 +33,7 @@ export function analyseUp(t, pts, pace = 1) {
   const miles = t.meta?.walk || 0;
   // The usual touring rule of thumb: 4 km an hour, plus an hour for every 400 m climbed. Kick turns on steep track cost extra.
   const hours = miles * 1.609 / 4 + (len / 4000 + gain / 400 + steep.length * 12 / 900) * pace;
-  return { samples: s, length: len, gain, exposed, grade, tooSteep: steep.length * 12, hours, done: reached(pts) };
+  return { samples: s, length: len, gain, exposed, grade, tooSteep: steep.length * 12, steepAt: steep, hours, done: reached(pts) };
 }
 const pick = ({ exposed, load, x, z }) => ({ exposed, overload: load, hx: x, hz: z });
 

@@ -1,11 +1,6 @@
 {
   "upcoming": [
     {
-      "issue": 48,
-      "title": "Climb in 3D",
-      "text": "Follow the skin track you drew up the mountain, in third or first person."
-    },
-    {
       "issue": 49,
       "title": "Skins on, skins off",
       "text": "Change over at the car and again at the top. Fumble it and the clock keeps running."
@@ -38,6 +33,18 @@
     "Whatever Bradley adds to the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-28T04:34:00Z",
+      "version": "0.51",
+      "title": "Climb in 3D",
+      "done": [
+        "Draw a way up, tap \"Start the climb\" and skin up your own track, from behind or in first person",
+        "Stop anywhere, drag to look around, and pick your pace",
+        "At the sharp corners you do the kick turn: one tap for each ski",
+        "Cracks run out over the snow in front of you, then you choose: cross it or turn around",
+        "The quick climb on the map is still there, and you can switch to it halfway up"
+      ]
+    },
     {
       "time": "2026-12-28T03:20:00Z",
       "version": "0.50",

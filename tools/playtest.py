@@ -62,7 +62,7 @@ async def main():
             # The way up: suggested track, decisions, then the top; then turn around; then stay home
             for end in ['#goOn','#goBack']:
                 await pg.evaluate('window.__hold=false'); await pg.goto('http://localhost:8765/?line=licht-ne&day=2026-02-15'); await pg.wait_for_function('window.__game',timeout=60000); await pg.evaluate('window.__fast=6')
-                await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mUp'); await pg.click('#mAuto'); await shot('up'); await pg.click('#mapEnd'); asked=0
+                await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); await pg.click('#mUp'); await pg.click('#mAuto'); await shot('up'); await pg.click('#mapQuick'); asked=0
                 for _ in range(400):
                     st=await pg.evaluate('__game.state')
                     if st!='map': break
