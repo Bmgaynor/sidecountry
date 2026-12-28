@@ -5,9 +5,10 @@ export const FT = 3.2808, GATE = { x: 0, z: 22 };
 // Generated mountains hang from an invented 6,400 ft gate; real ones know their height
 export const datum = t => (t.real ? { h: 0, ft: 0 } : { h: t.height(GATE.x, GATE.z), ft: 6400 });
 export const elevation = (t, x, z) => { const d = datum(t); return d.ft + (t.height(x, z) - d.h) * FT; };
+// A wider sample than the skis feel: the slope you would measure on a map
+export const grade = (t, x, z, e = 6) => ({ x: (t.height(x + e, z) - t.height(x - e, z)) / (2 * e), z: (t.height(x, z + e) - t.height(x, z - e)) / (2 * e) });
 export function spot(t, x, z) {
-  // A wider sample than the skis feel: the slope you would measure on a map
-  const e = 6, g = { x: (t.height(x + e, z) - t.height(x - e, z)) / (2 * e), z: (t.height(x, z + e) - t.height(x, z - e)) / (2 * e) };
+  const g = grade(t, x, z);
   // +x is the skier's left, so a bearing runs the other way round
   const slope = t.slopeOf(g), aspect = compass(t.azimuth + Math.atan2(g.x, -g.z) * 180 / Math.PI);
   // Judged from the forecast alone (angle and wind side), so it can be wrong either way, like a real plan

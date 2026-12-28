@@ -19,6 +19,28 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T21:08:00Z",
+      "version": "0.74",
+      "title": "Talk before you drop",
+      "done": [
+        "New at the top with Robin, once your line reaches the bottom: who goes first, where you stop, your arm signals, and beacons on send. Four taps",
+        "Your planned stops are part of the talk, and now and then Robin's beacon turns out to be on search",
+        "Skip some of it and it can matter a little: Robin sets off right behind you, pulls up short, or isn't sure about your wave",
+        "The end of the day says what the talk was worth",
+        "The arm signals are the game's own. A real class covers the rest, and it's linked"
+      ]
+    },
+    {
+      "time": "2026-12-28T21:03:00Z",
+      "version": "0.73",
+      "title": "Turn the wind",
+      "done": [
+        "New on the plan map: Turn the wind. Drag the dial and watch the suspect slopes move around the hill, with your line on top",
+        "It says how much of your line each wind would load, and which wind is the worst for it",
+        "Let go and it swings back to the day's own wind. It's only a what-if, and the day you ski stays the same"
+      ]
+    },
+    {
       "time": "2026-12-28T19:39:00Z",
       "version": "0.72",
       "title": "Stops you can really use",

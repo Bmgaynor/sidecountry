@@ -912,3 +912,24 @@ test('look back up: only after a clean run, the morning’s signs in the afterno
   const side = B.beside([{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 0, z: 20 }]); assert.ok(side.every(q => Math.abs(q.x - B.SIDE) < 1e-9)); assert.deepEqual(B.dots(null), []); assert.ok(B.dots([{ x: 0, z: 0 }, { x: 0, z: 220 }]).length >= 9);
   assert.equal(B.key(null, '').length, 1); assert.equal(B.key([], 'Robin').length, 3);
 });
+test('turn the wind: agrees with the map on the real one, changes nothing, and never calls a line safe', async () => {
+  const W = await import('../js/whatif.js');
+  for (const [id, day, hour] of [['mcc-e', '2025-02-24'], ['licht-s', '2024-12-20'], ['licht-ne', '2025-12-26'], ['licht-s', '2026-04-25', 14]]) {
+    const l = lines.find(q => q.id === id), t = new RealTerrain(l, grid(id), read(days, day, 0, nws[day], obs[day]), trees(id), hour), line = [{ x: 0, z: 22 }, { x: 60, z: 400 }, { x: -40, z: 800 }, { x: 0, z: t.length }], wind = { ...t.wind }, at = W.today(t);
+    assert.ok(Math.abs(((at - t.dayInfo.windFrom + 540) % 360) - 180) < 1e-6, 'the dial starts on the day’s own wind'); const list = W.pieces(t, line), all = W.hill(t); assert.ok(Math.abs(W.along(t, list, at) - analyse(t, line).suspect) < 1e-6, `${id} ${day}`);
+    for (const p of W.suspects(t, all, at)) assert.ok(spot(t, p.x, p.z).suspect); const load0 = t.load; t.load = () => 1; const r = W.rose(t, list); t.load = load0; assert.deepEqual(W.rose(t, list), r, 'the slab is not looked at'); assert.deepEqual(t.wind, wind);
+    assert.ok(r.worst == null || r.all.find(q => q.from === r.worst).m > r.top - 1.01); if (!hour) assert.notDeepEqual(W.suspects(t, all, 0).length, W.suspects(t, all, 180).length);
+    for (const d of [null, ...W.ALL]) for (const q of [r, null]) { const v = W.say(t, q ? list : [], q, at, d); assert.doesNotMatch(v.head + v.text, /undefined|NaN/); if (/None of/.test(v.text)) assert.match(v.text, /doesn't make it safe/); else assert.doesNotMatch(v.text, /safe/); }
+    assert.doesNotMatch(W.dial(t, r, at, 40), /NaN|undefined/); for (const d of [0, 95, 270]) assert.ok(Math.abs(W.offMap(t, W.onMap(t, d)) - d) < 1e-9);
+  }
+  assert.deepEqual(W.pieces({}, null), []); assert.equal(W.nearest(-4), 0); assert.equal(W.nearest(357), 0);
+});
+test('talk before you drop: skipping costs a little, nobody is left behind, and a grim day says nothing', async () => {
+  const { TopCheck, ROWS, SHORT, ROOM, said, picture } = await import('../js/topcheck.js'), M = await import('../js/meet.js'), s = z => ({ x: 0, z });
+  const go = (taps, stops) => { const sim = { p: { x: 0, z: 22 }, speed: 0, tumble: 0, over: false, nearest: 999, heading: 0, t: { height: () => 0 } }, pal = new Partner(sim), r = stops.length ? new M.Relay(stops) : null, c = new TopCheck(7, stops.length); for (const k of taps) assert.ok(c.tap(k).length > 10); r?.start(pal); c.start(pal, r); const run = (z, secs, v = 12) => { const ev = []; for (let i = 0; i < secs * 60; i++) { const far = z - sim.p.z; sim.speed = far > 0.1 ? v : 0; sim.p.z += Math.min(far, v / 60); const e = r?.step(sim, pal, 1 / 60); if (e) ev.push(e); pal.step(1 / 60); } return ev; }; return { sim, pal, r, c, run }; };
+  const every = ROWS.map(q => q[0]); let q = go(every, [s(300), s(700)]); assert.ok(q.c.done && q.pal.waiting); assert.deepEqual(q.run(300, 50), ['call', 'hold']); assert.ok(!q.pal.lost && !q.r.asked); assert.equal(said(q.c, 'road').good, true);
+  q = go([], [s(300), s(700)]); assert.ok(!q.pal.waiting, 'Robin sets off too early'); assert.deepEqual(q.run(300, 50), ['stop', 'hold'], 'but holds from the first stop on'); assert.ok(q.pal.lost, 'after pulling up short'); assert.ok(q.pal.short <= 0); assert.deepEqual(q.run(700, 50), ['unsure', 'call']); assert.ok(!q.pal.waiting && q.pal.far < 6, 'and still ends up beside you');
+  const none = said(q.c, 'road', { lost: true, asked: true }); assert.equal(none.good, false); assert.match(none.text, /goes first.*where to stop.*wave.*eacon/s); for (const h of ['buried', 'caught', 'home', 'turned']) assert.equal(said(q.c, h), null); assert.equal(said(null, 'road'), null); assert.equal(said(go(['first', 'beacon'], []).c, 'road').good, null);
+  q = go(every, []); assert.equal(q.pal.gap, ROOM); q.run(500, 30, 14); q.run(520, 30); assert.ok(q.pal.far < 6); q = go(['first'], []); assert.equal(q.pal.short, SHORT); q.run(500, 90); assert.ok(q.pal.lost && q.pal.far < 6);
+  const some = new Set(Array.from({ length: 40 }, (_, i) => new TopCheck(i * 977).search)); assert.equal(some.size, 2); assert.doesNotMatch(picture(), /undefined/); assert.equal(new TopCheck(1).tap('odd'), '');
+});

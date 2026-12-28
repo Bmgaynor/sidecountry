@@ -298,5 +298,15 @@
   "title": "Talk before you drop",
   "label": "idea",
   "body": "At the top with Robin, a quick check before you ski: who goes first, where you stop, what the arm signals mean, and beacons on send. Four taps, with your planned stops filled in from the map. Skip one and it can matter a little on the way down: Robin starts too early, or stops somewhere you can't see. The end of the day says what the talk was worth. Robin is never hurt by it. The signals are the game's own, always say so, and point to a real class."
+ },
+ {
+  "title": "Color in the wind side",
+  "label": "idea",
+  "body": "A drill on five real slopes. You get the topo map, that morning's wind and no slope color. Paint the slopes you think are steep enough and loaded with your finger, then the map stripes what it would call suspect and shows what you caught, what you missed and what you painted for nothing. Builds on js/whatif.js. From the map and wind side only, never from where the slab really is. Unpainted never means safe, and the end links to a real class."
+ },
+ {
+  "title": "How long will the climb take?",
+  "label": "idea",
+  "body": "Before the plan map gives its time for the way up, a chance to guess it: distance, feet to climb and the snow are on screen, the time is covered. Pick a time, then see the game's number and how it adds up (distance, height, kick turns, changeovers). After the climb, your guess sits beside the real clock. The season log says whether you tend to guess short. Optional, off by default, and nothing about it when someone was caught or buried."
  }
 ]

@@ -4,7 +4,7 @@ import { spot } from './plan.js';
 export const NAME = 'Robin', SOLO = 300, LOOK = { hat: 'pom', hatColor: 'yellow', jacket: 'purple', pants: 'black', pack: 'day', packColor: 'yellow', skis: 'white' };
 const GAP = 20, NEAR = 6;
 export class Partner {
-  constructor(sim) { this.sim = sim; this.t = sim.t; this.at = 0; this.v = 0; this.steer = 0; this.heading = 0; this.waiting = false; this.solo = 0; this.quiet = 5; this.look = 0; this.pull = 0; this.path = [{ x: 5, z: 0, s: 0 }]; this.p = this.spotOn(5, 0); }
+  constructor(sim) { this.sim = sim; this.t = sim.t; this.at = 0; this.v = 0; this.steer = 0; this.heading = 0; this.waiting = false; this.solo = 0; this.quiet = 5; this.look = 0; this.pull = 0; this.gap = GAP; this.short = 0; this.lost = false; this.path = [{ x: 5, z: 0, s: 0 }]; this.p = this.spotOn(5, 0); }
   spotOn(x, z) { return { x, y: this.t.height(x, z), z }; }
   get far() { return Math.hypot(this.p.x - this.sim.p.x, this.p.z - this.sim.p.z); }
   // Close enough, and slow enough, to talk
@@ -19,7 +19,8 @@ export class Partner {
     const s = this.sim, l = this.path[this.path.length - 1], d = Math.hypot(s.p.x - l.x, s.p.z - l.z);
     if (d > 3) this.path.push({ x: s.p.x, z: s.p.z, s: l.s + d });
     if (this.waiting) { this.v = this.steer = 0; return; }
-    const end = this.path[this.path.length - 1].s, want = Math.max(this.at, end - (s.speed < 2.5 ? NEAR : GAP));
+    const end = this.path[this.path.length - 1].s; let want = Math.max(this.at, end - (s.speed < 2.5 ? NEAR : this.gap));
+    if (this.short > 0 && s.speed < 2.5 && end > 150) { want = Math.max(this.at, Math.min(want, end - 45)); if (want - this.at < 3) { this.lost ||= this.far > 12; this.short -= dt; } }   // nobody said where to stop, so Robin waits up there a moment
     if (want - this.at < 12) this.rush = 0; const target = Math.min(this.rush || 19, (want - this.at) * (this.rush ? 1.4 : 0.9)); this.v += (target - this.v) * Math.min(1, dt * 2.5); this.at = Math.min(end, this.at + this.v * dt);
     while (this.path.length > 2 && this.path[1].s <= this.at) this.path.shift();
     const a = this.path[0], b = this.path[1] || a, u = b.s > a.s ? Math.min(1, (this.at - a.s) / (b.s - a.s)) : 0, side = 2.6;   // a ski length off your track, not on top of it

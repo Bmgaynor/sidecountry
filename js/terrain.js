@@ -158,7 +158,7 @@ export class Terrain {
   slopeOf(g) { return Math.atan(Math.hypot(g.x, g.z)) * 180 / Math.PI; }
   slope(x, z) { return this.slopeOf(this.grad(x, z)); }
   // 0..1: how squarely a slope faces away from the wind.
-  lee(g) { return smooth(0.22, 0.6, (-g.x * this.wind.x - g.z * this.wind.z) / (Math.hypot(g.x, g.z) || 1)); }
+  lee(g, w = this.wind) { return smooth(0.22, 0.6, (-g.x * w.x - g.z * w.z) / (Math.hypot(g.x, g.z) || 1)); }
   // 0..1: how primed the wind slab is here.
   load(x, z, g = this.grad(x, z)) {
     if (z < this.calm[0] || z > this.length - this.calm[1]) return 0;

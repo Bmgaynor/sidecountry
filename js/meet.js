@@ -44,14 +44,15 @@ export function better(t, line, list, at, who = '') {
 }
 // On the way down: which stop is next, and whether your partner is holding back. `pal` is a Partner, or null when you ski alone
 export class Relay {
-  constructor(list) { this.list = list.map(q => ({ x: q.x, z: q.z, done: false, missed: false })); this.came = null; }
+  constructor(list) { this.list = list.map(q => ({ x: q.x, z: q.z, done: false, missed: false })); this.came = null; this.early = this.asked = false; this.unsure = 0; }
   get next() { return this.list.find(q => !q.done && !q.missed) || null; }
   start(pal) { if (this.next) pal?.hold(); }
   // True while your partner is waiting for you to reach a stop, and stopping anywhere else won't bring them down
   get holding() { return !!this.next; }
-  step(sim, pal) {
+  // `early`, `unsure` and `asked` come from skipping part of the talk at the top (topcheck.js)
+  step(sim, pal, dt = 1 / 60) {
     if (sim.over || sim.nearest < 200) return ''; const { p } = sim, q = this.next, slow = sim.speed < 2.5 && sim.tumble <= 0;
-    if (q && slow && Math.hypot(q.x - p.x, q.z - p.z) < RADIUS) { q.done = true; if (!pal?.waiting) return 'stop'; this.came = q; pal.release(); return 'call'; }
+    if (q && slow && Math.hypot(q.x - p.x, q.z - p.z) < RADIUS) { if (pal?.waiting && this.unsure > 0) { this.unsure -= dt; if (this.asked) return ''; this.asked = true; return 'unsure'; } q.done = true; if (!pal?.waiting) { if (pal && this.early) { this.early = false; this.came = q; } return 'stop'; } this.came = q; pal.release(); return 'call'; }
     if (q && p.z > q.z + RADIUS * 2) { q.missed = true; if (this.next) return 'past'; if (pal?.waiting) pal.release(); return 'last'; }   // nobody waits forever
     if (this.came && q && pal && !pal.waiting && slow && pal.pull > 0.95) { this.came = null; pal.hold(); return 'hold'; } return '';
   }

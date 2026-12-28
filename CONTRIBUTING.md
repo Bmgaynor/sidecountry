@@ -59,6 +59,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/lookback.js` | Looking back up at your tracks from the bottom |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
 | `js/meet.js` | Planning where you and Robin stop, and Robin holding back until you do |
+| `js/whatif.js` | Turning the wind on the plan map |
+| `js/topcheck.js` | The talk with Robin before you drop in |
 | `js/pit.js`, `js/standin.js` | The snowpack test, and choosing where to dig |
 | `js/below.js` | What a slide on each suspect stretch would run into |
 | `js/tendays.js`, `js/layers.js` | The ten days before, in the morning brief and in the pit |
