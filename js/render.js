@@ -450,10 +450,10 @@ export class Renderer {
     const { P, S } = this._f, c = this.cam, o = c.position; P.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(c); S.copy(P).sub(o).normalize(); let was = 0;
     for (let d = 1; d < most; d += 0.4 + d * 0.012) { if (o.y + S.y * d <= this.t.height(o.x + S.x * d, o.z + S.z * d)) { let a = was, b = d; for (let i = 0; i < 8; i++) { const h = (a + b) / 2; if (o.y + S.y * h <= this.t.height(o.x + S.x * h, o.z + S.z * h)) b = h; else a = h; } return { x: o.x + S.x * b, z: o.z + S.z * b }; } was = d; } return null;
   }
-  // A ring around the patch of snow being read. Call with nothing to clear it
+  // A ring around the patch of snow being read, or a `big` one to judge from a distance. Call with nothing to clear it
   point(p) {
     if (!p) { if (this.ring) this.ring.visible = false; return; } if (!this.ring) { const g = new T.RingGeometry(0.62, 0.74, 36); g.rotateX(-Math.PI / 2); this.ring = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xf4c430, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })); this.scene.add(this.ring); }
-    const g = this.t.grad(p.x, p.z), { up, nrm } = this._f; this.ring.visible = true; this.ring.position.set(p.x, this.t.height(p.x, p.z) + 0.08, p.z); this.ring.quaternion.setFromUnitVectors(up, nrm.set(-g.x, 1, -g.z).normalize()); this.ring.scale.setScalar(clamp(this.cam.position.distanceTo(this.ring.position) / 9, 0.8, 4));
+    const g = this.t.grad(p.x, p.z), { up, nrm } = this._f; this.ring.visible = true; this.ring.position.set(p.x, this.t.height(p.x, p.z) + 0.08, p.z); this.ring.quaternion.setFromUnitVectors(up, nrm.set(-g.x, 1, -g.z).normalize()); this.ring.scale.setScalar(clamp(this.cam.position.distanceTo(this.ring.position) / 9, 0.8, 4) * (p.big || 1));
   }
   placeTrees(pc, px) {
     const m = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), real = this.t.real, me = this.sim.p; let n = 0, nr = 0, nf = 0, nd = 0;

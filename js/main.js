@@ -19,7 +19,7 @@ import { weather, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
 import { dropTimes, nearestTime, sunOn } from './corn.js';
 import { PlanMap, setBands } from './planmap.js';
-import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
+import { ACTIONS, BANDS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from './goals.js';
 import { better, flat, lookBack } from './second.js';
 import { drawReport, drawSeason, drawTrip, reportText, tripText } from './report.js';
@@ -44,6 +44,7 @@ import { habits, keep as keepNote } from './habits.js';
 import { read as readSnow } from './windsign.js';
 import * as way from './whichway.js';
 import { belowSaid } from './below.js';
+import * as steep from './steep.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -315,22 +316,46 @@ function drillRead(at) {
   r.point(p); drillText(way.clue(s.t, p.x, p.z).text, 'Drawn by the game from the day\'s wind.');
 }
 function drillTurn(yaw, tilt) { if (drill?.s) drill.s.turn(yaw, tilt); }
-function drillPoint() { const q = drill; if (q.step === 'lost') { drillNext(); return; } if (q.step !== 'look') return; q.from = q.s.facing; q.step = 'side'; r.point(); drillText(''); showDrill(); $('drRose').querySelector('button').focus({ preventScroll: true }); }
+function drillPoint() { const q = drill; if (q.step === 'lost') { (q.eye ? eyeNext : drillNext)(); return; } if (q.step !== 'look') return; q.from = q.s.facing; q.step = 'side'; r.point(); drillText(''); showDrill(); $('drRose').querySelector('button').focus({ preventScroll: true }); }
 function drillSide(i) {
   const q = drill, v = way.judge(q.b, q.from, i); q.side = i; q.says.push(v); q.step = 'said'; store.set('calls', JSON.stringify(addCall(calls(), q.b.day, 0)));   // the wind is out now, so the game never asks for your own call on this one
   if (q.says.length === q.set.length) store.set('drill', JSON.stringify(way.add(way.parse(store.get('drill')), way.endSay(q.says).sum))); showDrill(); $('drNext').focus({ preventScroll: true });
 }
 function showDrill() {
+  if (drill.eye) { showEye(); return; } $('drill').dataset.kind = ''; $('drill').setAttribute('aria-label', 'Which way did it blow?'); $('drGuess').hidden = true;
   const q = drill, { step } = q, last = q.says.length === q.set.length; $('drRound').textContent = step === 'end' ? 'Five slopes, done' : `Slope ${q.at + 1} of ${q.set.length}`; $('drWhere').textContent = step === 'end' ? '' : st.lines.find(l => l.id === q.set[Math.max(0, q.at)].line).name; $('drActs').hidden = step !== 'look' && step !== 'lost'; $('drRead').hidden = step === 'lost'; $('drStrip').hidden = step === 'wait' || step === 'lost' || step === 'end';
   if (step === 'lost') $('drGo').textContent = 'Try again'; $('drAsk').hidden = step !== 'side'; $('drSaid').hidden = step !== 'said' && step !== 'end'; if (step === 'side') $('drAskText').textContent = `You say it blew from the ${compass(q.from)}. Which way do the slopes it loaded face?`;
   if (step === 'said') { const v = q.says[q.says.length - 1]; $('drSaid').dataset.good = v.good; $('drPic').innerHTML = way.rose(q.b, q.from, q.side); $('drTitle').textContent = v.title; $('drText').textContent = v.text; $('drSource').textContent = `${nice(q.b.day)}. ${way.sourceText(q.b)} The game drew the marks from that. They show the wind, never whether a slope is solid.`; $('drNext').textContent = last ? 'How did I do?' : 'Next slope'; $('drQuit').hidden = true; }
   if (step === 'end') { const e = way.endSay(q.says); $('drSaid').dataset.good = e.good; $('drPic').innerHTML = lump(e.good ? 'happy' : e.good === false ? 'side' : 'neutral', 96); $('drTitle').textContent = e.title; $('drText').textContent = e.text; $('drSource').textContent = `${way.tallyText(way.parse(store.get('drill')))} Practice with marks the game drew. Not avalanche training.`; $('drNext').textContent = 'Five more'; $('drQuit').hidden = false; }
 }
-function drillOn() { const q = drill; if (q.step === 'end') { openDrill(); return; } if (q.says.length === q.set.length) { q.step = 'end'; showDrill(); $('drNext').focus({ preventScroll: true }); } else drillNext(); }
+function drillOn() { const q = drill; if (q.step === 'end') { (q.eye ? openEye : openDrill)(); return; } if (q.says.length === q.set.length) { q.step = 'end'; showDrill(); $('drNext').focus({ preventScroll: true }); } else (q.eye ? eyeNext : drillNext)(); }
 function drillBack() { drill.step = 'look'; drillText('Take another look.'); showDrill(); $('drGo').focus({ preventScroll: true }); }
 function drillTick(dt) {
   const q = drill, s = q.s; if (!s) { r.frame(dt, { calm, paused: true, title: true }); return; } const left = keys.has('ArrowLeft') || keys.has('KeyA'), right = keys.has('ArrowRight') || keys.has('KeyD'), up = keys.has('ArrowUp') || keys.has('KeyW'), down = keys.has('ArrowDown') || keys.has('KeyS'); s.time += dt;
-  if (q.step === 'look' || q.step === 'said') s.turn(((left ? 1 : 0) - (right ? 1 : 0) - pad.steer) * dt * 1.5, ((up ? 1 : 0) - (down ? 1 : 0)) * dt * 0.8); const d = Math.round(s.facing); if (q.shown !== d) { q.shown = d; $('drStrip').innerHTML = way.strip(d); } if (q.step === 'look') { const t = `Wind from the ${compass(d)}`; if ($('drGo').textContent !== t) $('drGo').textContent = t; } audio.update(s, true); r.frame(dt, { calm, paused: true });
+  const slider = document.activeElement === $('eyDeg'); if (!slider && (q.step === 'look' || q.step === 'guess' || q.step === 'said')) s.turn(((left ? 1 : 0) - (right ? 1 : 0) - pad.steer) * dt * 1.5, ((up ? 1 : 0) - (down ? 1 : 0)) * dt * 0.8); const d = Math.round(s.facing); if (q.shown !== d) { q.shown = d; $('drStrip').innerHTML = way.strip(d); } if (q.step === 'look') { const t = `Wind from the ${compass(d)}`; if ($('drGo').textContent !== t) $('drGo').textContent = t; } audio.update(s, true); r.frame(dt, { calm, paused: true, lens: q.eye && q.step === 'said' });
+}
+// How steep is it, by eye? The same standing skier on five slopes, with a ring on the patch to judge. The slope lens shows the answer
+function openEye() {
+  const now = todays()?.day, set = steep.deal(st.lines.map(l => l.id), st.list.filter(d => d !== now && windyDay(d))); if (!set) return;
+  audio.start(); undress(); r.setGhost(null); drill = { eye: true, set, at: -1, says: [], step: 'wait', s: null }; setState('drill'); eyeNext();
+}
+async function eyeNext() {
+  const q = drill, i = ++q.at, { line, day, want, view } = q.set[i]; q.step = 'wait'; r.point(); drillText('Off to the next slope.'); showDrill();
+  try { await st.fetch(line); } catch { if (drill === q) { q.at--; q.step = 'lost'; drillText('That slope did not load.'); showDrill(); } return; } await new Promise(f => setTimeout(f, 40)); if (drill !== q || state !== 'drill') return;
+  // No slab on it: this is about the shape of the hill, and the slope lens should show the angle and nothing else
+  const t = new RealTerrain(st.lines.find(l => l.id === line), st.grids[line], { ...plainRead(day), k: 0 }, st.trees[line]); t.sun = way.light(sunOn(day, 11, t.azimuth)); const p = steep.find(t, want, view) || steep.find(t, want, 'up', Math.random, 9000) || steep.find(t, [14, 26], 'down', Math.random, 9000); if (!p) { q.set[i] = { ...q.set[i], line: st.lines[(st.lines.findIndex(l => l.id === line) + 1) % st.lines.length].id }; q.at--; eyeNext(); return; }
+  q.p = p; q.s = new way.Stander(t, p.at); q.s.look.tilt = 0; q.s.turn(0, steep.aim(t, p)); r.load(q.s); r.point({ ...p, big: 1.8 }); q.step = 'guess'; $('eyDeg').value = steep.START; eyeDeg(); drillText(i ? steep.askText(p.view) : `${steep.askText(p.view)} Drag to look around.`); showDrill(); $('eyDeg').focus({ preventScroll: true });
+}
+function eyeDeg(by = 0) { const e = $('eyDeg'); if (by) e.value = +e.value + by; $('eyNum').textContent = `${e.value}°`; e.setAttribute('aria-valuetext', `${e.value} degrees`); }
+function eyeSay(slides) {
+  const q = drill; if (!q.eye || q.step !== 'guess') return; q.says.push(steep.judge(q.p, +$('eyDeg').value, slides)); q.step = 'said'; drillText('');
+  if (q.says.length === q.set.length) store.set('steep', JSON.stringify(steep.add(steep.parse(store.get('steep')), steep.endSay(q.says)))); showDrill(); $('drNext').focus({ preventScroll: true });
+}
+function showEye() {
+  const q = drill, { step } = q; $('drill').dataset.kind = 'eye'; $('drill').setAttribute('aria-label', 'How steep is it?'); $('drRound').textContent = step === 'end' ? 'Five slopes, done' : `Slope ${q.at + 1} of ${q.set.length}`; $('drWhere').textContent = step === 'end' ? '' : st.lines.find(l => l.id === q.set[Math.max(0, q.at)].line).name;
+  $('drActs').hidden = step !== 'lost'; $('drRead').hidden = $('drAsk').hidden = true; $('drGuess').hidden = step !== 'guess'; $('drSaid').hidden = step !== 'said' && step !== 'end'; if (step === 'lost') $('drGo').textContent = 'Try again';
+  if (step === 'said') { const v = q.says[q.says.length - 1]; $('drSaid').dataset.good = v.good; $('drPic').innerHTML = steep.wedge(v.angle, v.says, set.alt ? BANDS.alt : BANDS.stock); $('drTitle').textContent = v.title; $('drText').textContent = v.text; $('drSource').textContent = 'Measured on lidar, over about 80 ft of slope at the ring. The snow now shows the slope colors. An angle alone never makes a slope safe.'; $('drNext').textContent = q.says.length === q.set.length ? 'How did I do?' : 'Next slope'; $('drQuit').hidden = true; }
+  if (step === 'end') { const e = steep.endSay(q.says), a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; $('drSaid').dataset.good = e.good; $('drPic').innerHTML = lump(e.good ? 'happy' : e.good === false ? 'side' : 'neutral', 96); $('drTitle').textContent = e.title; $('drText').textContent = e.text; $('drSource').replaceChildren(`${steep.tallyText(steep.parse(store.get('steep')))} Game practice, not avalanche training. On real snow, don't guess: carry a slope meter, and learn to use it in `, a, '.'); $('drNext').textContent = 'Five more'; $('drQuit').hidden = false; }
 }
 // Your own GPX track. It stays in this browser: not in backups, and never sent.
 const say = t => { map.pick = null; map.draw(); $('spot').textContent = t; };
@@ -583,7 +608,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(week|drill|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(week|drill|steep|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -794,6 +819,7 @@ if (r) {
   // Drag to look round, tap to read the snow. The climb and the wind drill share it
   const lookPad = (el, turn, tap, drag = () => {}) => { let at = null, from = null; el.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; from = [...at, performance.now()]; drag(true); try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ } }); el.addEventListener('pointermove', e => { if (!at) return; turn((e.clientX - at[0]) * 0.005, (e.clientY - at[1]) * 0.003); at = [e.clientX, e.clientY]; if (from && Math.hypot(at[0] - from[0], at[1] - from[1]) > 9) from = null; }); el.addEventListener('pointerup', () => { if (from && performance.now() - from[2] < 500) tap(from); from = null; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { at = null; drag(false); }); };
   lookPad($('hikeLook'), hikeTurn, snowRead, on => { if (hiker) hiker.drag = on; }); lookPad($('drLook'), drillTurn, drillRead);
+  $('eyeGo').onclick = openEye; $('eyDeg').oninput = () => eyeDeg(); $('eyLess').onclick = () => eyeDeg(-1); $('eyMore').onclick = () => eyeDeg(1); $('eyYes').onclick = () => eyeSay(true); $('eyNo').onclick = () => eyeSay(false);
   $('blowGo').onclick = openDrill; $('drGo').onclick = drillPoint; $('drRead').onclick = () => drillRead(); $('drNext').onclick = drillOn; $('drAgain').onclick = drillBack; $('drLeave').onclick = $('drQuit').onclick = title; $('drRose').replaceChildren(...SIDES.map((n, i) => { const e = made('button', n); e.type = 'button'; e.dataset.at = n; e.setAttribute('aria-label', `${COMPASS[i]}-facing`); e.onclick = () => drillSide(i); return e; }));
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };

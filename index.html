@@ -71,6 +71,7 @@
     <button id="pairGo" type="button"><b>Which morning?</b><span>Two mornings, one run. Pick the better one.</span></button>
     <button id="weekGo" type="button"><b>One run, one week</b><span>Seven mornings in a row. You may ski once.</span></button>
     <button id="blowGo" type="button"><b>Which way did it blow?</b><span>Read the marks the wind left. Five slopes, two minutes.</span></button>
+    <button id="eyeGo" type="button"><b>How steep is it?</b><span>Five real slopes. Guess the angle by eye.</span></button>
     <button id="days2" type="button"><b id="days2Name"></b><span>What you see on day one shapes day two.</span></button>
     <button id="two" type="button"><b>Two players</b><span>Race a friend on a split screen.</span></button>
     <button id="mode" type="button"><b id="modeName"></b><span id="modeSay"></span></button></div></section>
@@ -82,7 +83,7 @@
 <section id="map" aria-label="Map">
   <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" aria-label="Topographic map. Tap to read a slope."></canvas></div>
   <div id="mapSide">
-    <div class="mapTools"><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div>
+    <div class="mapTools"><div><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button></div><div id="mActs"><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div></div>
     <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines</i><i class="ring">Safe spot</i><svg id="north" viewBox="0 0 24 30" width="24" height="30" aria-label="North"><path d="M12 1l6 12h-4v8h-4v-8H6z" fill="currentColor"/><text x="12" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg></div>
     <p id="mapWind"></p>
     <p id="spot" role="status"></p>
@@ -119,6 +120,7 @@
   <p id="drSay" role="status"></p>
   <div id="drActs"><button id="drGo" class="main" type="button"></button><button id="drRead" type="button">Read the snow</button></div>
   <div id="drAsk" class="drCard" role="group" aria-labelledby="drAskText" hidden><p id="drAskText"></p><div id="drRose" class="rose"></div><button id="drAgain" type="button">Look again</button></div>
+  <div id="drGuess" class="drCard" role="group" aria-label="Your guess" hidden><output id="eyNum" for="eyDeg"></output><div><button id="eyLess" type="button" aria-label="One degree less">−</button><input id="eyDeg" type="range" min="10" max="55" step="1" aria-label="Slope angle in degrees"><button id="eyMore" type="button" aria-label="One degree more">+</button></div><p>Is it steep enough to slide?</p><div class="acts"><button id="eyYes" type="button">Steep enough</button><button id="eyNo" type="button">Not by itself</button></div></div>
   <div id="drSaid" class="drCard" role="status" hidden><div id="drPic"></div><div><h2 id="drTitle"></h2><p id="drText"></p></div><small id="drSource"></small><div class="acts"><button id="drNext" class="main" type="button"></button><button id="drQuit" type="button">Done</button></div></div>
 </section>
 <div id="white" aria-hidden="true"></div>

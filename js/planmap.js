@@ -35,6 +35,7 @@ export class PlanMap {
     $('pastGo').onclick = () => { this.past.on = true; this.pick = null; this.setMode(this.past.climb && this.past.how !== 'buried' ? 'up' : 'draw'); };
     $('mPit').onclick = () => { if (this.you) this.openPit(); else this.openSite(); }; $('siteGo').onclick = () => this.openPit(this.site.at); $('siteTop').onclick = () => this.openPit(); $('siteNo').onclick = () => this.closeSite(); $('siteBack').onclick = () => { this.site = { want: null, at: null, miss: 0 }; this.draw(); }; $('siteHint').onclick = () => this.siteHint(); $('pitTap').onclick = () => this.tapPit(); $('pitDone').onclick = () => this.closePit();
     $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
+    $('mActs').addEventListener('scroll', () => this.fade(), { passive: true });
     new ResizeObserver(() => { if (this.t && this.base.clientWidth && Math.abs(this.base.clientWidth - this.w) > 4) this.paint(); }).observe($('mapBox'));
   }
   // you: { x, z, heading, trail } when opened in the middle of a run
@@ -95,7 +96,7 @@ export class PlanMap {
   // Plan B counts once it reaches the bottom
   get backup() { return this.t?.real && this.alt.length > 1 && analyse(this.t, this.alt).complete ? this.alt : null; }
   get plan() { return this.pts.length > 1 ? this.pts : null; }
-  setMode(m) { this.mode = m; $('mLook').setAttribute('aria-pressed', m === 'look'); $('mDraw').setAttribute('aria-pressed', m === 'draw'); $('mAlt').setAttribute('aria-pressed', m === 'alt'); $('mUp').setAttribute('aria-pressed', m === 'up'); this.draw(); }
+  setMode(m) { this.mode = m; $('mActs').scrollLeft = 0; $('mLook').setAttribute('aria-pressed', m === 'look'); $('mDraw').setAttribute('aria-pressed', m === 'draw'); $('mAlt').setAttribute('aria-pressed', m === 'alt'); $('mUp').setAttribute('aria-pressed', m === 'up'); this.draw(); }
   tap(x, z) {
     if (this.climbing) return; if (this.site) { this.siteTap(x, z); return; } if (this.idea) { this.pick = spot(this.t, x, z); this.draw(); return; }
     if (this.mode === 'up' && !this.you) { if (addUp(this.t, this.ups, x, z)) this.pick = null; else if (!reached(this.ups)) { $('spot').textContent = 'Tap a little further along your track.'; return; } this.draw(); return; }
@@ -220,8 +221,10 @@ export class PlanMap {
     if (!o.on) { $('pastText').textContent = lookText(o); $('pastTitle').textContent = o.title; return; }
     const up = this.ups.length > 1 ? this.ups : [], down = this.plan || [], both = up.length + down.length, m = exposure(this.t, down).metres + exposure(this.t, up, 170).metres; $('pastTitle').textContent = 'This time'; $('pastText').textContent = !both ? 'Draw around the striped parts.' : (better(o.metres, m) || 'No suspect slope to compare last time.') + (down.length && this.pts[this.pts.length - 1].z < this.t.length - 60 ? ' Carry it to the bottom.' : '');
   }
+  // The second row of tools slides sideways on a phone. It fades at the edge while there is more to see
+  fade() { const e = $('mActs'); requestAnimationFrame(() => e.classList.toggle('more', e.scrollWidth - e.clientWidth - e.scrollLeft > 6)); }
   panel() {
-    this.pastPanel(); this.sitePanel(); $('lineBelow').textContent = belowText(this.under || []);
+    this.pastPanel(); this.sitePanel(); this.fade(); $('lineBelow').textContent = belowText(this.under || []);
     const n = v => Math.round(v).toLocaleString(), p = this.pick, on = this.pts.length > 1, el = $('spot');
     const real = this.t.real, up = reached(this.ups), busy = !!this.climbing || !!this.idea || !!this.site;
     $('mapEnd').textContent = this.you ? 'Keep skiing' : up ? 'Start the climb' : on ? (real ? 'Skip the climb' : 'Ski this line') : real ? 'Ski without a plan' : 'Duck the gate';

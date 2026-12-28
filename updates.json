@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T15:18:00Z",
+      "version": "0.67",
+      "title": "How steep is it?",
+      "done": [
+        "New on the start screen: guess slope angles by eye. Stand on five real slopes and look up, down or across at a ringed patch",
+        "Set the angle, and say whether it's steep enough to slide",
+        "Then the snow turns the map's slope colors, with the lidar angle beside your guess",
+        "The end says which way you lean, too steep or too gentle, and your best score is kept on this device",
+        "On a phone, the map tools take two tidy rows, so more of the map shows. Slide the second row for the rest"
+      ]
+    },
+    {
       "time": "2026-12-28T15:10:00Z",
       "version": "0.66",
       "title": "What's below you?",

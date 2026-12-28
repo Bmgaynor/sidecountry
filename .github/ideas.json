@@ -268,5 +268,15 @@
   "title": "How steep is it, by eye?",
   "label": "idea",
   "body": "A short drill in the same style as Which way did it blow. Stand on five real slopes and look up, down or across. Guess the angle, and whether it is steep enough to slide, then see the real number with the slope lens over it. Five rounds, a couple of minutes on a phone. Most people guess too steep, so the end says which way you lean and by how much. Angles are measured on our lidar. Points to a real slope meter and a real class."
+ },
+ {
+  "title": "Where would you stop?",
+  "label": "idea",
+  "body": "A short drill on picking a place to wait. Five real slopes, seen from the top on the topo map. Tap where you would stop and watch your partner. Each spot is judged on the map alone: what hangs above it, whether a slide from the slope beside it would run through it, how gentle it is, and whether you can see the next person from there. Then the map shows why, with a better spot if there is one close by. Never judged on where the slab really is, and a good spot never reads as safe."
+ },
+ {
+  "title": "Look before you climb",
+  "label": "idea",
+  "body": "At the car, take a minute with binoculars. Look up at the real shape of your run in the light of that morning and tap what you notice: a drift lip along a ridge, old slide debris, snow blowing off the top, sun already on a steep face. Each thing noticed is written on the plan map before you start walking. Signs come from that morning's wind, snow and sun only, and are labelled as made up. Skipping it is fine, and seeing nothing never means safe."
  }
 ]

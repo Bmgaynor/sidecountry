@@ -829,3 +829,19 @@ test('what is below you: trees, gullies, cliffs or open ground, read from the hi
   }
   assert.deepEqual(Object.keys(kinds).sort(), ['cliff', 'gully', 'open', 'trees'], 'the real runs have all four'); assert.ok(B.below(new Terrain(1), [{ x: 0, z: 22 }, { x: -150, z: LENGTH * 0.4 }, { x: 0, z: LENGTH }]).length > 0, 'it works on the practice mountain too');
 });
+
+test('how steep is it: slopes you can see, measured fairly, and the end says which way you lean', async () => {
+  const S = await import('../js/steep.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json'); let n = 7; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+  let asked = 0, got = 0, steep = 0, sets = 0; for (let i = 0; i < 300; i++) { const d = S.deal(lines.map(l => l.id), ['2025-12-26'], r), k = d.filter(q => q.want[0] >= 30).length; assert.equal(d.length, S.ROUNDS); assert.equal(new Set(d.map(q => q.line)).size, S.ROUNDS, 'five different runs'); steep += k; if (k < 5 && k > 0) sets++; } assert.ok(steep > 750 && steep < 1050 && sets > 285, 'some steep, some not'); assert.equal(S.deal([], ['x']), null); for (const [a, b] of S.BANDS) assert.ok(b < 28 || a > 31, 'never a coin toss');
+  for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, '2025-12-26'), bin(l.id + '.trees'));
+    for (const want of S.BANDS) for (const view of ['up', 'down', 'across']) {
+      asked++; const q = S.find(t, want, view, r); if (!q) continue; got++; assert.ok(q.angle >= want[0] && q.angle <= want[1]); assert.ok(Math.abs(spot(t, q.x, q.z).slope - q.angle) <= 4, 'the map says the same'); assert.ok(S.clear(t, q.at, q), 'you can see it'); const dy = t.height(q.x, q.z) - t.height(q.at.x, q.at.z), far = Math.hypot(q.x - q.at.x, q.z - q.at.z); if (view === 'up') assert.ok(dy > 0); if (view === 'down') assert.ok(dy < 0); assert.ok(far > 12 && far < 35); const tip = S.aim(t, q); assert.ok(Math.abs(tip) < 0.75, `${tip}`);
+    }
+  }
+  assert.ok(got > asked * 0.85, `found ${got} of ${asked}`);
+  const j = (a, says, yes) => S.judge({ angle: a }, says, yes); assert.deepEqual([j(38, 38, true).points, j(38, 33, true).points, j(38, 25, false).points, j(22, 25, false).points, j(22, 40, true).points], [2, 1.5, 0, 2, 0]); assert.equal(j(38, 38, true).good, true); assert.equal(j(38, 37, false).good, false); assert.match(j(22, 34, true).text, /12° too steep/); assert.match(j(38, 38, true).text, /on the nose/);
+  for (const a of [16, 24, 33, 42]) for (const g of [10, 24, 33, 55]) for (const y of [true, false]) { const v = j(a, g, y); assert.doesNotMatch(v.title + v.text, /\bsafe\b|undefined|NaN/); assert.doesNotMatch(S.wedge(a, g, BANDS.stock), /undefined|NaN/); if (a < 30) assert.match(v.text, /above/, 'always look up'); }
+  const e = S.endSay([j(38, 44, true), j(22, 28, false), j(33, 39, true), j(16, 22, false), j(42, 48, true)]); assert.equal(e.lean, 6); assert.match(e.text, /6° too steep/); assert.match(S.endSay([j(38, 25, false)]).text, /too gentle.*One slope steep enough to slide got past you/); assert.match(S.leanText(0.4), /don't lean/);
+  const kept = S.add(S.parse('[[8,3],[99,1],["x",2],null]'), e); assert.deepEqual(kept, [[8, 3], [e.sum, 6]]); assert.match(S.tallyText(kept), /Best of 2 sets: 8 out of 10\. Lately you lean 5° too steep/); assert.deepEqual(S.parse('{'), []); assert.equal(S.tallyText([]), '');
+});
