@@ -190,15 +190,15 @@
   "body": "A small training field near the parking lot: a practice beacon is hidden in a bag under the snow, and you find it with a beacon, a probe and a shovel against the clock. Signal, coarse, fine, probe, in that order. Practice gear only, never a person, told soberly, with a link to real rescue classes."
  },
  {
-   "title": "Call the danger yourself",
-   "label": "idea",
-   "body": "Before the brief shows its danger estimate, you make the call from the snowfall, wind and forecast alone, and say which sides you trust least. Then see how the game's own estimate compares. The season log tracks how your calls line up over time, too high or too low. Always labelled as the game's estimate, never a real rating."
-  },
-  {
-   "title": "Your season in one picture",
-   "label": "idea",
-   "body": "A season page you can save or send: days out, days you turned around or stayed home, which runs and aspects you skied, and how your calls held up month by month. Drawn on the device like the trip report, marked as a game. Good calls come first, not vertical or score."
-  },
+  "title": "Call the danger yourself",
+  "label": "idea",
+  "body": "Before the brief shows its danger estimate, you make the call from the snowfall, wind and forecast alone, and say which sides you trust least. Then see how the game's own estimate compares. The season log tracks how your calls line up over time, too high or too low. Always labelled as the game's estimate, never a real rating."
+ },
+ {
+  "title": "Your season in one picture",
+  "label": "idea",
+  "body": "A season page you can save or send: days out, days you turned around or stayed home, which runs and aspects you skied, and how your calls held up month by month. Drawn on the device like the trip report, marked as a game. Good calls come first, not vertical or score."
+ },
  {
   "title": "The week before: how this snow got here",
   "label": "idea",
@@ -258,5 +258,15 @@
   "title": "Dig in the right place",
   "label": "idea",
   "body": "A snowpack test only tells you about snow like the snow you dug in. Let the player say which slope they want to know about, then compare the spot they chose: same side, same height, same angle, away from trees and drifts, with nothing hanging above. The map says how well the spot stands in for the slope before they dig. Judged on the map only, never on where the slab really is, and a quiet result still never reads as safe."
+ },
+ {
+  "title": "What's below you?",
+  "label": "idea",
+  "body": "A small slide can still be a serious one if it carries you into trees, a gully or over a cliff. For each suspect stretch of the planned line, show what a slide there would run into: trees, a narrow gully where snow piles deep, a cliff band, or open ground that fans out. One word and one small icon on the map, read from the lidar and trees only, never from where the slab really is. The end of the day can then say whether you picked your steep parts with that in mind. A clean runout never reads as safe."
+ },
+ {
+  "title": "How steep is it, by eye?",
+  "label": "idea",
+  "body": "A short drill in the same style as Which way did it blow. Stand on five real slopes and look up, down or across. Guess the angle, and whether it is steep enough to slide, then see the real number with the slope lens over it. Five rounds, a couple of minutes on a phone. Most people guess too steep, so the end says which way you lean and by how much. Angles are measured on our lidar. Points to a real slope meter and a real class."
  }
 ]
