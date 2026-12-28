@@ -4,8 +4,8 @@ import { FT, spot, walk } from './plan.js';
 import { above } from './tour.js';
 import { runout } from './below.js';
 export const ROUNDS = 5, FULL = ROUNDS * 2, KEEP = 60;
-const CELL = 12, STEP = 8, EYE = 1.7, NEAR = 170, FAR = 280, mix = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const key = (x, z) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
+export const CELL = 12; const STEP = 8, EYE = 1.7, NEAR = 170, FAR = 280, mix = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const key = (x, z) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 // Five different runs, each on a past morning of its own when there are enough of them
 export function deal(runs, days, r = Math.random) {
   if (!runs.length || !days.length) return null; let ids = [], left = []; return Array.from({ length: ROUNDS }, () => { if (!ids.length) ids = mix(runs, r); if (!left.length) left = mix(days, r); return { line: ids.pop(), day: left.pop() }; });
@@ -22,9 +22,9 @@ function pitch(t, x, z) {
   return sus * STEP < 40 || s.some(q => q.slope > 50) || s.reduce((n, q) => n + q.cover, 0) / s.length > 0.4 ? null : pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1);
 }
 // All the suspect ground that hangs together with the line, and everywhere a slide on it could run. Trees are no shelter from that
-function reach(t, pts) {
+export function reach(t, pts, most = 700) {
   const todo = walk(pts, 6).map(p => [Math.round(p.x / CELL), Math.round(p.z / CELL)]), seen = new Set(), slab = [], zone = new Set(), close = (x, z) => pts.some(p => Math.hypot(p.x - x, p.z - z) < 150);
-  while (todo.length && slab.length < 700) { const [i, j] = todo.pop(), k = `${i},${j}`, x = i * CELL, z = j * CELL; if (seen.has(k)) continue; seen.add(k); if (Math.abs(x) > t.half - 12 || z < 0 || z > t.length || !close(x, z) || !spot(t, x, z).suspect) continue; slab.push({ x, z }); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) todo.push([i + a, j + b]); }
+  while (todo.length && slab.length < most) { const [i, j] = todo.pop(), k = `${i},${j}`, x = i * CELL, z = j * CELL; if (seen.has(k)) continue; seen.add(k); if (Math.abs(x) > t.half - 12 || z < 0 || z > t.length || !close(x, z) || !spot(t, x, z).suspect) continue; slab.push({ x, z }); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) todo.push([i + a, j + b]); }
   for (const s of slab) for (const p of runout(t, s.x, s.z, true).path) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) zone.add(key(p.x + a * CELL, p.z + b * CELL)); return { slab, zone };
 }
 // Can you see a standing skier from here? The ground gets in the way, and so does a thick stand of trees
@@ -33,7 +33,7 @@ export function sees(t, a, b) {
   for (let s = 6; s < d - 3; s += 6) { const f = s / d, x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f; if (t.height(x, z) > ya + (yb - ya) * f) return false; if (t.cover && t.cover(x, z) > 0.35 && (wood += 6) > 30) return false; } return true;
 }
 const sight = (t, q, x, z) => { const on = q.watch.map(p => sees(t, { x, z }, p)); return { on, part: on.filter(Boolean).length / on.length }; };
-const hangs = (t, x, z) => [[0, 0], [10, 0], [-10, 0]].some(([a, b]) => above(t, x + a, z + b).exposed);
+export const hangs = (t, x, z) => [[0, 0], [10, 0], [-10, 0]].some(([a, b]) => above(t, x + a, z + b).exposed);
 const gap = (q, x, z) => Math.min(...q.watch.map(p => Math.hypot(p.x - x, p.z - z)));
 // What the map says about one place to wait
 export function check(t, q, x, z) {

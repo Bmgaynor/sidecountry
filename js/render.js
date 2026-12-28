@@ -303,6 +303,7 @@ export class Renderer {
       w.count = list.length; w.frustumCulled = false; list.forEach((q, i) => w.setMatrixAt(i, m.makeTranslation(q.x, this.t.height(q.x, q.z), q.z))); this.scene.add(w);
     }
     if (this.rings) { this.scene.remove(this.rings); disposeGroup(this.rings); this.rings = null; }
+    if (this.meetFlags) { this.scene.remove(this.meetFlags); disposeGroup(this.meetFlags); this.meetFlags = null; }
     if (sim.spots?.length) {
       // A ring of short wands around each safe spot, and one tall flag you can see from above
       const pole = new T.BoxGeometry(0.1, 1.1, 0.1), tall = new T.BoxGeometry(0.16, 5, 0.16), flag = new T.BoxGeometry(1.7, 1, 0.06), G = this.rings = new T.Group(); pole.translate(0, 0.5, 0); tall.translate(0, 2.4, 0); flag.translate(0.9, 4.4, 0); const sign = T.mergeGeometries([tall, flag]); tall.dispose(); flag.dispose();
@@ -312,6 +313,11 @@ export class Renderer {
         f.position.set(s.x, this.t.height(s.x, s.z), s.z); G.add(w, f);
       }
       this.scene.add(G);
+    }
+    if (sim.meets?.list.length) {
+      // Your own planned stops: a tall blue flag each, white once you have stopped there
+      const tall = new T.BoxGeometry(0.13, 5.6, 0.13), flag = new T.BoxGeometry(1.5, 0.85, 0.06); tall.translate(0, 2.7, 0); flag.translate(0.8, 5, 0); const sign = T.mergeGeometries([tall, flag]), G = this.meetFlags = new T.Group(); tall.dispose(); flag.dispose();
+      for (const q of sim.meets.list) { const f = new T.Mesh(sign, new T.MeshBasicMaterial({ color: 0x2f62b8 })); f.position.set(q.x, this.t.height(q.x, q.z), q.z); G.add(f); } this.scene.add(G);
     }
     if (this.line) { this.scene.remove(this.line, this.pin); this.line.geometry.dispose(); this.pin?.geometry.dispose(); this.line = this.pin = null; }
     this.skis.forEach(k => { k.visible = !sim.sled; }); this.thighs.forEach(k => { k.visible = !sim.sled; }); if (this.sledMesh) this.sledMesh.removeFromParent(); if (sim.sled) { this.leanG.add(this.makeSled()); this.camYaw = Math.PI; this.climbY = null; }
@@ -363,6 +369,7 @@ export class Renderer {
     this.shake = Math.max(0, this.shake - dt * 1.6); const j = o.calm ? 0 : this.shake * 0.25, w = this.clock.value; this.cam.position.y += Math.sin(w * 53) * j; this.cam.lookAt(p.x + sx * D, this.aim, p.z + cz * D); this.cam.rotateX(s.look.tilt); this.cam.fov = this.baseFov;
     if (this.cracks) { const u = this.cracks.userData; u.f = Math.min(1, u.f + dt * 2.2); this.cracks.geometry.setDrawRange(0, Math.floor(u.n * u.f / 3) * 3); }
   }
+  markStops(list) { list.forEach((q, i) => { if (q.done) this.meetFlags?.children[i].material.color.set(0xffffff); }); }
   // Banked spots turn white
   bankSpot(spots) { spots.forEach((s, i) => { if (s.done) for (const o of [0, 1]) this.rings?.children[i * 2 + o].material.color.set(0xffffff); }); }
   makeProps() {

@@ -65,6 +65,14 @@ export function drawReport(c, t, what, alt = false, H = 1440) {
   // The call
   const end = ruling(b, Math.max(top + mh + (bits ? 84 : 24), y), what), fit = Math.round(end + 144); small(b, H, what.warn); if (H === 1440 && fit !== H) drawReport(c, t, what, alt, fit);
 }
+// Looking back up: the view from the bottom, the signs marked on it, and what each line is
+export function drawBack(c, { c: view, pins }, what, keys, colors) {
+  const H = 1500; c.width = W; c.height = H; const b = brush(c), { g, font, size, say, card } = b, top = 246, vw = W - M * 2; banner(b, H, what.name, `${what.date}, Stevens Pass zone`); g.save(); g.beginPath(); g.roundRect(M, top, vw, view.height, 34); g.clip(); g.drawImage(view, M, top); g.restore();
+  const put = []; for (const q of pins) { const x = M + q.x, y = top + q.y; g.lineWidth = 9; g.strokeStyle = INK; g.beginPath(); g.arc(x, y, 26, 0, 7); g.stroke(); g.lineWidth = 5; g.strokeStyle = q.seen ? '#f4c430' : '#fff'; g.stroke(); put.push({ x: x - 28, y: y - 28, w: 56, h: 56 }); }
+  for (const q of pins) { const x = M + q.x, y = top + q.y; font(30, COND, 700); const w = size(q.label) + 24, lx = Math.max(M + 8, Math.min(M + vw - w - 8, x - w / 2)); let ly = y + 38; while (put.some(p => ly < p.y + p.h && p.y < ly + 44 && lx < p.x + p.w && p.x < lx + w)) ly += 12; ly = Math.min(ly, top + view.height - 52); put.push({ x: lx, y: ly, w, h: 44 }); card(lx, ly, w, 42, q.seen ? '#f4c430' : '#fff', 10); g.fillStyle = INK; g.fillText(q.label, lx + 12, ly + 31); }
+  let y = top + view.height + 50, x = M; font(32, COND, 700); for (const [k, name] of keys) { g.fillStyle = colors[k]; if (k === 'plan') for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + 8 + i * 18, y - 10, 7, 0, 7); g.fill(); } else { g.beginPath(); g.roundRect(x, y - 15, 44, 10, 5); g.fill(); } g.fillStyle = INK; g.fillText(name, x + 58, y); x += size(name) + 98; }
+  font(36); y = say(what.text, M, y + 62, vw, 44, 3); g.fillStyle = '#34507a'; font(28); say(what.made, M, y + 6, vw, 34, 2); small(b, H, what.warn);
+}
 const HOW = { road: 'Skied it', home: 'Stayed home', turned: 'Turned around', caught: 'Caught on the climb', buried: 'Buried' };
 // The words for a finished trip: `q` is the trip, `both` what judgeBoth() made of it, `ts` the two terrains. Pure
 export function tripText(q, both, ts, nameOf = id => id) {

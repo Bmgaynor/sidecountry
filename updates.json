@@ -19,6 +19,29 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T18:38:00Z",
+      "version": "0.71",
+      "title": "Look back up",
+      "done": [
+        "New at the end of a run with no slides: take out the binoculars at the bottom and look back up at the hill in the afternoon light",
+        "Your tracks and Robin's are drawn down it, beside the line you planned",
+        "What you noticed in the morning is still marked, and anything you missed is pointed out. Tap a mark to read it",
+        "Make one picture of it to save or send"
+      ]
+    },
+    {
+      "time": "2026-12-28T18:33:00Z",
+      "version": "0.70",
+      "title": "Plan your stops",
+      "done": [
+        "New on the plan map: Plan stops. Once your line reaches the bottom, tap up to four places beside it where you and Robin will wait for each other",
+        "The map checks each one: could a slide on your line run through it, does something hang above, how steep is it, and what can you see from there",
+        "If a spot is poor, the map can look for a better one close by",
+        "On the way down your stops are tall blue flags. Robin holds back until you stop at the next one, then comes down",
+        "The end of the day says whether you stopped where you planned"
+      ]
+    },
+    {
       "time": "2026-12-28T17:55:00Z",
       "version": "0.69",
       "title": "Look before you climb",

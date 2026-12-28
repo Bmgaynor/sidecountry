@@ -10,6 +10,9 @@ export class Partner {
   // Close enough, and slow enough, to talk
   get canAsk() { return !this.waiting && !this.sim.over && this.sim.speed < 2 && this.far < 14 && !(this.sim.nearest < 90); }
   ask() { if (!this.canAsk) return false; this.waiting = true; this.at = this.path[this.path.length - 1].s; this.pull = 0; this.from = { ...this.p }; return true; }
+  // Planned stops: Robin holds at the top or beside you until you reach the next one
+  hold() { this.waiting = true; this.pull = this.v = 0; this.from = { ...this.p }; }
+  release() { if (Math.hypot(this.from.x - this.sim.p.x, this.from.z - this.sim.p.z) >= 60) this.solo++; this.waiting = false; this.rush = Math.max(19, Math.min(40, (this.path[this.path.length - 1].s - this.at) / 6)); }   // a long pitch goes quicker, so you aren't left standing
   // You are out of the way: Robin's turn. True when you really skied that stretch one at a time.
   call() { if (!this.waiting) return false; const far = Math.hypot(this.from.x - this.sim.p.x, this.from.z - this.sim.p.z); if (far < 60) return false; this.waiting = false; this.solo++; return true; }
   step(dt) {
@@ -17,7 +20,7 @@ export class Partner {
     if (d > 3) this.path.push({ x: s.p.x, z: s.p.z, s: l.s + d });
     if (this.waiting) { this.v = this.steer = 0; return; }
     const end = this.path[this.path.length - 1].s, want = Math.max(this.at, end - (s.speed < 2.5 ? NEAR : GAP));
-    const target = Math.min(19, (want - this.at) * 0.9); this.v += (target - this.v) * Math.min(1, dt * 2.5); this.at = Math.min(end, this.at + this.v * dt);
+    if (want - this.at < 12) this.rush = 0; const target = Math.min(this.rush || 19, (want - this.at) * (this.rush ? 1.4 : 0.9)); this.v += (target - this.v) * Math.min(1, dt * 2.5); this.at = Math.min(end, this.at + this.v * dt);
     while (this.path.length > 2 && this.path[1].s <= this.at) this.path.shift();
     const a = this.path[0], b = this.path[1] || a, u = b.s > a.s ? Math.min(1, (this.at - a.s) / (b.s - a.s)) : 0, side = 2.6;   // a ski length off your track, not on top of it
     const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, way = b === a ? this.heading : Math.atan2(b.x - a.x, b.z - a.z), turn = Math.atan2(Math.sin(way - this.heading), Math.cos(way - this.heading));

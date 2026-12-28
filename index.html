@@ -84,7 +84,7 @@
 <section id="map" aria-label="Map">
   <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" aria-label="Topographic map. Tap to read a slope."></canvas></div>
   <div id="mapSide">
-    <div class="mapTools"><div><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button></div><div id="mActs"><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mGlass" type="button">Binoculars</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div></div>
+    <div class="mapTools"><div><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button></div><div id="mActs"><button id="mStop" type="button" aria-pressed="false" hidden>Plan stops</button><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mGlass" type="button">Binoculars</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div></div>
     <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines</i><i class="ring">Safe spot</i><svg id="north" viewBox="0 0 24 30" width="24" height="30" aria-label="North"><path d="M12 1l6 12h-4v8h-4v-8H6z" fill="currentColor"/><text x="12" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg></div>
     <p id="mapWind"></p>
     <p id="spot" role="status"></p>
@@ -92,6 +92,8 @@
     <div id="trk" hidden><p id="trkText"></p><div class="mini"><button id="trkUse" type="button">Make it my line</button><button id="trkDrop" type="button">Remove track</button></div></div>
     <div id="site" role="group" aria-labelledby="siteHead" hidden><h3 id="siteHead"></h3><p id="siteText" role="status"></p><ul id="siteList" aria-label="How well it matches"></ul>
       <div class="acts"><button id="siteGo" class="main" type="button">Dig here</button><button id="siteTop" type="button">Just dig near the top</button><button id="siteHint" type="button">Show me a spot</button><button id="siteBack" type="button">Another slope</button><button id="siteNo" type="button">Never mind</button></div></div>
+    <div id="meet" role="group" aria-labelledby="meetHead" hidden><small id="meetAt"></small><h3 id="meetHead"></h3><p id="meetText" role="status"></p><ul id="meetList" aria-label="What the map says about this stop"></ul><small>From the map and the wind side only, so it can be wrong.</small>
+      <div class="acts"><button id="meetGo" type="button">Move it somewhere better</button><button id="meetOut" type="button">Take it out</button><button id="meetOk" class="main" type="button">Keep it</button></div></div>
     <div id="stop" role="group" aria-labelledby="stopHead" hidden><small id="stopAt"></small><h3 id="stopHead"></h3><p id="stopText" role="status"></p><ul id="stopList" aria-label="What the map says about your spot"></ul><small id="stopNote"></small>
       <div class="acts"><button id="stopGo" class="main" type="button">Stop here</button><button id="stopLeave" type="button">Leave</button></div></div>
     <div id="talk" role="dialog" aria-labelledby="talkHead" aria-describedby="talkText" hidden><span id="talkFace"></span><div><h3 id="talkHead">Robin has an idea</h3><p id="talkText" role="status"></p></div><div class="acts"><button id="talkOver" class="main" type="button">Talk it over</button><button id="talkYes" type="button">Take Robin's line</button><button id="talkNo" type="button">Keep our line</button></div></div>
@@ -119,9 +121,9 @@
 </section>
 <section id="glass" aria-label="Through the binoculars">
   <div id="glLook" aria-hidden="true"></div><svg id="glMask" aria-hidden="true"></svg><div id="glRings" aria-hidden="true"></div>
-  <div id="glTop"><p><b id="glTime"></b><span id="glWhere"></span></p><button id="glDone" type="button">Done looking</button></div>
+  <div id="glTop"><div><p><b id="glTime"></b><span id="glWhere"></span></p><ul id="glKey" aria-label="What the lines are" hidden></ul></div><button id="glDone" type="button">Done looking</button></div>
   <p id="glSay" role="status"></p>
-  <div id="glActs"><button id="glAsk" class="main" type="button">What's that?</button><button id="glZoom" type="button">Closer</button></div>
+  <div id="glActs"><button id="glAsk" class="main" type="button">What's that?</button><button id="glPic" class="main" type="button" hidden>Make a picture</button><button id="glZoom" type="button">Closer</button></div>
   <div id="glEnd" class="drCard" role="dialog" aria-labelledby="glTitle" aria-describedby="glText" hidden><h2 id="glTitle"></h2><p id="glText"></p><small>The hill is real. The signs are made up by the game from that morning's wind, snow and sun.</small><div class="acts"><button id="glBack" class="main" type="button">Back to the map</button><button id="glAgain" type="button">Look again</button></div></div>
 </section>
 <section id="drill" aria-label="Which way did it blow?">
@@ -140,9 +142,11 @@
 <div id="over" class="panel">
   <h2 id="endTitle"></h2><p id="endNote"></p>
   <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callMine" hidden></p><p id="callThen" hidden></p><p id="callBelow" hidden></p></div>
+  <div id="backUp" hidden><small>From the bottom</small><h3>Look back up</h3><p>Your tracks are on the hill, in the afternoon light.</p><button id="backGo" type="button">Take out the binoculars</button></div>
   <div id="noteCard" hidden><small>Your field note</small><h3 id="noteHead"></h3><p id="noteSay"></p><button id="noteGo" type="button"></button></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
   <div id="ownTime" hidden><small>Your own clock</small><h3 id="ownTitle"></h3><p id="ownText"></p></div>
+  <div id="meetEnd" hidden><small>Your planned stops</small><h3 id="meetTitle"></h3><p id="meetSaid"></p></div>
   <div id="wordEnd" hidden><small>The note you left</small><h3 id="wordTitle"></h3><p id="wordText"></p><button id="wordTell" type="button"></button></div>
   <div id="who2" hidden><small>You and Robin</small><h3 id="who2Title"></h3><p id="who2Text"></p><small class="made">Robin and the talk are made up. The terrain and the day are real.</small></div>
   <div id="both" hidden><small>Both days together</small><h3 id="bothTitle"></h3><p id="bothText"></p><button id="tripBoth" type="button">Trip report for both days</button></div>

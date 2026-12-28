@@ -15,7 +15,7 @@ export class Scope {
   // On a tall screen the lenses sit a little above the middle, and so does the center of the view
   resize() { const w = innerWidth, h = innerHeight; this.gl.setSize(w, h, false); this.cam.aspect = w / h; if (w < h) this.cam.setViewOffset(w, h, 0, h * 0.04, w, h); else this.cam.clearViewOffset(); this.zoom(this.near); }
   // Two strengths. The angle is across the shorter side, so a phone sees as much of the hill as it can
-  zoom(on) { this.near = on; const a = (on ? 11 : 24) * Math.PI / 180, k = this.cam.aspect; this.cam.fov = (k < 1 ? 2 * Math.atan(Math.tan(a / 2) / Math.max(k, 0.62)) : a) * 180 / Math.PI; this.cam.updateProjectionMatrix(); }
+  zoom(on) { this.near = on; const a = (on ? 11 : 24) * Math.PI / 180, k = this.cam.aspect; this.cam.fov = !on && this.wide || (k < 1 ? 2 * Math.atan(Math.tan(a / 2) / Math.max(k, 0.62)) : a) * 180 / Math.PI; this.cam.updateProjectionMatrix(); }
   turn(yaw, tilt) { const k = this.cam.fov / 60; this.yaw = clamp(this.yaw + yaw * k, this.mid.yaw - 0.75, this.mid.yaw + 0.75); this.tilt = clamp(this.tilt + tilt * k, this.mid.tilt - 0.4, this.mid.tilt + 0.3); }
   sky(w) {
     const g = new T.SphereGeometry(4200, 24, 12), p = g.attributes.position, c = new Float32Array(p.count * 3), hi = new T.Color(0x5f8fd2).lerp(new T.Color(0xaebbd0), Math.min(1, w.cloud * 1.1)).lerp(new T.Color(0x2c3d6d), this.dark * 0.8).lerp(this.haze, this.o.hidden ? 1 : 0), k = new T.Color(); for (let i = 0; i < p.count; i++) { k.copy(this.haze).lerp(hi, smooth(0.02, 0.55, p.getY(i) / 4200)); c.set([k.r, k.g, k.b], i * 3); }
@@ -59,6 +59,24 @@ export class Scope {
   // Two tracks in linked turns, a day or more old
   tracks(q) {
     const t = this.t; for (const [off, ph] of [[0, 0], [9, 1.4]]) { const P = [], idx = []; let x = q.x + off, z = q.z - 45, n = 0; for (let i = 0; i < 64; i++) { const g = t.grad(x, z), m = Math.hypot(g.x, g.z) || 1, ux = -g.x / m, uz = -g.z / m, s = Math.sin(i * 0.42 + ph) * 5, X = x - uz * s, Z = z + ux * s; for (const w of [-0.55, 0.55]) P.push(X - uz * w, t.height(X - uz * w, Z + ux * w) + 0.7, Z + ux * w); if (n++) { const k = n * 2; idx.push(k - 4, k - 3, k - 2, k - 3, k - 1, k - 2); } x += ux * 1.7; z += uz * 1.7; if (Math.abs(x) > t.half) break; } this.add(P, idx, 0x6f8cc6); } this.pin(q, q.x, q.z, 1);
+  }
+  // Looking back up: what you skied, drawn on the hill. A faint copy shows through the trees, so a line never just stops
+  ski(pts, color, wide = 0.8) {
+    if (pts.length < 2) return; const t = this.t, a = this.o.from, P = [], idx = []; pts.forEach((p, i) => { const u = pts[Math.max(0, i - 1)], v = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(v.x - u.x, v.z - u.z) || 1, k = wide * (1 + Math.hypot(p.x - a.x, p.z - a.z) / 700), nx = (v.z - u.z) / d * k, nz = -(v.x - u.x) / d * k; for (const s of [-1, 1]) P.push(p.x + nx * s, t.height(p.x + nx * s, p.z + nz * s) + 1, p.z + nz * s); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); });
+    this.add(P, idx, color, { fog: false }); this.add(P, idx, color, { fog: false, transparent: true, opacity: 0.38, depthTest: false, depthWrite: false }).renderOrder = 2;
+  }
+  spots(pts, color) {
+    if (!pts.length) return; const t = this.t, a = this.o.from, M = new T.Matrix4(), g = new T.IcosahedronGeometry(1, 1); for (const see of [false, true]) { const m = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color, fog: false, ...(see && { transparent: true, opacity: 0.55, depthTest: false, depthWrite: false }) }), pts.length); m.frustumCulled = false; if (see) m.renderOrder = 3; pts.forEach((p, i) => { const k = 0.7 + Math.hypot(p.x - a.x, p.z - a.z) / 700; m.setMatrixAt(i, M.makeScale(k, k, k).setPosition(p.x, t.height(p.x, p.z) + 1.6, p.z)); }); this.scene.add(m); }
+  }
+  // Turn and zoom so all of these fit, leaving out the end of the run, which goes past your feet and off to the side. Answers with the angles, for frame() to use
+  fit(pts, aspect) {
+    const a = this.o.from, far = p => Math.hypot(p.x - a.x, p.z - a.z), most = Math.max(...pts.map(far)) * 0.36, d = pts.filter(p => far(p) > most && a.z - p.z > Math.abs(p.x - a.x) * 1.1).map(p => this.dir(p.x, p.z, 4)); if (!d.length) return { yaw: this.mid.yaw, tilt: this.mid.tilt, fov: 24 }; const span = f => { const v = d.map(f); return [Math.min(...v), Math.max(...v)]; }, [l, r] = span(q => q.yaw), [lo, hi] = span(q => q.tilt), high = Math.max(hi - lo, 2 * Math.atan(Math.tan((r - l) / 2) / aspect)) * 1.3 + 0.05;
+    return { yaw: (l + r) / 2, tilt: (lo + hi) / 2, fov: clamp(high * 180 / Math.PI, 14, 58) };
+  }
+  // A still of the whole run, w by h, with where each sign ended up on it
+  shot(w, h, pts) {
+    const f = this.fit(pts, w / h), was = [this.yaw, this.tilt], ratio = this.gl.getPixelRatio(), c = document.createElement('canvas'); c.width = w; c.height = h; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); this.cam.clearViewOffset(); this.cam.aspect = w / h; this.cam.fov = f.fov; this.cam.updateProjectionMatrix(); this.yaw = f.yaw; this.tilt = f.tilt; this.frame(0, true); c.getContext('2d').drawImage(this.gl.domElement, 0, 0, w, h);
+    const pins = this.pins.map(k => { const v = k.p.clone().project(this.cam); return { q: k.q, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, on: v.z < 1 && Math.abs(v.x) < 0.96 && Math.abs(v.y) < 0.94 }; }).filter(k => k.on); this.gl.setPixelRatio(ratio); [this.yaw, this.tilt] = was; this.resize(); return { c, pins };
   }
   // Which sign is at this point on the screen, if any. A thumb is wide, so close counts
   hit(x, y, reach = 46) { let best = null, d = reach; for (const k of this.pins) { const s = this.at(k); if (s && Math.hypot(s.x - x, s.y - y) < d) { d = Math.hypot(s.x - x, s.y - y); best = k.q; } } return best; }

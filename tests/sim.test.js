@@ -879,3 +879,34 @@ test('binoculars: every sign is really in view, comes from the morning alone, an
   assert.deepEqual(Object.keys(kinds).sort(), ['debris', 'lip', 'plume', 'sun', 'tracks'], JSON.stringify(kinds)); assert.ok(hidden > 0 && quiet < 12, `${quiet}`);
   assert.equal(G.lit(new RealTerrain(lines[0], new Uint16Array(bin(lines[0].id + '.u16')), read(days, '2025-12-26'), bin(lines[0].id + '.trees')), { x: 0, y: -0.1, z: 1, high: -5 }, 0, 100), 0, 'no sun before sunrise');
 });
+test('plan your stops: checked from the map alone, a better spot when there is one, and a partner who waits', async () => {
+  const M = await import('../js/meet.js'), { route } = await import('../js/talk.js'), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, titles = new Set(); let asked = 0, found = 0;
+  for (const day of ['2025-12-26', '2025-02-24']) for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, day, 0, nws[day]), bin(l.id + '.trees')), line = route(t, 'clean'); if (!line) continue;
+    for (const f of [0.3, 0.55, 0.8]) for (const dx of [-40, 40]) {
+      const z = 22 + (t.length - 22) * f, i = line.findIndex(p => p.z >= z), a = line[i - 1], b = line[i], q = { x: a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z) + dx, z }; if (M.refuse(line, [], q.x, q.z)) continue;
+      const v = M.check(t, line, [q], q, 'Robin'); titles.add(v.title); assert.equal(v.rows.length, 5); assert.equal(M.check(t, line, [q], q).rows.length, 4, 'nobody to watch when you are alone'); assert.doesNotMatch(v.title + v.text + v.rows.map(r => r.text), /\bsafe\b|undefined|NaN/); if (v.bad) assert.equal(v.good, false);
+      // The slab is not looked at: wipe it out, and the answer stays the same
+      const load0 = t.load; t.load = () => 1; assert.deepEqual(M.check(t, line, [q], q, 'Robin'), v); t.load = load0;
+      if (v.good) continue; asked++; const g = M.better(t, line, [q], q, 'Robin'); if (!g) continue; found++; assert.equal(M.refuse(line, [], g.x, g.z), ''); const w = M.check(t, line, [g], g, 'Robin'); assert.ok(!w.bad && (w.good || v.bad), 'better means better');
+    }
+  }
+  assert.ok(titles.size >= 5, [...titles].join()); assert.ok(found > asked * 0.6, `${found} of ${asked}`);
+  const line = [{ x: 0, z: 22 }, { x: 0, z: 1000 }], s = (z, x = 30) => ({ x, z }); assert.match(M.refuse(line, [], 200, 500), /Too far/); assert.match(M.refuse(line, [], 0, 50), /top/); assert.match(M.refuse(line, [], 0, 980), /end/); assert.match(M.refuse(line, [s(500)], 0, 520), /Too close/); assert.match(M.refuse(line, [s(200), s(300), s(400), s(500)], 0, 700), /Four/); assert.equal(M.refuse(line, [s(500)], 0, 700), '');
+  assert.deepEqual(M.fits(line, [s(700), s(300), s(500, 400)]).map(q => q.z), [300, 700], 'in order, and only the ones beside this line'); assert.deepEqual(M.fits(null, [s(300)]), []); assert.deepEqual(M.parse([{ x: 1, z: 2, e: 3 }, { x: 'a', z: 1 }, null]), [{ x: 1, z: 2 }]); assert.deepEqual(M.parse('x'), []);
+  // The relay: held at the top, called down at the first stop, held again beside you, and never left waiting for good
+  const go = () => { const sim = { p: { x: 0, z: 22 }, speed: 0, tumble: 0, over: false, nearest: 999, heading: 0, t: { height: () => 0 } }, pal = new Partner(sim), r = new M.Relay([s(300), s(700)]); r.start(pal); return { sim, pal, r, at: (z, speed = 0, x = 30) => { Object.assign(sim.p, { x, z }); sim.speed = speed; return r.step(sim, pal); } }; };
+  let q = go(); assert.ok(q.pal.waiting && q.r.holding); assert.equal(q.at(300, 12), '', 'riding through is not stopping'); assert.equal(q.at(150), '', 'nor is stopping somewhere else'); assert.ok(q.pal.waiting); q.sim.nearest = 50; assert.equal(q.at(300), '', 'quiet while snow is moving'); q.sim.nearest = 999; assert.equal(q.at(300), 'call'); assert.ok(!q.pal.waiting); assert.equal(q.pal.solo, 1);
+  q.pal.pull = 1; assert.equal(q.at(300), 'hold'); assert.ok(q.pal.waiting); assert.equal(q.at(700), 'call'); assert.ok(!q.r.holding); assert.equal(M.said(q.r, 'road', [{}, {}], 'Robin').good, true); assert.equal(M.said(q.r, 'road', [{ bad: true }, {}], 'Robin').good, null); for (const h of ['buried', 'caught', 'home', 'turned']) assert.equal(M.said(q.r, h, [{}, {}]), null);
+  q = go(); assert.equal(q.at(400, 10), 'past'); assert.ok(q.pal.waiting); assert.equal(q.at(800, 10), 'last'); assert.ok(!q.pal.waiting, 'released once the last flag is behind you'); assert.equal(M.said(q.r, 'road', [{}, {}], 'Robin').good, false); const alone = new M.Relay([s(300)]); alone.start(null); assert.equal(alone.step({ ...q.sim, p: { x: 30, z: 300 }, speed: 0 }, null), 'stop'); assert.doesNotMatch(M.said(alone, 'road', [{}]).text, /Robin|undefined/);
+});
+test('look back up: only after a clean run, the morning’s signs in the afternoon’s light, and no false comfort', async () => {
+  const B = await import('../js/lookback.js'), G = await import('../js/glass.js'), { set, rise } = await import('../js/daylight.js'), l = lines.find(q => q.id === 'mcc-e'), day = '2025-01-25', t = new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id));
+  assert.ok(B.offered(t, 'road', 0)); assert.ok(!B.offered(t, 'road', 1)); for (const h of ['buried', 'caught', 'home', 'turned']) assert.ok(!B.offered(t, h, 0)); assert.ok(!B.offered({ ...t, real: true, weather: { flat: 0.9 } }, 'road', 0), 'not into cloud');
+  for (const d of ['2025-12-21', '2025-03-30']) for (const drop of [0, 9, 13.5, 18]) { const h = B.hourOf(d, drop); assert.ok(h >= 12 && h < set(d) && h > rise(d), `${d} ${drop} ${h}`); }
+  const o = G.look(t, 9), p = B.later(t, o, 15), xy = q => [q.kind, q.x, q.z].join(); assert.ok(o.list.length >= 2); assert.deepEqual(p.list.map(xy), o.list.map(xy), 'nothing moves'); assert.notDeepEqual(p.sun, o.sun); p.list[0].x = 1e6; assert.notEqual(o.list[0].x, 1e6);
+  const one = [o.list[0]]; assert.match(B.backText(o, null), /didn't look/); assert.match(B.backText(o, []), /missed/); assert.match(B.backText(o, one), /You noticed one.*pointed out/); assert.match(B.backText(o, o.list), /noticed all/); assert.match(B.label(o.list[1], one), /^Missed: /); assert.doesNotMatch(B.label(o.list[0], one), /Missed/);
+  for (const kind of Object.keys(G.NAMES)) assert.doesNotMatch(B.signBack(t, { kind, x: 0, z: 300 }, []), /undefined|\bsafe\b/); const w = B.pictureText(t, o, one); assert.match(w.warn, /Not for trip planning/); assert.match(w.date, /2025/); assert.match(w.made, /don't make it safe/);
+  const side = B.beside([{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 0, z: 20 }]); assert.ok(side.every(q => Math.abs(q.x - B.SIDE) < 1e-9)); assert.deepEqual(B.dots(null), []); assert.ok(B.dots([{ x: 0, z: 0 }, { x: 0, z: 220 }]).length >= 9);
+  assert.equal(B.key(null, '').length, 1); assert.equal(B.key([], 'Robin').length, 3);
+});
