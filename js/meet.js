@@ -19,20 +19,21 @@ export function refuse(line, list, x, z) {
 }
 // Everywhere a slide on the suspect slopes you cross could run. Worked out once for each line
 let memo = null; const zoneOf = (t, line) => { const k = JSON.stringify(line); if (memo?.t !== t || memo.k !== k) memo = { t, k, zone: reach(t, walk(line, 40), 2400).zone }; return memo.zone; };
-const seen = (t, at, way, from, to) => { const p = way.filter((q, i) => i % 3 === 0 && q.s >= from && q.s <= to && Math.hypot(q.x - at.x, q.z - at.z) > 8); return p.length ? p.filter(q => sees(t, at, q)).length / p.length : 1; };
+// How much of the suspect ground on a stretch you can see from a stop. Nobody sees far through timber, so the rest isn't held against you. Null when nothing on it is suspect
+const seen = (t, at, way, from, to) => { const p = way.filter((q, i) => i % 2 === 0 && q.s >= from && q.s <= to && Math.hypot(q.x - at.x, q.z - at.z) > 8 && spot(t, q.x, q.z).suspect); return p.length > 1 ? p.filter(q => sees(t, at, q)).length / p.length : null; };
 // What the map says about one stop. `who` is your partner's name, or nothing when you ski alone
 export function check(t, line, list, at, who = '') {
   const way = steps(line), me = beside(way, at.x, at.z).s, others = fits(line, list).filter(q => q !== at).map(q => beside(way, q.x, q.z).s), end = way[way.length - 1].s, last = Math.max(0, ...others.filter(s => s < me)), next = Math.min(end, ...others.filter(s => s > me));
-  const s = spot(t, at.x, at.z), hit = s.suspect || zoneOf(t, line).has(key(at.x, at.z)), over = hangs(t, at.x, at.z), steep = s.slope > 30, to = Math.min(next, me + VIEW), ahead = seen(t, at, way, me, to), back = seen(t, at, way, Math.max(last, me - VIEW), me), grade = v => (v >= 0.7 ? 'yes' : v >= 0.35 ? 'near' : 'no');
+  const s = spot(t, at.x, at.z), hit = s.suspect || zoneOf(t, line).has(key(at.x, at.z)), over = hangs(t, at.x, at.z), steep = s.slope > 30, to = Math.min(next, me + VIEW), ahead = seen(t, at, way, me, to), back = seen(t, at, way, Math.max(last, me - VIEW), me), grade = v => (v === null || v >= 0.7 ? 'yes' : v >= 0.35 ? 'near' : 'no');
   const a = grade(ahead), b = who ? grade(back) : 'yes', gentle = s.slope <= 23 ? 'yes' : steep ? 'no' : 'near', bad = hit || over || steep, good = bad ? false : a === 'yes' && b === 'yes' && gentle === 'yes' ? true : null, far = next - me > VIEW ? `the next ${feet(VIEW)}` : next < end ? 'the way to your next stop' : 'the way to the bottom';
   const title = hit ? 'In the way' : over ? 'Look above you' : steep ? 'Too steep to wait on' : good ? 'Good place to stop' : a === 'no' || b === 'no' ? 'Out of sight' : 'Nearly';
-  const text = hit ? 'A slide on the slopes you cross could run through here, with you standing in it.' : over ? 'The slopes you cross would miss you, but another one could come down on you.' : steep ? 'Ground this steep can slide by itself, and a waiting skier is weight on it.' : good ? 'Out of the way, gentle, and you can see. The map can be wrong, so look again when you get there.' : a === 'no' || b === 'no' ? 'Out of the way, but if something went wrong you might not see it.' : 'Out of the way. It could be gentler, or have a better view.';
+  const text = hit ? 'A slide on the slopes you cross could run through here, with you standing in it.' : over ? 'The slopes you cross would miss you, but another one could come down on you.' : steep ? 'Ground this steep can slide by itself, and a waiting skier is weight on it.' : good ? 'Out of the way, gentle, and no suspect slope out of sight. The map can be wrong, so look again when you get there.' : a === 'no' || b === 'no' ? 'Out of the way, but if something went wrong you might not see it.' : 'Out of the way. It could be gentler, or have a better view.';
   return { ...s, hit, over, bad, good, title, text, rows: [
     { ok: hit ? 'no' : 'yes', text: s.suspect ? 'You would be standing on suspect slope' : hit ? 'A slide on your line could run through here' : 'Off to the side of a slide on your line' },
     { ok: over ? 'no' : 'yes', text: over ? 'Suspect slope hangs above' : 'No suspect slope hangs above' },
     { ok: gentle, text: `${Math.round(s.slope)}°, ${gentle === 'yes' ? 'gentle enough to wait on' : gentle === 'near' ? 'steep to stand around on' : 'steep enough to slide itself'}` },
-    ...(who ? [{ ok: b, text: { yes: `You can watch ${who} ski down to you`, near: `You would lose sight of ${who} for part of it`, no: `You would hardly see ${who} coming` }[b] }] : []),
-    { ok: a, text: { yes: `You can see ${far}`, near: `You can see part of ${far}`, no: `You can hardly see ${far}` }[a] }] };
+    ...(who ? [{ ok: b, text: back === null ? 'Nothing suspect on the way down to you' : { yes: `You can watch ${who} on the suspect part above`, near: `You would lose sight of ${who} on some suspect slope`, no: `You could not see ${who} on the suspect slope above` }[b] }] : []),
+    { ok: a, text: ahead === null ? `Nothing suspect on ${far}` : { yes: `You can see the suspect part of ${far}`, near: `You can see some of the suspect slope on ${far}`, no: `You can hardly see the suspect slope on ${far}` }[a] }] };
 }
 // The nearest place that does better, if there is one a short way off. Cheap questions first
 export function better(t, line, list, at, who = '') {

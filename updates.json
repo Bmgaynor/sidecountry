@@ -19,6 +19,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T19:39:00Z",
+      "version": "0.72",
+      "title": "Stops you can really use",
+      "done": [
+        "Fixed: when you plan your stops, trees counted against almost every spot, and most runs had no good one. Now only suspect ground has to be in view. A face that is loaded all over still has none",
+        "A controller now works in the binoculars: the stick looks around, A asks what that is, Y zooms, B finishes"
+      ]
+    },
+    {
       "time": "2026-12-28T18:38:00Z",
       "version": "0.71",
       "title": "Look back up",

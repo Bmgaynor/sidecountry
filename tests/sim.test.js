@@ -881,6 +881,8 @@ test('binoculars: every sign is really in view, comes from the morning alone, an
 });
 test('plan your stops: checked from the map alone, a better spot when there is one, and a partner who waits', async () => {
   const M = await import('../js/meet.js'), { route } = await import('../js/talk.js'), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, titles = new Set(); let asked = 0, found = 0;
+  // Most runs have somewhere good to stop, and a face that is loaded all over rightly has none. Timber hides most of a stretch, so only the suspect ground on it has to be in view
+  let some = 0; for (const l of lines) { const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, '2025-12-26', 0, nws['2025-12-26']), bin(l.id + '.trees')), line = [{ x: 0, z: 22 }, { x: 0, z: l.length }]; let good = 0, all = 0; for (let z = 100; z < l.length - 80; z += 40) for (let x = -75; x <= 75; x += 25) if (!M.refuse(line, [], x, z)) { all++; if (M.check(t, line, [{ x, z }], { x, z }, 'Robin').good) good++; } if (good) some++; assert.ok(good < all * 0.8, `${l.id} ${good} of ${all}`); } assert.ok(some >= lines.length * 0.7 && some < lines.length, `${some}`);
   for (const day of ['2025-12-26', '2025-02-24']) for (const l of lines) {
     const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, day, 0, nws[day]), bin(l.id + '.trees')), line = route(t, 'clean'); if (!line) continue;
     for (const f of [0.3, 0.55, 0.8]) for (const dx of [-40, 40]) {
