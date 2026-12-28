@@ -19,6 +19,14 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T23:30:00Z",
+      "version": "0.77",
+      "title": "A quicker brush",
+      "done": [
+        "Color in the wind side: painting is smoother on a slow phone, and the next slope turns up sooner"
+      ]
+    },
+    {
       "time": "2026-12-28T23:03:00Z",
       "version": "0.76",
       "title": "Guess the climb",
