@@ -43,6 +43,7 @@ import * as fnote from './fieldnote.js';
 import { habits, keep as keepNote } from './habits.js';
 import { read as readSnow } from './windsign.js';
 import * as way from './whichway.js';
+import { belowSaid } from './below.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -500,6 +501,7 @@ function judge(how) {
   if (won.moved.length) { store.set('goals', JSON.stringify(won.have)); $('goal').hidden = false; $('goalText').replaceChildren(...won.moved.map(g => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = g.name; p.append(done(won.have, g) ? 'Season goal done: ' : `Season goal, ${count(won.have, g)} of ${g.need}: `, b); return p; })); }
   const mine = e => e.day === st.day && e.line === st.line, was = old.find(mine), then = past()?.look, entry = { day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }; if (was?.good === false || was?.was) entry.was = was.good === false ? was.title : was.was; if (was?.fn) entry.fn = was.fn;
   const said = then && how === 'road' ? better(then.metres, m) : ''; $('callThen').hidden = !said; $('callThen').textContent = said;
+  const under = belowSaid(t, how === 'road' ? sim.trail : [], how); $('callBelow').hidden = !under; if (under) $('callBelow').replaceChildren(made('b', 'What was below you. '), under.text);
   // Keep the line only when there is something to learn from it
   if (v.good === false) { const up = climb?.walked || climb?.samples || [], hit = how === 'caught' ? up[up.length - 1] : sim.slid; Object.assign(entry, { hour: t.hour || 0, way: how === 'caught' ? [] : flat(sim.trail), up: flat(up), ...(how !== 'caught' && { m: Math.round(m) }), ...(hit && { slid: [Math.round(hit.x), Math.round(hit.z)] }) }); }
   const back = climb?.word && !rival ? backAt(climb, how, how === 'road' ? sim.crashes : 0) : null, told = back && wordCard(climb.word, how, back, sim.trail); if (told) { climb.day.back = back.hour; entry.word = told.title; $('wordEnd').hidden = false; $('wordEnd').dataset.good = told.good; $('wordTitle').textContent = told.title; $('wordText').textContent = told.text; $('wordTell').textContent = TELL; $('wordTell').disabled = false; }

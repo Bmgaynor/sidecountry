@@ -15,7 +15,7 @@ async def stage(sizes=('phone', 'desk')):
         async with async_playwright() as pw:
             b = await pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'), args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
             async def page(name):
-                phone = name == 'phone'; c = await b.new_context(viewport={'width': 390 if phone else 1200, 'height': 844 if phone else 760}, has_touch=phone, is_mobile=phone); pg = await c.new_page()
+                phone = name == 'phone'; c = await b.new_context(viewport={'width': 390 if phone else 1200, 'height': 844 if phone else 760}, has_touch=phone, is_mobile=phone); c.set_default_navigation_timeout(90000); pg = await c.new_page()   # a slow machine can take a while to leave a page full of 3D
                 pg.on('pageerror', lambda e: errs.append(f'{name}: {e}')); pg.on('response', lambda r: errs.append(f'{name}: {r.status} {r.url}') if r.status >= 400 and 'localhost' in r.url else None); return pg
             yield page; await b.close()
     finally: srv.kill()

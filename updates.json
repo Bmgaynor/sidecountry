@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T15:10:00Z",
+      "version": "0.66",
+      "title": "What's below you?",
+      "done": [
+        "Draw a line and the map shows what a slide on each suspect stretch would run into: trees, a gully, a cliff, or open ground",
+        "Red dots trace the way down, and a line under the profile adds it up",
+        "It works for plan B too, so you can compare the two",
+        "The end of the day says what was below the stretches you really skied"
+      ]
+    },
+    {
       "time": "2026-12-28T12:39:00Z",
       "version": "0.65",
       "title": "Dig in the right place",

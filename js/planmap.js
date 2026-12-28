@@ -10,6 +10,7 @@ import { TAPS, dig, force, pitSpot, pitText } from './pit.js';
 import { STOP, TITLE, afterText, best, match, worth } from './standin.js';
 import { GUESS, NONE, brokeText, column, gaveWay, guessText, labels } from './layers.js';
 import { better, exposure, lookText } from './second.js';
+import { KINDS as BELOW, below, belowText } from './below.js';
 import { compass } from './days.js';
 import { flagText, warns, weekday } from './weekend.js';
 import { addUp, analyseUp, clock, reached, suggest, upStart } from './tour.js';
@@ -167,10 +168,12 @@ export class PlanMap {
     if (this.ups.length && !this.you) { const q = this.ups[this.ups.length - 1]; g.beginPath(); g.arc(X(q), Math.min(this.t.length * k - 9, Math.max(8, Z(q))), 7, 0, 7); g.fillStyle = '#23508f'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }
     if (this.alt.length > 1 && !this.you && !this.idea) { line(this.alt, '#fff', 8); line(this.alt, INK, 4, [1, 8]); const q = this.alt[this.alt.length - 1]; if (this.mode === 'alt') { g.beginPath(); g.arc(X(q), Z(q), 6, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke(); } }
     if (this.pts.length > 1) { line(this.pts, '#fff', 8); line(this.pts, INK, 4); }
+    const under = this.under;
     this.pts.forEach((p, i) => { g.beginPath(); g.arc(X(p), Math.max(8, Z(p)), i ? 5.5 : 7, 0, 7); g.fillStyle = i ? '#f4c430' : INK; g.fill(); g.lineWidth = 2; g.strokeStyle = i ? INK : '#fff'; g.stroke(); });
     if (this.idea) { line(this.idea, '#fff', 10); line(this.idea, INK, 7.5); line(this.idea, '#f4c430', 4); }
     const tag = (s, x, y, a = 'left') => { g.font = '700 16px "Barlow Condensed",sans-serif'; g.textAlign = a; g.lineWidth = 4; g.strokeStyle = '#f3f7ff'; g.strokeText(s, x, y); g.fillStyle = INK; g.fillText(s, x, y); };
     if (this.alt.length > 1 && this.pts.length > 1 && !this.you && !this.idea) for (const [who, a, b] of [['A', this.pts, this.alt], ['B', this.alt, this.pts]]) { const m = a[Math.floor(a.length / 2)], o = b.reduce((p, q) => (Math.abs(q.z - m.z) < Math.abs(p.z - m.z) ? q : p)), s = m.x > o.x || m.x === o.x && who === 'A' ? 1 : -1; tag(who, Math.max(16, Math.min(this.w - 16, X(m) + 13 * s)), Z(m) + 5, s < 0 ? 'right' : 'left'); }
+    if (under) this.drawBelow(g, under, line, X, Z, tag);
     if (this.t.rope) { const y = this.t.rope * k, gap = GATE_HALF * k; g.fillStyle = '#ffffff99'; g.fillRect(X({ x: -LANE }), 0, LANE * 2 * k, (this.t.rope - 6) * k); for (const [c, dash] of [[INK, []], ['#f4c430', [7, 7]]]) { g.beginPath(); g.moveTo(0, y); g.lineTo(X({ x: 0 }) - gap, y); g.moveTo(X({ x: 0 }) + gap, y); g.lineTo(this.w, y); g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = 3.5; g.stroke(); } g.setLineDash([]); tag('Gate', X({ x: 0 }), y + 20, 'center'); }
     tag(this.t.real ? 'Top' : 'Start', X(GATE) + 13, Math.max(16, Z(GATE) + 5)); tag(this.t.real ? this.t.meta.end : 'Road', X(GATE), this.t.length * k - 7, 'center');
     if (this.t.chute) { const c = this.t.chute; tag('Couloir', X(c) + (c.x > 0 ? -18 : 18) * k - (c.x > 0 ? 6 : -6), Z(c) + 6, c.x > 0 ? 'right' : 'left'); g.setLineDash([3, 6]); g.strokeStyle = INK; g.lineWidth = 2.5; for (const s of [-1, 1]) { g.beginPath(); for (let i = 0; i <= 12; i++) { const f = i / 12, x = c.x + c.bend * Math.sin(f * Math.PI) + s * 11; g[i ? 'lineTo' : 'moveTo'](X({ x }), (c.z + c.len * f) * k); } g.stroke(); } g.setLineDash([]); }
@@ -186,6 +189,21 @@ export class PlanMap {
     if (this.climbing) { const q = this.climbing.pos; g.beginPath(); g.arc(X(q), Math.max(10, Z(q)), 10, 0, 7); g.fillStyle = '#d8432a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
     if (this.you) { g.save(); g.translate(X(this.you), Z(this.you)); g.rotate(-this.you.heading); g.beginPath(); g.moveTo(0, 13); g.lineTo(-8, -8); g.lineTo(0, -4); g.lineTo(8, -8); g.closePath(); g.fillStyle = '#d8432a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.restore(); }
     this.panel(); this.changed?.();
+  }
+  // What a slide on each suspect stretch would run into, for the line in hand. Worked out once until the line changes
+  get under() {
+    const pts = this.mode === 'alt' && this.alt.length > 1 ? this.alt : this.pts; if (pts.length < 2 || this.you || this.climbing || this.site || this.idea || this.mode === 'up' || this.past && !this.past.on) return null;
+    const key = JSON.stringify(pts), u = this.underMemo; if (u?.t === this.t && u.key === key) return u.all; const all = below(this.t, pts); this.underMemo = { t: this.t, key, all }; return all;
+  }
+  // A dotted trail down the fall line from each one, a badge where it ends, and the word beside it when there is room
+  drawBelow(g, all, line, X, Z, tag) {
+    const on = [], words = []; for (const q of all) { line(q.path, '#fff', 5); line(q.path, '#d8432a', 2.5, [1, 6]); }
+    for (const q of all) {
+      const x = Math.max(14, Math.min(this.w - 14, X(q))), y = Z(q), bad = q.kind !== 'open', p = a => a.forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](x + u, y + v)); if (on.some(o => Math.hypot(o.x - x, o.y - y) < 24)) continue;
+      on.push({ x, y, name: BELOW[q.kind], side: x < 90 ? 1 : x > this.w - 90 || x < X(q.from) ? -1 : 1 }); g.beginPath(); g.arc(x, y, 12, 0, 7); g.fillStyle = bad ? '#d8432a' : '#fff'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke(); g.strokeStyle = g.fillStyle = bad ? '#fff' : INK; g.beginPath();
+      if (q.kind === 'trees') { p([[0, -8], [6, 3], [-6, 3]]); g.closePath(); g.fill(); g.beginPath(); p([[0, 3], [0, 7]]); } else if (q.kind === 'gully') p([[-7, -5], [-1, 5], [1, 5], [7, -5]]); else if (q.kind === 'cliff') p([[-7, -5], [0, -5], [0, 5], [7, 5]]); else { p([[0, -6], [-6, 5]]); p([[0, -6], [0, 6]]); p([[0, -6], [6, 5]]); } g.stroke();
+    }
+    for (const o of on) { const x0 = o.side > 0 ? o.x + 15 : o.x - 79, free = b => b.x + 12 < x0 || b.x - 12 > x0 + 64 || Math.abs(b.y - o.y) > 21; if (on.every(b => b === o || free(b)) && words.every(w => Math.abs(w.y - o.y) > 18 || Math.abs(w.x0 - x0) > 64)) { words.push({ x0, y: o.y }); tag(o.name, o.x + 17 * o.side, o.y + 5, o.side < 0 ? 'right' : 'left'); } }
   }
   // What you noticed the day before, planted where you noticed it. Red for a warning
   flag(g, q, x, y, tag) {
@@ -203,7 +221,7 @@ export class PlanMap {
     const up = this.ups.length > 1 ? this.ups : [], down = this.plan || [], both = up.length + down.length, m = exposure(this.t, down).metres + exposure(this.t, up, 170).metres; $('pastTitle').textContent = 'This time'; $('pastText').textContent = !both ? 'Draw around the striped parts.' : (better(o.metres, m) || 'No suspect slope to compare last time.') + (down.length && this.pts[this.pts.length - 1].z < this.t.length - 60 ? ' Carry it to the bottom.' : '');
   }
   panel() {
-    this.pastPanel(); this.sitePanel();
+    this.pastPanel(); this.sitePanel(); $('lineBelow').textContent = belowText(this.under || []);
     const n = v => Math.round(v).toLocaleString(), p = this.pick, on = this.pts.length > 1, el = $('spot');
     const real = this.t.real, up = reached(this.ups), busy = !!this.climbing || !!this.idea || !!this.site;
     $('mapEnd').textContent = this.you ? 'Keep skiing' : up ? 'Start the climb' : on ? (real ? 'Skip the climb' : 'Ski this line') : real ? 'Ski without a plan' : 'Duck the gate';
