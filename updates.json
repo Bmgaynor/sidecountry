@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T10:30:00Z",
+      "version": "0.62",
+      "title": "The wind leaves clues",
+      "done": [
+        "The snow now shows what the wind did: hard ridges on the side it hit, ripples on open ground, smooth snow on the far side",
+        "Trees grow drift tails that point the way the wind blew",
+        "On the climb, tap any patch of snow, or Read the snow, to have it explained. Check it against the brief",
+        "Rain and spring sun wipe the marks out, and light wind leaves faint ones"
+      ]
+    },
+    {
       "time": "2026-12-28T10:26:00Z",
       "version": "0.61",
       "title": "What you tend to miss",

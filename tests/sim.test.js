@@ -751,6 +751,19 @@ test('field notes add up to what you tend to miss, and a strange backup cannot b
   for (const bad of [null, 5, 'x', {}, { had: 'crack', wrote: [], side: 'both', sure: 'sure', right: true }, { had: [], wrote: [], side: 'up', sure: 'sure', right: true }, { had: [], wrote: [], side: 'both', sure: 'constructor', right: true }]) assert.equal(clean([{ fn: bad }, null]).length, 0); assert.deepEqual(clean([f(['crack', 'crack', '<b>'], ['nope'])])[0].had, ['crack']);
 });
 
+test('the wind leaves marks that match the brief, and never give the slab away or call a slope safe', async () => {
+  const w = await import('../js/windsign.js'), { compass } = await import('../js/days.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, l = load('lines.json').find(q => q.id === 'licht-s');
+  const make = (d, hour = 0, old = null) => new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, d, 0, nws[d], obs[d]), bin(l.id + '.trees'), hour, old), t = make('2025-12-26'), from = compass(t.dayInfo.windFrom), kinds = {};
+  for (let x = -200; x <= 200; x += 23) for (let z = 60; z < t.length - 60; z += 31) {
+    const q = w.read(t, x, z), f = w.facing(t, x, z); (kinds[q.kind] ||= new Set()).add(q.text); assert.ok(f >= -1 && f <= 1); if (q.kind === 'lee') assert.ok(t.lee(t.grad(x, z)) > 0, 'smooth snow is on the side the wind loads'); if (q.kind === 'scour') assert.equal(t.lee(t.grad(x, z)), 0); assert.doesNotMatch(q.text, /undefined|NaN|\bsafe\b|loaded/);
+  }
+  assert.deepEqual(Object.keys(kinds).sort(), ['drift', 'lee', 'ripple', 'scour', 'timber']); for (const [k, v] of Object.entries(kinds)) assert.equal(v.size, 1, `${k} says the same wherever the slab is`); for (const k of ['drift', 'lee', 'scour']) assert.ok([...kinds[k]][0].includes(from));
+  const k = [...t.stand.tiles.values()].flat().find(q => w.open(t, q.x, q.z) > 0.9 && q.z > 100 && q.z < t.length - 100), to = (d, s = 1) => w.read(t, k.x + t.wind.x * d * s, k.z + t.wind.z * d * s).kind; assert.equal(to(1.5), 'drift', 'downwind of the trunk');
+  const slab = t.patch; t.patch = () => 0; const quiet = w.read(t, 40, 900).text; t.patch = () => 1; assert.equal(w.read(t, 40, 900).text, quiet); t.patch = slab;
+  const all = playable(days, '2026-12-27'), corn = all.find(d => make(d).corn), rain = all.find(d => read(days, d, 0, nws[d], obs[d]).rain); assert.equal(w.strength(make(corn, 12)), 0); assert.match(w.read(make(corn, 12), 0, 300).text, /Sun and frost/); assert.equal(w.strength(make(rain)), 0);
+  assert.match(w.read(make('2025-12-26', 0, { day: '2025-12-25', windFrom: 90, k: 0.5 }), 0, 300).text, /latest wind/); assert.ok(w.strength(new Terrain(5)) > 0);
+});
+
 test('one run, one week: judged on what each morning showed, never on how it turned out', async () => {
   const wk = await import('../js/week.js'), { weighText } = await import('../js/runs.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, runs = load('map/runs.json').runs, all = playable(days, '2026-12-27'), memo = {}, day = d => memo[d] ||= read(days, d, 0, nws[d], obs[d]);
   let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, titles = new Set(); let dry = 0, n = 0;

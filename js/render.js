@@ -4,6 +4,7 @@ import { RADIUS } from './safe.js';
 import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
 import { CLEAR } from './weather.js';
 import { Pace } from './pace.js';
+import { facing, open, strength, tail } from './windsign.js';
 
 const TILE = 48, N = TILE / CELL;
 const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize(), PALE = new T.Color(0xe2e7f0), VIOLET = new T.Color(0xb9b0e6);
@@ -34,7 +35,7 @@ export class Renderer {
     const sun = this.sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
     // A headlamp. It is only in the scene on climbs and runs that touch the dark, so daylight pays nothing for it
     const lamp = this.lamp = new T.SpotLight(0xfff0cf, 0, 75, 0.62, 0.75, 1); lamp.visible = false; this.scene.add(lamp, lamp.target);
-    this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.night = { value: 0 }; this.thaw = { value: 0 };
+    this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.night = { value: 0 }; this.thaw = { value: 0 }; this.blow = { value: new T.Vector2() }; this.blowS = 0;
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0; this.baseFov = 60;
     this._f = { up: new T.Vector3(0, 1, 0), nrm: new T.Vector3(), tilt: new T.Quaternion(), yaw: new T.Quaternion(), m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), P: new T.Vector3(), S: new T.Vector3() };
@@ -85,19 +86,24 @@ export class Renderer {
   materials() {
     const m = this.snowMat = new T.MeshLambertMaterial({ color: 0xf1f5ff });
     m.onBeforeCompile = s => {
-      s.uniforms.uLens = this.lens; s.uniforms.uAlt = this.alt; s.uniforms.uGroom = this.groom; s.uniforms.uFlat = this.flat; s.uniforms.uThaw = this.thaw;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 info; varying vec3 vInfo; varying vec3 vW;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=info; vW=(modelMatrix*vec4(position,1.)).xyz;');
+      s.uniforms.uLens = this.lens; s.uniforms.uAlt = this.alt; s.uniforms.uGroom = this.groom; s.uniforms.uFlat = this.flat; s.uniforms.uThaw = this.thaw; s.uniforms.uBlow = this.blow;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 info; attribute vec2 marks; varying vec3 vInfo; varying vec3 vW; varying vec2 vM;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=info; vM=marks; vW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vInfo; varying vec3 vW; uniform float uLens, uGroom, uFlat, uThaw, uAlt;
+        varying vec3 vInfo; varying vec3 vW; varying vec2 vM; uniform vec2 uBlow; uniform float uLens, uGroom, uFlat, uThaw, uAlt;
         float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         float dist=length(vW-cameraPosition), nearF=(1.-smoothstep(25.,120.,dist))*(1.-.75*uFlat);
         float load=vInfo.y*(1.-.6*uFlat*(1.-uLens)), tex=vn(vW.xz*vec2(1.1,.45))*.6+vn(vW.xz*3.1)*.4;
         // wind-scoured snow is rough; loaded pillows are smooth and slightly blue
-        diffuseColor.rgb*=1.-nearF*(.13*(1.-load))*(1.-tex);
+        float lee=smoothstep(.2,.6,vM.x)*vM.y; diffuseColor.rgb*=1.-nearF*(.13*(1.-load))*(1.-.75*lee)*(1.-tex);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.03),load*.75);
+        // marks from the wind: ridges along it where it hit, ripples across it on open ground, nothing on the far side (windsign.js)
+        vec2 wq=vec2(dot(vW.xz,uBlow),dot(vW.xz,vec2(-uBlow.y,uBlow.x))); float wf=fwidth(wq.x)+fwidth(wq.y);
+        float mf=(1.-smoothstep(25.,120.,dist))*(1.-.5*uFlat); if(vM.y>.02&&mf>.01){ float hit=smoothstep(.2,.6,-vM.x), sk=wq.y+vn(wq*.3)*1.2; vec2 rq=vec2(wq.x*.42,sk*2.3);
+          float ridge=vn(rq)-vn(rq+vec2(.10,.42)), rip=sin(wq.x*7.5+vn(wq*vec2(.35,.5))*6.)*(1.-smoothstep(.10,.32,wf))*smoothstep(.25,.6,vn(wq*.16+7.));
+          diffuseColor.rgb*=1.+vM.y*mf*(hit*(ridge*.42*(1.-smoothstep(.3,.9,wf))-.04)+(1.-hit)*(1.-smoothstep(.15,.5,vM.x))*rip*.06); }
         // spring snow: blue-gray glaze while it is frozen, warm and speckled as corn, dull and pocked once it is soaked
         if(uThaw>.5){ float s=vInfo.z+(tex-.5)*.25, ice=1.-smoothstep(-.12,.12,s), mush=smoothstep(1.05,1.45,s), grain=h2(floor(vW.xz*26.));
           vec3 c=mix(vec3(1.02,.985,.93)*(1.-.10*nearF*grain),vec3(.80,.88,.97)*(1.-.16*nearF*smoothstep(.45,.75,vn(vW.xz*vec2(5.,.7)))),ice); c=mix(c,vec3(.86,.83,.79)*(1.-.22*nearF*smoothstep(.55,.8,vn(vW.xz*2.3))),mush); diffuseColor.rgb*=c; }
@@ -150,6 +156,10 @@ export class Renderer {
     this.shadowMesh = new T.InstancedMesh(sh, this.shadowMat, this.treeCap);
     this.treeMesh.frustumCulled = this.shadowMesh.frustumCulled = false;
     this.scene.add(this.shadowMesh, this.treeMesh);
+    // Drift tail: a low mound that starts at a trunk and thins out downwind (+z), fading into the snow at its edges
+    const dp = [], dc = [], di = [], U = 6, V = 6; for (let i = 0; i <= U; i++) for (let j = 0; j <= V; j++) { const u = i / U, v = j / V * 2 - 1, r = 1 - v * v; dp.push(v * 0.5 * (1 - u * 0.75), r * Math.min(1, u * 5) * (1 - u) ** 1.3, u); const e = 1 - 0.2 * smooth(0, 0.8, v); dc.push(e, 0.3 + e * 0.7, 0.6 + e * 0.4, i === U || j === 0 || j === V ? 0 : 1 - u * 0.6); if (i && j) { const n = i * (V + 1) + j; di.push(n - V - 2, n - 1, n - V - 1, n - V - 1, n - 1, n); } }
+    const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new T.Float32BufferAttribute(dc, 4)); dg.setIndex(di); dg.computeVertexNormals();
+    this.tailMesh = new T.InstancedMesh(dg, new T.MeshLambertMaterial({ color: 0xf1f5ff, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 700); this.tailMesh.frustumCulled = false; this.scene.add(this.tailMesh);
   }
 
   // The skier is seven little meshes, each baked from boxes with the colours in its corners, so extra detail costs no extra draws
@@ -270,7 +280,7 @@ export class Renderer {
 
   // Build everything that depends on the seed
   load(sim) {
-    this.sim = sim; this.t = sim.t; if (!sim.replay) this.flying = false; this.setWeather(sim.t.weather || CLEAR); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
+    this.sim = sim; this.t = sim.t; if (!sim.replay) this.flying = false; this.setWeather(sim.t.weather || CLEAR); this.blowS = strength(this.t); this.blow.value.set(this.t.wind.x, this.t.wind.z).normalize(); this.point(); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
     for (const c of this.chunks?.values() || []) { this.scene.remove(c); c.geometry.dispose(); }
     this.chunks = new Map(); this.queue = [];
     this.trackPos.fill(0); this.trackGeo.attributes.position.needsUpdate = true; this.trackLast = null;
@@ -389,15 +399,15 @@ export class Renderer {
   }
 
   // One tile of ground. Built a few rows at a time, so a slow phone never stops to make a whole one in the middle of a turn
-  chunk(cx, cz) { const S = N + 1; return { cx, cz, j: 0, pos: new Float32Array(S * S * 3), nor: new Float32Array(S * S * 3), info: new Float32Array(S * S * 3) }; }
+  chunk(cx, cz) { const S = N + 1; return { cx, cz, j: 0, pos: new Float32Array(S * S * 3), nor: new Float32Array(S * S * 3), info: new Float32Array(S * S * 3), marks: new Float32Array(S * S * 2) }; }
   row(w) {
-    const t = this.t, S = N + 1, { cx, cz, j, pos, nor, info } = w;
+    const t = this.t, S = N + 1, { cx, cz, j, pos, nor, info, marks } = w;
     for (let i = 0, k = j * S; i < S; i++, k++) {
       const ix = cx * N + i, iz = cz * N + j, x = ix * CELL, z = iz * CELL, g = { x: (t.node(ix + 1, iz) - t.node(ix - 1, iz)) / (2 * CELL), z: (t.node(ix, iz + 1) - t.node(ix, iz - 1)) / (2 * CELL) }, l = 1 / Math.sqrt(1 + g.x * g.x + g.z * g.z), a = t.slopeOf(g), o = k * 3;
-      pos[o] = x; pos[o + 1] = t.node(ix, iz); pos[o + 2] = z; nor[o] = -g.x * l; nor[o + 1] = l; nor[o + 2] = -g.z * l; info[o] = t.pillowAt(x, z) ? Math.min(46, a) : a; info[o + 1] = t.load(x, z, g); info[o + 2] = t.thaw ? t.soft(x, z, g) : 9;
+      pos[o] = x; pos[o + 1] = t.node(ix, iz); pos[o + 2] = z; nor[o] = -g.x * l; nor[o + 1] = l; nor[o + 2] = -g.z * l; info[o] = t.pillowAt(x, z) ? Math.min(46, a) : a; info[o + 1] = t.load(x, z, g); info[o + 2] = t.thaw ? t.soft(x, z, g) : 9; if (this.blowS) { marks[k * 2] = facing(t, x, z, g); marks[k * 2 + 1] = open(t, x, z) * this.blowS; }
     }
     if (++w.j < S) return false; const idx = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const k = b * S + a; idx.push(k, k + S, k + 1, k + 1, k + S, k + S + 1); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('info', new T.BufferAttribute(info, 3)); g.setIndex(idx);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('info', new T.BufferAttribute(info, 3)); g.setAttribute('marks', new T.BufferAttribute(marks, 2)); g.setIndex(idx);
     const m = new T.Mesh(g, this.snowMat); this.scene.add(m); this.chunks.set(cx + ',' + cz, m); m.userData = { cx, cz }; return true;
   }
   stream(all) {
@@ -412,7 +422,7 @@ export class Renderer {
     const stop = all ? Infinity : now + 2.5;   // at least five rows a frame, more if there is time
     for (let i = 0; (i < 5 || performance.now() < stop) && (this.work || this.queue.length); i++) { this.work ??= this.chunk(...this.queue.pop()); if (this.row(this.work)) this.work = null; }
     // Nothing left to build: get the next trees ready, so crossing into the next tile only has to copy them
-    while (!all && !this.work && this.soon?.length && performance.now() < stop) { const [cx, cz, near] = this.soon.pop(); if (Math.abs(cx) > 11 || cz < -5) continue; for (const k of this.t.tile(cx, cz)) if (!k.rock) { this.dress(k); if (near) this.cast(k); } }
+    while (!all && !this.work && this.soon?.length && performance.now() < stop) { const [cx, cz, near] = this.soon.pop(); if (Math.abs(cx) > 11 || cz < -5) continue; for (const k of this.t.tile(cx, cz)) if (!k.rock) { this.dress(k); if (near) { this.cast(k); if (this.blowS) this.drift(k); } } }
   }
   // Each tree's place, and its shadow's, worked out once and kept
   dress(k) {
@@ -424,9 +434,26 @@ export class Renderer {
     const len = k.h * 0.42 * long, x = k.x + Math.sin(a) * len * 0.8, z = k.z + Math.cos(a) * len * 0.8, g = this.t.grad(x, z); nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, a); tilt.multiply(yaw);
     return (k.s = new Float32Array(m.compose(P.set(x, this.t.height(x, z) + 0.12, z), tilt, S.set(wide * 0.17, 1, len)).elements));
   }
+  // The drift behind a tree or rock, worked out once and kept
+  drift(k) {
+    if (k.d !== undefined) return k.d; const s = this.blowS * open(this.t, k.x, k.z); if (s < 0.15) return (k.d = null); this.tmp || this.dress(k); const { m, P, S, up, nrm, tilt, yaw } = this.tmp, w = this.blow.value, q = tail(k, s), h = d => this.t.height(k.x + w.x * d, k.z + w.y * d), a = h(0), rise = (h(q.long) - a) / q.long, g = this.t.grad(k.x + w.x * q.long / 2, k.z + w.y * q.long / 2);
+    nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); const d = P.set(w.x, rise, w.y).normalize().applyQuaternion(tilt.clone().invert()); yaw.setFromAxisAngle(up, Math.atan2(d.x, d.z)); tilt.multiply(yaw);
+    return (k.d = new Float32Array(m.compose(P.set(k.x, a + 0.03, k.z), tilt, S.set(q.wide * 1.5, 0.22 + q.wide * 0.3, q.long * Math.hypot(1, rise))).elements));
+  }
+  // The ground under a point on the screen, or null for sky and anything far off
+  pick(x, y, most = 90) {
+    const { P, S } = this._f, c = this.cam, o = c.position; P.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(c); S.copy(P).sub(o).normalize(); let was = 0;
+    for (let d = 1; d < most; d += 0.4 + d * 0.012) { if (o.y + S.y * d <= this.t.height(o.x + S.x * d, o.z + S.z * d)) { let a = was, b = d; for (let i = 0; i < 8; i++) { const h = (a + b) / 2; if (o.y + S.y * h <= this.t.height(o.x + S.x * h, o.z + S.z * h)) b = h; else a = h; } return { x: o.x + S.x * b, z: o.z + S.z * b }; } was = d; } return null;
+  }
+  // A ring around the patch of snow being read. Call with nothing to clear it
+  point(p) {
+    if (!p) { if (this.ring) this.ring.visible = false; return; } if (!this.ring) { const g = new T.RingGeometry(0.62, 0.74, 36); g.rotateX(-Math.PI / 2); this.ring = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xf4c430, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })); this.scene.add(this.ring); }
+    const g = this.t.grad(p.x, p.z), { up, nrm } = this._f; this.ring.visible = true; this.ring.position.set(p.x, this.t.height(p.x, p.z) + 0.08, p.z); this.ring.quaternion.setFromUnitVectors(up, nrm.set(-g.x, 1, -g.z).normalize()); this.ring.scale.setScalar(clamp(this.cam.position.distanceTo(this.ring.position) / 9, 0.8, 4));
+  }
   placeTrees(pc, px) {
-    const m = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), real = this.t.real, me = this.sim.p; let n = 0, nr = 0, nf = 0;
+    const m = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), real = this.t.real, me = this.sim.p; let n = 0, nr = 0, nf = 0, nd = 0;
     for (let cz = Math.max(-5, pc + this.span[0]); cz <= pc + this.span[1] - (this.flying ? 0 : 1); cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
+      if (this.blowS && nd < 700 && (k.x - me.x) ** 2 + (k.z - me.z) ** 2 < 6400) { const d = this.drift(k); if (d) this.tailMesh.instanceMatrix.array.set(d, nd++ * 16); }
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
       const away = real ? Math.hypot(k.x - me.x, k.z - me.z) : 0; if (this.w.flat > 0.9 && !this.flying && away > 340) continue;   // lost in the cloud anyway
@@ -434,7 +461,7 @@ export class Renderer {
       this.treeMesh.instanceMatrix.array.set(this.dress(k), n * 16); this.shadowMesh.instanceMatrix.array.set(this.cast(k), n++ * 16);
     }
     // Send only the part that is used: the full buffers are over 2 MB
-    for (const [q, c] of [[this.farMesh, nf], [this.rockMesh, nr], [this.treeMesh, n], [this.shadowMesh, n]]) { q.count = c; if (!c) continue; const a = q.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, c * 16); a.needsUpdate = true; }
+    for (const [q, c] of [[this.farMesh, nf], [this.rockMesh, nr], [this.treeMesh, n], [this.shadowMesh, n], [this.tailMesh, nd]]) { q.count = c; if (!c) continue; const a = q.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, c * 16); a.needsUpdate = true; }
   }
 
   spray(x, y, z, vx, vy, vz, spread) {
