@@ -17,14 +17,14 @@ jobs:
   play:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { script: [walkthrough, runthrough, playtest] } }
+    strategy: { fail-fast: false, matrix: { include: [{ script: walkthrough, size: phone }, { script: walkthrough, size: desk }, { script: runthrough }, { script: playtest }] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q playwright pillow
-      - run: python tools/${{ matrix.script }}.py
+      - run: python tools/${{ matrix.script }}.py ${{ matrix.size }}
         env: { OUT: shots }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'pictures-${{ matrix.script }}', path: shots, retention-days: 7, if-no-files-found: ignore }
+        with: { name: 'pictures-${{ matrix.script }}${{ matrix.size }}', path: shots, retention-days: 7, if-no-files-found: ignore }
