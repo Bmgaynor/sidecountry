@@ -12,7 +12,7 @@ import { Sim } from '../js/sim.js';
 import { KINDS, Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
-import { playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
+import { compass, playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
 import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from '../js/tendays.js';
 import { Change, picture } from '../js/change.js';
 import { Climb, Hiker, MOST as MOST_TURNS } from '../js/climb.js';
@@ -859,6 +859,23 @@ test('where would you stop: judged from the map alone, with a good answer on eve
     const mid = q.pts[Math.floor(q.pts.length / 2)]; line += S.check(t, q, mid.x, mid.z).points; let sum = 0; for (let i = 0; i < 40; i++) { const v = S.judge(t, q, mid.x + (r() * 2 - 1) * 200, Math.max(5, mid.z + (r() * 2 - 1) * 200)); titles.add(v.title); sum += v.points / 40; assert.doesNotMatch(v.title + v.text + v.rows.map(k => k.text).join(), /\bsafe\b|undefined|NaN/); if (v.points < 2) assert.ok(v.better); if (v.hit || v.over) assert.equal(v.points, 0); } any += sum;
   }
   assert.ok(got.size >= 6 && count >= 14, `${[...got]} ${count}`); assert.ok(titles.size >= 5, [...titles].join()); assert.ok(line / count < 0.3 && any / count < 0.8 && Math.abs(side / count - 2) < 1e-9, `${line / count} ${any / count}`);
+  // Starting on any run, on any morning, a slope turns up long before the game gives up. The next runs to try are ones the set hasn't used
+  const list = playable(days, '2026-12-28'), ids = lines.map(l => l.id), sheets = Object.fromEntries(lines.map(l => [l.id, [new Uint16Array(bin(l.id + '.u16')), bin(l.id + '.trees')]])); let most = 0;
+  for (let k = 0; k < 40; k++) { const set = [{ line: ids[k % ids.length], day: list[Math.floor(r() * list.length)] }]; let q = null, n = 0; for (; n < S.TRIES && !q; n++) { if (n) set[0] = S.swap(set, 0, n, ids, list, r); const { line, day } = set[0]; q = S.find(new RealTerrain(lines.find(l => l.id === line), sheets[line][0], read(days, day), sheets[line][1]), r); } assert.ok(q, `nothing from ${ids[k % ids.length]}`); most = Math.max(most, n); } assert.ok(most <= S.TRIES * 0.6, `${most}`);
+  assert.equal(S.swap([{ line: 'b', day: 'x' }, { line: 'a', day: 'x' }], 1, 2, ['a', 'b', 'c'], ['y'], r).line, 'c'); assert.equal(S.swap([{ line: 'a', day: 'x' }], 0, 1, ['a', 'b'], ['y'], r).line, 'a');
   const v = (points, o = {}) => ({ points, bad: !points, hit: !points, over: false, sight: 'yes', close: 'yes', ...o }); assert.match(S.endSay([v(2), v(0), v(2), v(0), v(2)]).text, /^6 points out of 10.*reach you twice/); assert.equal(S.endSay(Array(5).fill(v(2))).good, true); assert.match(S.endSay([v(1.5, { sight: 'near' })]).text, /lost sight of your partner once/);
   assert.deepEqual(S.parse('[4,99,"x",7.5]'), [4, 7.5]); assert.deepEqual(S.parse('{'), []); assert.equal(S.tallyText([4, 7.5]), 'Best of 2 sets: 7½ out of 10.');
+});
+
+test('binoculars: every sign is really in view, comes from the morning alone, and nothing seen is never good news', async () => {
+  const G = await import('../js/glass.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, lines = load('lines.json'), kinds = {}; let quiet = 0, hidden = 0;
+  for (const l of lines) for (const day of ['2025-01-25', '2025-12-05', '2026-04-15', '2025-02-17', '2025-12-26', '2025-04-04']) {
+    const b = read(days, day, 0, nws[day], obs[day]), t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), b, bin(l.id + '.trees')), o = G.look(t, 8.7); assert.equal(o.hidden, t.weather.flat > G.HID); if (o.hidden) { hidden++; assert.equal(o.list.length, 0); assert.match(G.endText(o, []).text, /forecast is all you have/); continue; } if (!o.list.length) quiet++;
+    // Neither what the day did nor where the slab is may change what there is to see
+    const u = new RealTerrain(l, t.grid, { ...b, reveal: null, danger: { level: 5 } }, bin(l.id + '.trees')); u.load = () => 1; assert.deepEqual(G.look(u, 8.7).list, o.list); assert.ok(o.from.z > t.length * 0.6); assert.equal(new Set(o.list.map(q => q.kind)).size, o.list.length);
+    for (const q of o.list) { kinds[q.kind] = (kinds[q.kind] || 0) + 1; assert.ok(G.sees(t, o.from, q.x, q.z, 3), q.kind); assert.ok(q.z < o.from.z - 150); const s = G.signText(t, q); assert.doesNotMatch(s, /undefined|\bsafe\b/); if (q.kind === 'sun') assert.ok(G.lit(t, o.sun, q.x, q.z) > 0.2 && G.sunny(t, o, q.x, q.z)); if (q.kind === 'lip') assert.match(s, new RegExp(`The ${compass(b.windFrom)} wind`)); }
+    assert.ok(o.list.length < 6); const e = G.endText(o, o.list); assert.equal(e.left, 0); assert.doesNotMatch(e.text + e.title + G.plain(t, 0, 200), /\bsafe\b|undefined/); if (o.list.length) assert.equal(G.endText(o, []).left, o.list.length); else assert.match(e.text, /not good news/);
+  }
+  assert.deepEqual(Object.keys(kinds).sort(), ['debris', 'lip', 'plume', 'sun', 'tracks'], JSON.stringify(kinds)); assert.ok(hidden > 0 && quiet < 12, `${quiet}`);
+  assert.equal(G.lit(new RealTerrain(lines[0], new Uint16Array(bin(lines[0].id + '.u16')), read(days, '2025-12-26'), bin(lines[0].id + '.trees')), { x: 0, y: -0.1, z: 1, high: -5 }, 0, 100), 0, 'no sun before sunrise');
 });

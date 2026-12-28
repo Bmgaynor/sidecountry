@@ -10,6 +10,9 @@ const key = (x, z) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 export function deal(runs, days, r = Math.random) {
   if (!runs.length || !days.length) return null; let ids = [], left = []; return Array.from({ length: ROUNDS }, () => { if (!ids.length) ids = mix(runs, r); if (!left.length) left = mix(days, r); return { line: ids.pop(), day: left.pop() }; });
 }
+// Not every run has a fair slope for every wind. After a miss, try one more morning, then move on to a run this set hasn't used. Twice round all of them is plenty
+export const TRIES = 40;
+export function swap(set, i, n, runs, days, r = Math.random) { const day = days[Math.floor(r() * days.length)], { line } = set[i]; if (n % 2) return { line, day }; const from = runs.indexOf(line), next = runs.map((_, k) => runs[(from + 1 + k) % runs.length]); return { line: next.find(l => !set.some((q, k) => k <= i && q.line === l)) || next[0], day }; }
 // The line your partner will ski: from gentler ground above a suspect slope, down its fall line to where it eases off. Null when it isn't a fair one
 function pitch(t, x, z) {
   const go = (x, z, s) => { const g = t.grad(x, z), m = Math.hypot(g.x, g.z); return m < 0.05 ? null : { x: x + g.x / m * STEP * s, z: z + g.z / m * STEP * s }; }, room = p => p && Math.abs(p.x) < t.half - 36 && p.z > 24 && p.z < t.length - 24;
@@ -53,7 +56,7 @@ function good(t, q) {
 }
 // One slope to ask about, with at least a few good answers on it but not wherever you tap
 export function find(t, r = Math.random, tries = 900) {
-  const room = t.half - 60; for (let i = 0, full = 0; i < tries && full < 14; i++) {
+  const room = t.half - 60; for (let i = 0, full = 0; i < tries && full < 8; i++) {
     const x = (r() * 2 - 1) * room, z = 60 + r() * (t.length - 220); if (!spot(t, x, z).suspect) continue; const pts = pitch(t, x, z); if (!pts) continue; full++;
     const q = { pts, watch: walk(pts, 14), top: t.height(pts[0].x, pts[0].z), ...reach(t, pts) }; q.good = good(t, q); if (q.good.length >= 4 && q.slab.length >= 6) return q;
   } return null;

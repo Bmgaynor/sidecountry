@@ -55,6 +55,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/week.js`, `js/fieldnote.js`, `js/habits.js` | One run, one week, the field note at the end of a day, and what your notes add up to |
 | `js/windsign.js`, `js/whichway.js` | The marks wind leaves in the snow, and the drill on reading them |
 | `js/steep.js` | The drill on judging slope angle by eye |
+| `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
 | `js/pit.js`, `js/standin.js` | The snowpack test, and choosing where to dig |
 | `js/below.js` | What a slide on each suspect stretch would run into |

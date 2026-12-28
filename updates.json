@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T17:55:00Z",
+      "version": "0.69",
+      "title": "Look before you climb",
+      "done": [
+        "New on the plan map: Binoculars. Stand in an opening near the bottom of your run, in that morning's light, and look over the whole hill",
+        "Tap what stands out: a lip of drifted snow, blocks from a slide, snow blowing off the top, sun on a steep face, or old tracks",
+        "What you notice is marked on your map before you start walking",
+        "The hill is real, and the signs are made up from that morning's wind, snow and sun. Some mornings the cloud hides it all",
+        "Fixed: Where would you stop? could give up on a slope and say it did not load. It now finds another one. Its buttons also stay in reach on small phones"
+      ]
+    },
+    {
       "time": "2026-12-28T16:41:00Z",
       "version": "0.68",
       "title": "Where would you stop?",

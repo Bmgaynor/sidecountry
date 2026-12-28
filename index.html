@@ -84,7 +84,7 @@
 <section id="map" aria-label="Map">
   <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" aria-label="Topographic map. Tap to read a slope."></canvas></div>
   <div id="mapSide">
-    <div class="mapTools"><div><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button></div><div id="mActs"><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div></div>
+    <div class="mapTools"><div><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button></div><div id="mActs"><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mGlass" type="button">Binoculars</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div></div>
     <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines</i><i class="ring">Safe spot</i><svg id="north" viewBox="0 0 24 30" width="24" height="30" aria-label="North"><path d="M12 1l6 12h-4v8h-4v-8H6z" fill="currentColor"/><text x="12" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg></div>
     <p id="mapWind"></p>
     <p id="spot" role="status"></p>
@@ -98,7 +98,7 @@
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p><p id="lineBelow"></p></div>
-    <div id="times" hidden><div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p><button id="wordGo" type="button" hidden></button></div>
+    <div id="times" hidden><div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p><button id="glassGo" type="button">Look before you climb</button><button id="wordGo" type="button" hidden></button></div>
     <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapQuick" type="button" hidden>Quick climb on the map</button><button id="mapBack" type="button">Back</button></div>
   </div>
   <div id="pit" role="dialog" aria-modal="true" aria-labelledby="pitHead" hidden><div class="pitCard"><h2 id="pitHead">Tap the column</h2><p id="pitWhere"></p>
@@ -116,6 +116,13 @@
   <div id="hikeAsk" role="alertdialog" aria-labelledby="hikeAskText" hidden><p id="hikeAskText"></p><small id="hikeMade">Made up by the game from that day's snow.</small><div class="acts"><button id="hOn" type="button">Keep going</button><button id="hBack" class="main" type="button">Turn around</button></div></div>
   <div id="change" role="dialog" aria-labelledby="changeTitle" aria-describedby="changeSay" hidden><h2 id="changeTitle"></h2><div id="changePic"></div><p id="changeSay" role="status"></p><div id="changeTiles"></div><div class="acts"><button id="changeGo" class="main" type="button">Start walking</button><button id="changeSkip" type="button"></button></div></div>
   <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hSkip" type="button">Skip ahead</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
+</section>
+<section id="glass" aria-label="Through the binoculars">
+  <div id="glLook" aria-hidden="true"></div><svg id="glMask" aria-hidden="true"></svg><div id="glRings" aria-hidden="true"></div>
+  <div id="glTop"><p><b id="glTime"></b><span id="glWhere"></span></p><button id="glDone" type="button">Done looking</button></div>
+  <p id="glSay" role="status"></p>
+  <div id="glActs"><button id="glAsk" class="main" type="button">What's that?</button><button id="glZoom" type="button">Closer</button></div>
+  <div id="glEnd" class="drCard" role="dialog" aria-labelledby="glTitle" aria-describedby="glText" hidden><h2 id="glTitle"></h2><p id="glText"></p><small>The hill is real. The signs are made up by the game from that morning's wind, snow and sun.</small><div class="acts"><button id="glBack" class="main" type="button">Back to the map</button><button id="glAgain" type="button">Look again</button></div></div>
 </section>
 <section id="drill" aria-label="Which way did it blow?">
   <div id="drLook" aria-hidden="true"></div>

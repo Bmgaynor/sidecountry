@@ -35,7 +35,7 @@ import { layersIn } from './layers.js';
 import * as mornings from './morning.js';
 import * as weeks from './week.js';
 import { DARE, REFUSED, duel, hello, open as openDare, seal } from './dare.js';
-import { Hiker, PACES, START, signText } from './climb.js';
+import { Climb, Hiker, PACES, START, signText } from './climb.js';
 import { Change, SAY, USUAL, picture as gearPicture } from './change.js';
 import { TELL, TOLD, backAt, wordCard } from './word.js';
 import { aheadText, bar, clockCard, late, leftText, outing, rise as sunrise, set as sunset } from './daylight.js';
@@ -46,6 +46,8 @@ import * as way from './whichway.js';
 import { belowSaid } from './below.js';
 import * as steep from './steep.js';
 import * as stops from './stops.js';
+import * as eyes from './glass.js';
+import { Scope } from './scope.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -362,14 +364,13 @@ function showEye() {
 let waits = null;
 function openStops() {
   const now = todays()?.day, more = st.list.filter(d => d !== now && windyDay(d)), set = stops.deal(st.lines.map(l => l.id), more); if (!set) return;
-  audio.start(); undress(); r.setGhost(null); mapFrom = 'title'; map.flags = []; waits = { set, at: -1, says: [], spare: () => more[Math.floor(Math.random() * more.length)] }; setState('map'); $('mapSide').scrollTop = 0; stopNext();
+  audio.start(); undress(); r.setGhost(null); mapFrom = 'title'; map.flags = []; waits = { set, at: -1, says: [], days: more }; setState('map'); $('mapSide').scrollTop = 0; stopNext();
 }
 async function stopNext() {
   const q = waits, i = ++q.at, head = () => `Slope ${i + 1} of ${q.set.length}: ${st.lines.find(l => l.id === q.set[i].line).name}`; map.stop = { head: head() }; map.draw();
   let t = null, p = null;
-  for (let n = 0; n < 12 && !p; n++) {
-    // Not every run has a fair slope for every wind, so try a few more mornings and then the next run along
-    if (n) q.set[i] = n % 4 ? { ...q.set[i], day: q.spare() } : { ...q.set[i], line: st.lines[(st.lines.findIndex(l => l.id === q.set[i].line) + 1) % st.lines.length].id };
+  for (let n = 0; n < stops.TRIES && !p; n++) {
+    if (n) q.set[i] = stops.swap(q.set, i, n, st.lines.map(l => l.id), q.days);
     const { line, day } = q.set[i]; try { await st.fetch(line); } catch { if (waits === q) { q.at--; map.stop = { head: head(), lost: true }; map.draw(); } return; } await new Promise(f => setTimeout(f, 30)); if (waits !== q || state !== 'map') return;
     t = new RealTerrain(st.lines.find(l => l.id === line), st.grids[line], plainRead(day), st.trees[line]); p = stops.find(t);
   }
@@ -384,6 +385,33 @@ function stopOn() {
   }
   if (q.says.length < q.set.length) { stopNext(); return; }
   const a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; Object.assign(s, { head: 'Five slopes, done', end: stops.endSay(q.says), next: 'Five more', note: [`${stops.tallyText(stops.parse(store.get('stops')))} Game practice, not avalanche training. Learn to move as a group in `, a, '.'] }); map.draw(); $('stopGo').focus({ preventScroll: true });
+}
+// Look before you climb: from the plan map, a minute with binoculars near the bottom of the run. What you notice goes on the map
+let glass = null; map.seen = new Map();
+function openGlass() {
+  if (state !== 'map' || map.climbing || map.you || !sim.t.real) return; const t = sim.t, b = t.dayInfo, up = map.upDone ? new Climb(t, map.upSaid, 1, map.leave).from : map.leave + (t.meta.walk || 0) * 1.609 / 4, hour = Math.max(Math.min(up, t.hour || 24), sunrise(b.day) + 0.6);   // you wait until you can see
+  audio.start(); undress(); glass = { t, seen: [...map.seen.get(t.seed) || []], scope: null }; setState('glass'); $('glEnd').hidden = true; $('glRings').replaceChildren(); $('glTime').textContent = clock(Math.round(hour * 12) / 12); $('glWhere').textContent = `${nice(b.day)}. ${t.meta.name}`; glassText('Finding an opening in the trees.'); glassMask();
+  const q = glass; setTimeout(() => { if (glass !== q) return; q.o = eyes.look(t, hour); q.scope = new Scope(r.gl, t, q.o); glassText(q.o.hidden ? 'Cloud is down on the hill. Drag to look around anyway.' : `${coarse ? 'Drag' : 'Drag, or use the arrow keys,'} to look over the hill. Tap anything that stands out.`); glassMarks(); $('glAsk').focus({ preventScroll: true }); }, 60);
+}
+const glassText = (text, small = '') => $('glSay').replaceChildren(text, ...(small ? [made('small', small)] : []));
+function glassMask() {
+  const w = innerWidth, h = innerHeight, R = Math.min(w * 0.6, h * 0.47), d = Math.max(0, Math.min(R * 0.62, w / 2 - R * 0.55)), y = h * (w < h ? 0.46 : 0.5), e = $('glMask'); e.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  e.innerHTML = `<defs><mask id="glHole"><path d="M0 0H${w}V${h}H0z" fill="#fff"/><circle cx="${w / 2 - d}" cy="${y}" r="${R}"/><circle cx="${w / 2 + d}" cy="${y}" r="${R}"/></mask></defs><path d="M0 0H${w}V${h}H0z" fill="#0d1522" mask="url(#glHole)"/><path d="M${w / 2 - 17} ${y}h11M${w / 2 + 6} ${y}h11M${w / 2} ${y - 17}v11M${w / 2} ${y + 6}v11" stroke="#14202e" stroke-width="2.5" stroke-linecap="round"/>`; if (glass) Object.assign(glass, { mid: [w / 2, y], inside: (p, q) => Math.min(Math.hypot(p - w / 2 + d, q - y), Math.hypot(p - w / 2 - d, q - y)) < R - 6 });
+}
+function glassMarks() { $('glRings').replaceChildren(...glass.scope.pins.filter(k => glass.seen.some(q => q.kind === k.q.kind)).map(k => { const e = made('span', k.q.name); e.pin = k; return e; })); glass.moved = true; }
+// Tapped, or whatever sits under the cross
+function glassAt(p) {
+  const g = glass; if (state !== 'glass' || !g?.scope || !$('glEnd').hidden) return; const [x, y] = p || g.mid; if (!g.inside(x, y)) return; let q = g.scope.hit(x, y); if (g.o.hidden) { glassText('Nothing but cloud.'); return; }
+  if (!q) { const s = g.scope.pick(x, y), k = g.o.list.find(e => e.kind === 'sun'); if (s && k && eyes.sunny(g.t, g.o, s.x, s.z)) { q = k; if (!g.seen.some(e => e.kind === 'sun')) g.scope.move(k, s); } else glassText(s ? eyes.plain(g.t, s.x, s.z) : 'Sky.'); if (!q) return; } if (!g.seen.some(k => k.kind === q.kind)) { g.seen.push(q); audio.blip(660); } glassText(eyes.signText(g.t, q), `${eyes.feet(g.t, g.o.from, q)}. Made up by the game from that morning.`); glassMarks();
+}
+function glassTurn(yaw, tilt) { if (glass?.scope && $('glEnd').hidden) glass.scope.turn(yaw, tilt); }
+function glassZoom() { const s = glass?.scope; if (!s) return; s.zoom(!s.near); $('glZoom').textContent = s.near ? 'Wider' : 'Closer'; }
+function glassDone() { const g = glass; if (!g?.scope) { glassLeave(); return; } const e = eyes.endText(g.o, g.seen); $('glTitle').textContent = e.title; $('glText').textContent = e.text; $('glAgain').hidden = g.o.hidden; glassText(''); $('glEnd').hidden = false; $('glBack').focus({ preventScroll: true }); }
+function glassLeave() { const g = glass; glass = null; if (g.scope) { g.scope.free(); map.seen.set(g.t.seed, g.seen); } r.first = true; r.resize(); $('glZoom').textContent = 'Closer'; setState('map'); map.draw(); $('mGlass').focus({ preventScroll: true }); }
+function glassTick(dt) {
+  const s = glass?.scope; if (!s) return; const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); glassTurn((k('ArrowLeft', 'KeyA') - k('ArrowRight', 'KeyD') - pad.steer) * dt * 0.9, (k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS')) * dt * 0.7);
+  const at = [s.yaw, s.tilt, s.near, innerWidth, innerHeight].join(); if (at === glass.at && !glass.moved && (calm || !s.puffs)) return; glass.at = at; glass.moved = false; s.frame(dt, calm);
+  for (const e of $('glRings').children) { const p = s.at(e.pin); e.hidden = !p || !glass.inside(p.x, p.y); if (p) e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
 }
 // Your own GPX track. It stays in this browser: not in backups, and never sent.
 const say = t => { map.pick = null; map.draw(); $('spot').textContent = t; };
@@ -755,7 +783,7 @@ function loop(now) {
 function tick(dt, forced) {
   pads(dt); if (duo) { duoTick(dt, forced); return; }
   if (state === 'hike') { hikeTick(dt); audio.update(hiker, state === 'hike'); r.frame(dt, { calm, paused: state !== 'hike' }); return; }
-  if (state === 'drill') { drillTick(dt); return; }
+  if (state === 'drill') { drillTick(dt); return; } if (state === 'glass') { glassTick(dt); return; }
   const inp = forced || input();
   if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (pal && !sim.over) { const d = Math.min(0.1, dt); pal.step(d); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
@@ -825,9 +853,11 @@ if (r) {
     if (state === 'settings') { setState(setFrom); return; }
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); }
     else if (e.code === 'Escape' && (state === 'pair' || state === 'week' || state === 'drill')) title();
+    else if (e.code === 'Escape' && state === 'glass') { if ($('glEnd').hidden) glassDone(); else glassLeave(); }
     else if (e.code === 'Escape' && state === 'note') $('fnNo').click();
     else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
     if (state === 'hike') { if (over2) { const n = /^Digit([1-5])$/.exec(e.code); if (n) $('changeTiles').children[n[1] - 1]?.click(); return; } if (code === 'KeyV') $('hView').click(); if (code === 'KeyE') snowRead(); if (code === 'KeyM') hikeMap(); if (e.code === 'Escape' && hiker.going && $('hikeAsk').hidden) hikeMain(); else if (e.code === 'Escape' && $('hikeAsk').dataset.kind === 'back') hikeAnswer(true); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); hikeMain(); } return; }
+    if (state === 'glass') { if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); glassAt(); } return; }
     if (state === 'drill') { if (code === 'KeyE') drillRead(); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (drill.step === 'look') drillPoint(); } return; }
     if (code === 'KeyF') askWait();
     if (code === 'KeyM' && !map.hole && !map.noting) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
@@ -838,7 +868,7 @@ if (r) {
   addEventListener('hashchange', () => { if (/^#(watch|call)=/.test(location.hash)) location.reload(); });
   addEventListener('blur', () => { keys.clear(); held.clear(); pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
-  addEventListener('resize', () => { r.resize(); if (duo) r2.resize(); });
+  addEventListener('resize', () => { r.resize(); if (state === 'glass') { glassMask(); glass.scope?.resize(); } if (duo) r2.resize(); });
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); // The lens stays on until you tap it again, so both thumbs are free to turn. On pointerdown, because a second finger never makes a click
   $('bLens').addEventListener('pointerdown', e => { e.preventDefault(); lensLock = !lensLock; }); $('bLens').addEventListener('click', e => { if (!e.detail) lensLock = !lensLock; }); $('bLens').addEventListener('contextmenu', e => e.preventDefault());
@@ -846,7 +876,8 @@ if (r) {
   $('hPace').onclick = () => { hiker.pace = (hiker.pace + 1) % PACES.length; store.set('climbPace', hiker.pace); hikeHud(); }; $('hRead').onclick = () => snowRead(); $('hView').onclick = () => { hiker.first = !hiker.first; store.set('climbView', hiker.first ? 'first' : ''); hikeHud(); };
   // Drag to look round, tap to read the snow. The climb and the wind drill share it
   const lookPad = (el, turn, tap, drag = () => {}) => { let at = null, from = null; el.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; from = [...at, performance.now()]; drag(true); try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ } }); el.addEventListener('pointermove', e => { if (!at) return; turn((e.clientX - at[0]) * 0.005, (e.clientY - at[1]) * 0.003); at = [e.clientX, e.clientY]; if (from && Math.hypot(at[0] - from[0], at[1] - from[1]) > 9) from = null; }); el.addEventListener('pointerup', () => { if (from && performance.now() - from[2] < 500) tap(from); from = null; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { at = null; drag(false); }); };
-  lookPad($('hikeLook'), hikeTurn, snowRead, on => { if (hiker) hiker.drag = on; }); lookPad($('drLook'), drillTurn, drillRead);
+  lookPad($('hikeLook'), hikeTurn, snowRead, on => { if (hiker) hiker.drag = on; }); lookPad($('drLook'), drillTurn, drillRead); lookPad($('glLook'), glassTurn, glassAt);
+  $('mGlass').onclick = $('glassGo').onclick = openGlass; $('glAsk').onclick = () => glassAt(); $('glZoom').onclick = glassZoom; $('glDone').onclick = glassDone; $('glBack').onclick = glassLeave; $('glAgain').onclick = () => { $('glEnd').hidden = true; glassText('Take another look.'); $('glAsk').focus({ preventScroll: true }); };
   $('stopsGo').onclick = openStops; $('stopGo').onclick = stopOn; $('stopLeave').onclick = title;
   $('eyeGo').onclick = openEye; $('eyDeg').oninput = () => eyeDeg(); $('eyLess').onclick = () => eyeDeg(-1); $('eyMore').onclick = () => eyeDeg(1); $('eyYes').onclick = () => eyeSay(true); $('eyNo').onclick = () => eyeSay(false);
   $('blowGo').onclick = openDrill; $('drGo').onclick = drillPoint; $('drRead').onclick = () => drillRead(); $('drNext').onclick = drillOn; $('drAgain').onclick = drillBack; $('drLeave').onclick = $('drQuit').onclick = title; $('drRose').replaceChildren(...SIDES.map((n, i) => { const e = made('button', n); e.type = 'button'; e.dataset.at = n; e.setAttribute('aria-label', `${COMPASS[i]}-facing`); e.onclick = () => drillSide(i); return e; }));
@@ -875,5 +906,5 @@ if (r) {
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('call') === '1') store.set('call', '1'); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('call') === '1') store.set('call', '1'); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }
