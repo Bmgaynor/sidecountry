@@ -797,3 +797,18 @@ test('which way did it blow: fair mornings, a spot with something to read, and t
   assert.equal(w.endSay(Array(5).fill(j(225, 1))).sum, 10); assert.equal(w.endSay(Array(5).fill(j(225, 1))).good, true); assert.match(w.endSay(Array(5).fill(j(45, 5))).text, /^0 points out of 10.*backwards/); assert.match(w.endSay([j(225, 2)]).text, /^1½/);
   assert.deepEqual(w.parse('[3,11,"x",7.5]'), [3, 7.5]); assert.deepEqual(w.parse('nope'), []); assert.match(w.tallyText([3, 7.5]), /Best of 2 sets: 7½/);
 });
+
+test('dig in the right place: judged on the map only, no digging under a loaded slope, and a match is never a promise', async () => {
+  const S = await import('../js/standin.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, lines = load('lines.json');
+  let asked = 0, found = 0; const grades = {};
+  for (const id of ['skyline', 'licht-s', 'heather', 'mcc-n']) {
+    const l = lines.find(q => q.id === id), d = '2025-12-26', t = new RealTerrain(l, new Uint16Array(bin(id + '.u16')), read(days, d, 0, nws[d], obs[d]), bin(id + '.trees'));
+    for (let z = 200, k = 0; z < t.length - 200 && k < 3; z += 97) for (let x = -200; x <= 200; x += 41) {
+      const want = spot(t, x, z); if (!want.suspect || !S.worth(want)) continue; k++; asked++; const own = S.match(t, want, x, z); for (const r of own.rows.slice(0, 3)) assert.equal(r.ok, 'yes', 'a slope is just like itself');
+      const b = S.best(t, want); if (b?.grade === 'good') found++; if (b) assert.ok(!b.stop); const patch = t.patch; t.patch = () => 0; const a = S.match(t, want, x + 60, z); t.patch = () => 1; assert.deepEqual(S.match(t, want, x + 60, z), a, 'the real slab changes nothing'); t.patch = patch;
+      for (let i = 0; i < 60; i++) { const m = S.match(t, want, -300 + i * 37 % 600, 60 + i * 71 % (t.length - 120)); grades[m.stop ? 'stop' : m.grade] = 1; assert.equal(m.rows.length, 5); assert.doesNotMatch(m.text + m.rows.map(r => r.text), /undefined|NaN|\bsafe\b/); assert.equal(m.stop, m.rows[4].ok === 'no'); if (m.grade === 'good') assert.ok(!m.rows.slice(0, 4).some(r => r.ok === 'no')); } break;
+    }
+  }
+  assert.ok(asked >= 8); assert.ok(found >= asked * 0.7, `a good spot for ${found} of ${asked}`); assert.deepEqual(Object.keys(grades).sort().filter(g => g !== 'good' && g !== 'fair'), ['poor', 'stop']); for (const grade of ['good', 'fair', 'poor']) assert.doesNotMatch(S.afterText({ grade }), /\bsafe\b|undefined/); assert.match(S.afterText({ grade: 'good' }), /can't speak/);
+  const p = new Terrain(5), w = spot(p, 0, 400); assert.equal(S.match(p, w, 0, 400).rows[0].ok, 'yes', 'it works on the practice mountain too');
+});

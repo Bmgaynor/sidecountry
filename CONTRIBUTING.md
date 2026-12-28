@@ -54,6 +54,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/morning.js` | Which morning would you pick |
 | `js/week.js`, `js/fieldnote.js`, `js/habits.js` | One run, one week, the field note at the end of a day, and what your notes add up to |
 | `js/windsign.js`, `js/whichway.js` | The marks wind leaves in the snow, and the drill on reading them |
+| `js/pit.js`, `js/standin.js` | The snowpack test, and choosing where to dig |
 | `js/tendays.js`, `js/layers.js` | The ten days before, in the morning brief and in the pit |
 | `beacon/`, `js/beacon.js`, `js/field.js` | Beacon practice |
 | `js/lump.js`, `js/skier.js` | Lump the mountain, and what the skier wears |

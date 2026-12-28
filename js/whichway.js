@@ -27,7 +27,7 @@ export function stand(t, seed = t.seed) {
     const x = (r() * 2 - 1) * t.half * 0.8, z = 60 + r() * (t.length - 200), a = t.slopeOf(t.grad(x, z)); if (a < 5 || a > 32 || open(t, x, z) < 0.6) continue;
     const near = []; let tight = false; for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) for (const k of t.tile(Math.floor((x + q * 24) / 48), Math.floor((z + w * 24) / 48))) { if (near.some(n => n.k === k)) continue; const d = Math.hypot(k.x - x, k.z - z); if (d < 4.5) tight = true; if (d < 20 && !k.rock && open(t, k.x, k.z) * s > 0.4) near.push({ k, d }); }
     if (tight || !near.length) continue; const close = near.filter(n => n.d < 13).length, kinds = new Set(); for (let j = 0; j < 12; j++) for (const d of [5, 14]) kinds.add(read(t, x + Math.sin(j / 12 * TAU) * d, z + Math.cos(j / 12 * TAU) * d).kind); kinds.delete('timber'); kinds.delete('drift');
-    const score = Math.min(4, close) * 1.2 + Math.min(4, near.length) * 0.4 + kinds.size * 1.5 - Math.max(0, near.length - 9) * 0.4 + r() * 0.5; if (score > top) { top = score; const k = near.reduce((p, q) => (q.d < p.d ? q : p)).k; best = { x, z, yaw: Math.atan2(k.x - x, k.z - z) }; }
+    const score = Math.min(4, close) * 1.2 + Math.min(4, near.length) * 0.4 + kinds.size * 1.5 - Math.max(0, near.length - 9) * 0.4 + r() * 0.5; if (score > top) { top = score; const k = near.reduce((p, q) => (Math.abs(q.d - 9) < Math.abs(p.d - 9) ? q : p)).k; best = { x, z, yaw: Math.atan2(k.x - x, k.z - z) }; }
   }
   return best;
 }
@@ -76,7 +76,7 @@ export const pointsText = v => `${n(v)} of 2`;
 export function endSay(all) {
   const sum = all.reduce((a, v) => a + v.points, 0), back = all.filter(v => v.title === 'Right line, wrong way').length, side = all.filter(v => v.wind !== 'no' && v.load === 'no').length;
   return { sum, good: sum >= FULL * 0.8 ? true : sum < FULL * 0.4 ? false : null, title: sum >= FULL * 0.8 ? 'You can read wind' : sum >= FULL * 0.4 ? 'Getting the hang of it' : 'Tricky, isn\'t it?',
-    text: `${n(sum)} points out of ${FULL}. ${back > 1 ? 'You had the line right and the direction backwards more than once. Tails point away from the wind.' : side > 1 ? 'You found the wind but not the side it loaded. It is always the far side.' : sum >= FULL * 0.8 ? 'On your next climb, check the snow against the brief. Now and then the forecast is wrong.' : 'Start with a tree. Its drift tail is the one mark that says which way, not just along which line.'}` };
+    text: `${n(sum)} points out of ${FULL}. ${back > 1 ? 'You had the line right and the direction backwards more than once. Tails point away from the wind.' : side > 1 ? 'You found the wind but not the side it loaded. It is always the far side.' : sum >= FULL * 0.8 ? 'On a real tour, check the snow against the forecast. Now and then the forecast is wrong.' : 'Start with a tree. Its drift tail is the one mark that says which way, not just along which line.'}` };
 }
 // Scores of finished sets, oldest first
 export const parse = s => { try { const a = JSON.parse(s); return Array.isArray(a) ? a.filter(v => Number.isFinite(v) && v >= 0 && v <= FULL).slice(-KEEP) : []; } catch { return []; } };

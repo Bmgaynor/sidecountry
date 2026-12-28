@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T12:39:00Z",
+      "version": "0.65",
+      "title": "Dig in the right place",
+      "done": [
+        "Dig a pit now asks which slope you want to know about, then lets you choose where to dig",
+        "The map compares your spot with that slope: side, height, steepness, trees, and what hangs above",
+        "It won't let you dig in or under a big suspect slope. Miss twice and it can show you a spot",
+        "The test then says how far to trust it. A quiet pit is still never a green light"
+      ]
+    },
+    {
       "time": "2026-12-28T12:31:00Z",
       "version": "0.64",
       "title": "Which way did it blow?",
