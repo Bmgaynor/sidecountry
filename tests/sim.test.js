@@ -6,6 +6,7 @@ import { VERSION } from '../js/version.js';
 import { STOCK, parse } from '../js/skier.js';
 import { gear, gearText } from '../js/gear.js';
 import { Recorder, Replay, keep, pack, recText, unpack } from '../js/replay.js';
+import * as word from '../js/word.js';
 import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js';
 import { KINDS, Terrain, LENGTH } from '../js/terrain.js';
@@ -393,7 +394,7 @@ test('picking the right hour pays, and soaked steep slopes are the ones to stay 
 test('a link remembers the hour, and older links still open', () => {
   const sim = new Sim(5), rec = new Recorder(); for (let i = 0; i < 1200; i++) { rec.see(sim); sim.step({}); }
   const base = { score: 10, how: 'road', time: 10, look: STOCK, plan: [], ev: [], rec: recText(rec) }, a = pack({ ...base, hour: 15.9 }), b = pack(base); assert.ok(a.startsWith('2.') && b.startsWith('1.'));
-  assert.equal(unpack(a).hour, 15.9); assert.equal(unpack(b).hour, undefined); assert.equal(unpack('3' + a.slice(1)), null);
+  assert.equal(unpack(a).hour, 15.9); assert.equal(unpack(b).hour, undefined); assert.equal(unpack('3' + a.slice(1)), null, 'a light needs its own hour'); assert.equal(unpack('4' + a.slice(1)), null);
 });
 test('gear trades one thing for another, and stock gear changes nothing', () => {
   const stock = gear(STOCK); assert.deepEqual([stock.up, stock.quick, stock.pop, stock.float, stock.edge, stock.tough, stock.bags], [1, 1, 1, 1, 0, 0, 1]);
@@ -696,4 +697,26 @@ test('changing over: only a real mistake is a fumble, and its minutes move the c
   for (const w of ['car', 'top']) for (let seed = 0; seed < 20; seed++) { const c = new Change(w, seed); assert.equal(new Set(c.tiles.map(q => q.id)).size, c.todo.length + 1); for (let i = 0; i < 99 && !c.finished; i++) for (const q of c.tiles) { const a = c.press(q.id); if (a) assert.doesNotMatch(a.text + c.said + picture(c), /undefined|NaN/); } assert.ok(c.finished && c.slips); const m = c.minutes; assert.equal(c.press(c.tiles[0].id), null); assert.equal(c.minutes, m); }
   const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days, l = json('lines.json')[0], make = (day, hour) => new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id), hour), corn = playable(days, '2026-12-27').find(d => make(d, 0).corn);
   for (const [day, hour] of [['2025-12-26', 0], [corn, 10]]) { const t = make(day, hour), up = analyseUp(t, suggest(t)), c = new Climb(t, up), start = c.dropAt, ev = JSON.stringify(c.ev); if (hour) assert.ok(Math.abs(start - 10) < 1e-9, 'the usual time gets you there on the hour you chose'); assert.equal(c.late, 0); c.changed('car', 14, 2); c.changed('top', 8); assert.equal(c.late, 4); assert.ok(Math.abs(c.dropAt - start - 4 / 60) < 1e-9); assert.equal(JSON.stringify(c.ev), ev); assert.equal(c.result.slips, 2); }
+});
+
+test('a run keeps the light it was skied in, and links from before still open', () => {
+  const base = { score: 10, how: 'road', time: 10, look: STOCK, plan: [], ev: [], rec: recText({ bytes: () => new Uint8Array(40).fill(128) }) }, a = pack({ ...base, lit: 16.734 }), run = unpack(a);
+  assert.equal(a[0], '3'); assert.equal(run.lit, 16.73); assert.equal(run.hour, undefined, 'the light never touches the snow'); const old = unpack(pack(base)); assert.equal(pack(base)[0], '1'); assert.equal(old.lit, undefined);
+  const both = pack({ ...base, hour: 10, lit: 16 }); assert.equal(both[0], '2'); assert.equal(unpack(both).lit, undefined);
+  const odd = l => '3.' + btoa(JSON.stringify({ s: 1, h: 0, t: 1, l })).replace(/=+$/, '') + '.' + a.split('.')[2]; for (const l of [undefined, null, -5, 0, 9999, 'x', [], {}]) assert.equal(unpack(odd(l)), null); assert.equal(unpack(odd(1200)).lit, 12);
+});
+
+test('leave word: the note says what the plan says, and the end of the day holds you to it', () => {
+  const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days;
+  for (const l of load('lines.json')) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, '2025-12-26'), bin(l.id + '.trees')), c = new Climb(t, analyseUp(t, suggest(t))), o = outing(c), pts = [{ x: 0, z: 22 }, { x: 0, z: t.length }], alt = [{ x: 0, z: 22 }, { x: 300, z: 400 }, { x: 300, z: t.length }], n = word.write(t, o, pts, alt, 1, 'Robin');
+    assert.ok(n.leave < n.car && n.by === n.car + 1 && Math.abs(n.leave - 7.5) < 1e-6 && n.car >= o.car - 1e-6 && n.car - o.car < 0.09); const say = word.rows(n, t, 'December 26, 2025').flat().join(' '); assert.ok(!/NaN|undefined/.test(say) && say.includes(l.name) && say.includes('Plan B') && say.includes('Robin and me') && say.includes('7:30 AM')); assert.match(word.worry(n), /call 911/);
+    assert.ok(word.fits(n, t, o, pts, alt) && !word.fits(n, t, o, alt, null) && !word.fits(n, t, { ...o, from: o.from + 1 }, pts, alt) && !word.fits(null, t, o, pts, alt)); for (const [h] of word.SLACKS) assert.ok(!/NaN|undefined/.test(word.slackSay(word.write(t, o, pts, null, h)).text));
+    c.ev.forEach(e => { e.slides = false; }); while (!c.over) { c.walk(5, 0, true); if (c.ask) c.answer(true); } const up = { ...c.result, day: o, miles: l.walk }, on = pts.slice(0, 1).concat(Array.from({ length: 99 }, (_, i) => ({ x: 20, z: 22 + i * (t.length - 22) / 99 }))), b = on.map(p => ({ ...p, x: Math.min(300, p.z * 0.75) })), far = on.map(p => ({ ...p, x: -400 }));
+    const back = word.backAt(up, 'road'); assert.equal(back.stops, up.met.length * word.STOP); assert.ok(word.backAt(up, 'road', 6).hour > back.hour);
+    const good = word.wordCard(n, 'road', back, on); assert.ok(good.good && /the line in the note/.test(good.text)); assert.match(word.wordCard(n, 'road', back, b).text, /plan B/); assert.equal(word.wordCard({ ...n, alt: [] }, 'road', back, far).title, 'The note had the wrong line');
+    const none = word.write(t, o, pts, null, 0); assert.equal(word.wordCard(none, 'road', { stops: 0, hour: none.car }, on).good, true, 'on time is on time'); assert.equal(word.wordCard(none, 'road', { stops: 10, hour: none.car + 1 / 6 }, on).title, 'Someone is worried');
+    const half = new Climb(t, analyseUp(t, suggest(t))); half.ev = []; half.walk(half.last / 2, 0, true); half.back(); const h = word.backAt({ ...half.result, day: o, miles: l.walk }, 'turned'); assert.ok(h.hour < o.car + 0.09 && h.hour > half.hour); assert.ok(word.wordCard(n, 'turned', h).good);
+    for (const how of ['caught', 'buried', 'home']) assert.equal(word.wordCard(n, how, back, on), null, 'nothing about the note then'); assert.equal(word.wordCard(null, 'road', back, on), null);
+  }
 });

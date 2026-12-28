@@ -33,11 +33,12 @@ export class Recorder {
     return o;
   }
 }
-// Version 2 adds the hour you dropped in, for days when the sun matters. Version 1 is everything else, and still works.
-// run: { score, how, time, name, look, mine, plan, rec }. Returns the text that goes after #watch=
+// Version 2 adds the hour you dropped in, for days when the sun matters. Version 3 has the hour you arrived after a climb instead, for the light only.
+// Version 1 is everything else, and still works.
+// run: { score, how, time, name, look, mine, plan, rec, hour or lit }. Returns the text that goes after #watch=
 export function pack(run) {
-  const o = run.hour ? { o: Math.round(run.hour * 10) } : {}, j = { ...o, s: Math.round(run.score), h: ENDS.indexOf(run.how), t: Math.round(run.time * 10), n: run.name || '', k: lookCode(run.look), r: run.mine || 0, p: (run.plan || []).slice(0, 60).flatMap(q => [Math.round(q.x), Math.round(q.z)]), e: run.ev };
-  return `${run.hour ? 2 : 1}.${b64(new TextEncoder().encode(JSON.stringify(j)))}.${run.rec}`;
+  const lit = !run.hour && run.lit > 0, o = run.hour ? { o: Math.round(run.hour * 10) } : lit ? { l: Math.round(run.lit * 100) } : {}, j = { ...o, s: Math.round(run.score), h: ENDS.indexOf(run.how), t: Math.round(run.time * 10), n: run.name || '', k: lookCode(run.look), r: run.mine || 0, p: (run.plan || []).slice(0, 60).flatMap(q => [Math.round(q.x), Math.round(q.z)]), e: run.ev };
+  return `${run.hour ? 2 : lit ? 3 : 1}.${b64(new TextEncoder().encode(JSON.stringify(j)))}.${run.rec}`;
 }
 export const recText = rec => b64(rec.bytes());
 // Links come from strangers. Anything odd means no replay, never a crash.
@@ -45,10 +46,10 @@ export function unpack(text) {
   try {
     if (typeof text !== 'string') return null;
     const parts = text.split('.'); if (parts.length !== 3) return null;
-    const [v, a, b] = parts; if (v !== '1' && v !== '2' || !a || !b || a.length > 6000 || b.length > MAX * 4 + 20 || !/^[A-Za-z0-9_+/-]+={0,2}$/.test(a) || !/^[A-Za-z0-9_+/-]+={0,2}$/.test(b)) return null;
+    const [v, a, b] = parts; if (!['1', '2', '3'].includes(v) || !a || !b || a.length > 6000 || b.length > MAX * 4 + 20 || !/^[A-Za-z0-9_+/-]+={0,2}$/.test(a) || !/^[A-Za-z0-9_+/-]+={0,2}$/.test(b)) return null;
     const j = JSON.parse(new TextDecoder().decode(un64(a))); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
     const o = un64(b); if (o.length < 4 || (o.length - 4) % 3 !== 0) return null;
-    const n = (o.length - 4) / 3, num = (q, lo, hi) => (Number.isFinite(q) ? clamp(q, lo, hi) : lo); if (n < 4 || n > MAX || v === '2' && !Number.isFinite(j.o)) return null;
+    const n = (o.length - 4) / 3, num = (q, lo, hi) => (Number.isFinite(q) ? clamp(q, lo, hi) : lo); if (n < 4 || n > MAX || v === '2' && !Number.isFinite(j.o) || v === '3' && !(j.l >= 300 && j.l <= 2400)) return null;
     const d = new DataView(o.buffer, o.byteOffset, o.byteLength); let x = d.getInt16(0), z = d.getInt16(2); const pts = [];
     for (let i = 0; i < n; i++) { const k = 4 + i * 3; x += o[k] - 128; z += o[k + 1] - 128; pts.push({ x: x * STEP, z: z * STEP, air: (o[k + 2] >> 4) * 0.4, off: (((o[k + 2] & 15) + 8) % 16 - 8) * Math.PI / 8 }); }
     const plan = Array.isArray(j.p) && j.p.length <= 120 && j.p.length % 2 === 0 && j.p.every(q => Number.isFinite(q) && Math.abs(q) <= PLAN_MAX)
@@ -63,7 +64,7 @@ export function unpack(text) {
       : [];
     const how = Number.isInteger(j.h) && j.h >= 0 && j.h < ENDS.length ? ENDS[j.h] : 'road';
     const name = (typeof j.n === 'string' ? j.n : '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 16);
-    return { score: num(j.s, 0, 9999999), how, time: num(j.t, 0, 36000) / 10, name, look: lookFrom(typeof j.k === 'string' ? j.k : ''), mine: num(j.r, 0, 5) | 0, ...(v === '2' && { hour: num(j.o, 50, 220) / 10 }), plan, ev, rec: b, pts };
+    return { score: num(j.s, 0, 9999999), how, time: num(j.t, 0, 36000) / 10, name, look: lookFrom(typeof j.k === 'string' ? j.k : ''), mine: num(j.r, 0, 5) | 0, ...(v === '2' && { hour: num(j.o, 50, 220) / 10 }), ...(v === '3' && { lit: +j.l / 100 }), plan, ev, rec: b, pts };
   } catch { return null; }
 }
 

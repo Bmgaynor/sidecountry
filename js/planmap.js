@@ -14,6 +14,7 @@ import { flagText, warns, weekday } from './weekend.js';
 import { addUp, analyseUp, clock, reached, suggest, upStart } from './tour.js';
 import { Climb } from './climb.js';
 import { USUAL } from './change.js';
+import { SLACK, SLACKS, fits as sameplan, rows, slackSay, worry, write } from './word.js';
 import { LEAVE, TURNS, SET_OFF, leftText, outing, planSay } from './daylight.js';
 const $ = id => document.getElementById(id), INK = '#14202e';
 
@@ -31,11 +32,12 @@ export class PlanMap {
     $('trkUse').onclick = () => { const p = this.parts && wayDown(this.parts, this.t); if (p) { this.pts = p; this.pick = null; this.setMode('draw'); } };
     $('pastGo').onclick = () => { this.past.on = true; this.pick = null; this.setMode(this.past.climb && this.past.how !== 'buried' ? 'up' : 'draw'); };
     $('mPit').onclick = () => this.openPit(); $('pitTap').onclick = () => this.tapPit(); $('pitDone').onclick = () => this.closePit();
+    $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
     new ResizeObserver(() => { if (this.t && this.base.clientWidth && Math.abs(this.base.clientWidth - this.w) > 4) this.paint(); }).observe($('mapBox'));
   }
   // you: { x, z, heading, trail } when opened in the middle of a run
   open(t, you, past = null) {
-    if (this.t !== t) { if (this.seed !== t.seed) { this.leave = SET_OFF; this.turn = 0; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
+    if (this.t !== t) { if (this.seed !== t.seed) { this.leave = SET_OFF; this.turn = 0; this.note = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
     this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
     const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.${t.corn ? ` You drop in at ${clock(t.hour)}. East softens first, then south, then west.` : ''}${t.old ? ` ${weekday(t.old.day)}'s wind left some on ${compass(t.old.windFrom + 180)}-facing slopes too.` : ''}`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
@@ -64,6 +66,14 @@ export class PlanMap {
     $('pitHead').textContent = p.broke ? 'It broke' : 'It held'; $('pit').dataset.broke = p.broke ? 'yes' : 'no'; $('pitSay').textContent = this.pitSaid(p); $('pitTap').hidden = true; $('pitDone').textContent = 'Back to the map'; $('pitDone').focus({ preventScroll: true }); (this.pits ||= new Map()).set(this.seed, [...this.pits.get(this.seed) || [], p].slice(-6));
   }
   closePit() { const p = this.hole; $('pit').hidden = true; this.hole = null; if (p && (p.broke || p.n >= TAPS)) { this.dug?.(this.t, p); this.pick = null; this.draw(); $('spot').textContent = this.pitSaid(p); } $('mPit').focus({ preventScroll: true }); }
+  // The note for someone at home. It describes the plan as it is right now, and goes out of date when the plan moves on
+  draft() { return write(this.t, this.day, this.pts, this.backup, this.slack ?? SLACK, this.partner?.() || ''); }
+  openWord() { this.slack = this.note?.slack ?? this.slack ?? SLACK; $('wSlack').value = this.slack; $('wordNo').textContent = this.note ? 'Take it back' : 'Not today'; $('word').hidden = false; this.showWord(); $('word').scrollTop = 0; $('wordKeep').focus({ preventScroll: true }); }
+  showWord() {
+    const n = this.noting = this.draft(), s = slackSay(n), all = [...rows(n, this.t, new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(this.t.dayInfo.day + 'T00:00:00Z'))), ['Worry', worry(n)]];
+    $('wordRows').replaceChildren(...all.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; })); $('wordSay').textContent = s.text; $('wordSay').dataset.bad = s.bad;
+  }
+  closeWord() { this.noting = null; $('word').hidden = true; this.panel(); $('wordGo').focus({ preventScroll: true }); }
   get drawing() { return this.mode === 'up' ? this.ups : this.mode === 'alt' ? this.alt : this.pts; }
   // Plan B counts once it reaches the bottom
   get backup() { return this.t?.real && this.alt.length > 1 && analyse(this.t, this.alt).complete ? this.alt : null; }
@@ -204,8 +214,9 @@ export class PlanMap {
   newClimb() { const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave); c.turnBy(this.turn); return (this.lastClimb = c); }
   // When you leave the car, and the time you'd turn around whatever happens. Kept until you change the day or the run
   times(on) {
-    $('times').hidden = !on; if (!on) return; const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave), o = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
+    $('times').hidden = !on; if (!on) return; const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
     $('leaveBox').hidden = fixed; $('tLeave').value = this.leave; if ($('tTurn').dataset.key !== key) { $('tTurn').dataset.key = key; $('tTurn').replaceChildren(new Option('No set time', 0), ...fits.map(h => new Option(clock(h), h))); } $('tTurn').value = fits.includes(this.turn) ? this.turn : 0; if (!fits.includes(this.turn)) this.turn = 0; $('timeSay').textContent = v.text; $('timeSay').dataset.bad = v.bad;
+    const n = this.note, ok = both && sameplan(n, this.t, o, this.pts, this.backup); $('wordGo').hidden = !both; $('wordGo').dataset.old = !!n && !ok; $('wordGo').textContent = !n ? 'Leave word at home' : ok ? `Word left: worry after ${clock(n.by)}` : 'Your plan changed. Update the note';
   }
   // Walk the track on the map, in fast time. Stops where there is something to decide. `hike` can be a climb already under way
   climb(done, hike = this.newClimb()) {

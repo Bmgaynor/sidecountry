@@ -36,6 +36,6 @@ export function clockCard(c, how) {
   if (!c || how === 'caught' || how === 'buried' || how === 'home') return null; const { day, turn, passed, top } = c, dark = how === 'road' && late(day), end = ` The map showed it coming: top about ${five(day.top)}, sunset ${clock(day.set)}.`;
   if (how === 'turned') return turn && passed === false ? { good: true, title: 'You kept your own time', text: `You said ${clock(turn)}, and at ${clock(turn)} you turned around. That's harder than it sounds with the top in sight.` } : null;
   if (turn && passed) return { good: false, title: 'You went past your own time', text: `You said you'd turn around at ${clock(turn)}, and topped out at ${clock(top)}.${dark ? ` It was dark before you reached the car.${end}` : ' It worked out. The time you pick at the car is there for when it would not have.'}` };
-  if (dark) return { good: false, title: 'Out after dark', text: `${day.top > day.set ? 'You skied down by headlamp' : 'You walked out by headlamp'}, back about ${five(day.car)}.${end}` };
+  if (dark) return { good: false, title: 'Out after dark', text: `${day.top > day.set ? 'You skied down by headlamp' : 'You walked out by headlamp'}, back about ${five(day.back ?? day.car)}.${end}` };
   return turn ? { good: true, title: 'On time', text: `You said you'd turn around by ${clock(turn)}, and you were on top at ${clock(top)}.` } : null;
 }

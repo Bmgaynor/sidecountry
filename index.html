@@ -85,12 +85,15 @@
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p></div>
-    <div id="times" hidden><div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p></div>
+    <div id="times" hidden><div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p><button id="wordGo" type="button" hidden></button></div>
     <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapQuick" type="button" hidden>Quick climb on the map</button><button id="mapBack" type="button">Back</button></div>
   </div>
   <div id="pit" role="dialog" aria-modal="true" aria-labelledby="pitHead" hidden><div class="pitCard"><h2 id="pitHead">Tap the column</h2><p id="pitWhere"></p>
     <svg id="pitPic" viewBox="0 0 320 250" role="img"><path d="M0 0H320V250H0z" fill="#8fb4ee"/><path d="M0 62H320V250H0z" fill="#dfe8f7"/><path d="M0 62H320M0 118H320M0 150H320M0 205H320" stroke="#b5c7e4" stroke-width="3"/><g id="pitAll"><path d="M84 62h20V232H84zM216 62h20V232h-20z" fill="#9db4da"/><g id="pitCol"></g><g id="pitShovel" stroke="#14202e" stroke-width="4" stroke-linejoin="round"><path d="M154 -30h12v58h-12z" fill="#c78b4e"/><path d="M126 26h68l-6 32h-56z" fill="#d8432a"/></g></g><g id="pitLab"></g></svg>
     <p id="pitSay" role="status"></p><p id="pitGuess"></p><div class="acts"><button id="pitTap" class="main" type="button">Tap</button><button id="pitDone" type="button">Fill it in</button></div></div></div>
+  <div id="word" role="dialog" aria-modal="true" aria-labelledby="wordHead" hidden><div class="pitCard"><h2 id="wordHead">Leave word</h2><p>A note for someone at home, so they know where to send help and when.</p>
+    <dl id="wordRows"></dl><label id="wordSlack">Slack before they worry <select id="wSlack"></select></label><p id="wordSay" role="status"></p>
+    <div class="acts"><button id="wordKeep" class="main" type="button">Leave the note</button><button id="wordNo" type="button">Not today</button></div><small>Part of the game. Nothing is sent to anyone. For a real trip, use a real one: <a href="https://www.nps.gov/articles/gtgtripplan.htm" target="_blank" rel="noopener">National Park Service</a>, <a href="https://www.wta.org/go-outside/trail-smarts/tell-someone-your-plan" target="_blank" rel="noopener">Washington Trails Association</a>.</small></div></div>
 </section>
 
 <section id="hike" aria-label="The climb">
@@ -110,6 +113,7 @@
   <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callMine" hidden></p><p id="callThen" hidden></p></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
   <div id="ownTime" hidden><small>Your own clock</small><h3 id="ownTitle"></h3><p id="ownText"></p></div>
+  <div id="wordEnd" hidden><small>The note you left</small><h3 id="wordTitle"></h3><p id="wordText"></p><button id="wordTell" type="button"></button></div>
   <div id="who2" hidden><small>You and Robin</small><h3 id="who2Title"></h3><p id="who2Text"></p><small class="made">Robin and the talk are made up. The terrain and the day are real.</small></div>
   <div id="both" hidden><small>Both days together</small><h3 id="bothTitle"></h3><p id="bothText"></p><button id="tripBoth" type="button">Trip report for both days</button></div>
   <div id="dayDone" hidden><p id="dayDoneText"></p><button id="dayShare" type="button">Share the call</button></div>

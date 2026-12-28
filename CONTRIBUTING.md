@@ -46,6 +46,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/render.js` | Everything 3D |
 | `js/planmap.js`, `js/plan.js`, `js/tour.js` | The topo map, the climb, and judging the call |
 | `js/climb.js` | The climb: the clock, kick turns, signs and choices, on the map or in 3D |
+| `js/word.js` | The note you leave at home |
 | `js/days.js` | Turns a past day into a morning brief |
 | `map/`, `js/atlas.js`, `js/runs.js` | The big map, the 3D mountains, ratings and the aspect dial |
 | `how-to/`, `js/howto.js` | How to play, and Lump's snow school |

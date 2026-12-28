@@ -19,6 +19,19 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T06:56:00Z",
+      "version": "0.57",
+      "title": "Leave word at home",
+      "done": [
+        "Draw a way up and a way down, then leave a note for someone at home. It fills itself in from your plan",
+        "Choose how much slack to give them before they should worry. The note tells you what that choice means",
+        "Change your line or your start time and the note goes out of date until you update it",
+        "The end of the day says whether you were back in time and skied where you said. Then tell them you're back",
+        "Nothing is sent to anyone, and it links to real trip plans",
+        "Runs you save after a climb now replay in the light you skied in, from dawn to headlamp. Races and shared links do too"
+      ]
+    },
+    {
       "time": "2026-12-28T05:48:00Z",
       "version": "0.56",
       "title": "Pick your start time",
