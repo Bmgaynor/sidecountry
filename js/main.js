@@ -30,6 +30,7 @@ import { FACE, PULLS, callText, logText, opinion, talkText } from './talk.js';
 import { planText, signs, topText, weighUp } from './planb.js';
 import { seasonText } from './season.js';
 import { MOST, SIDES, TOP, add as addCall, afterText, callSaid, merge as mergeCalls, parse as parseCalls, record, strip, tally as tallyCalls, tallyText } from './call.js';
+import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from './tendays.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -113,6 +114,12 @@ function showForecast(b) {
   const at = new Date(c.issued + 'Z'); $('nwsHead').textContent = `Read the forecast issued at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(at)}`;
   $('nwsText').replaceChildren(...[c.headline && ['', c.headline], ...c.periods].filter(Boolean).map(([n, t]) => { const p = document.createElement('p'); if (n) { const e = document.createElement('b'); e.textContent = n[0] + n.slice(1).toLowerCase() + '. '; p.append(e); } p.append(t); return p; }));
 }
+// The ten days before: a small chart, one tap for a day's numbers, and the days that matter
+function showTen() {
+  const list = tenDays(st.days, st.day), notes = daysThatMatter(list), box = document.createElement('div'); $('tend').hidden = !list.some(d => d.snow != null); $('tendHead').textContent = `The ten days before: ${headline(notes)}`; $('tendPic').innerHTML = chart(list, notes); $('tendSay').textContent = 'Tap a day for its numbers.'; $('tendGuess').textContent = GUESS;
+  box.append(...list.map(d => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', dayText(d)); b.setAttribute('aria-pressed', false); b.onclick = () => { for (const q of box.children) q.setAttribute('aria-pressed', q === b); $('tendSay').textContent = dayText(d); }; return b; })); $('tendPic').append(box);
+  $('tendNotes').replaceChildren(...(notes.length ? notes : [{ text: QUIET }]).map(n => { const li = document.createElement('li'), b = document.createElement('b'); if (n.head) { b.textContent = `${n.when}: ${n.head}. `; li.append(b); } li.append(n.text); return li; }));
+}
 // The run you picked: which way it faces, how steep it is, and how it sits with the day
 function showRun(b, ask) {
   const l = st.lines.find(q => q.id === st.line), r = st.runs[st.line], w = weighText(b.danger, r, b.windFrom); $('runDial').innerHTML = dial(r.faces, ask ? null : b.windFrom, 96);
@@ -151,13 +158,13 @@ function brief() {
     $('rateNote').textContent = b.danger.mine ? 'the rating you entered' : 'game estimate, not a real forecast'; $('mine').value = store.get('rating.' + st.day) || '0';
     $('snow').textContent = `${q(b.depth)} on the ground at the pass. ${Math.round(b.new72) < 1 ? 'Nothing new in three days.' : `${b.new24 >= 1 ? `${q(b.new24)} new since yesterday` : 'Nothing new since yesterday'}, ${Math.round(b.new72)} in three days.`}${b.rain ? ' Rain on snow yesterday.' : ''}`;
     $('wind').textContent = skyLine(b, f); const [head, said] = weatherText(sim.t.weather, sim.t.corn), e = document.createElement('b'); e.textContent = head + '. '; $('look').replaceChildren(e, said); $('look').dataset.kind = sim.t.corn ? 'corn' : sim.t.weather.kind; when();
-    showForecast(b); showDawn(b); showTrek(b); const ask = showCall(b);
+    showForecast(b); showDawn(b); showTen(); showTrek(b); const ask = showCall(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${ask ? b.water >= 0.1 ? `${b.water.toFixed(1)} in. of water has landed in three days, as snow or rain.` : 'Next to no water has landed in three days.' : f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     showRun(b, ask);
     $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
   }
-  body.classList.remove('trek', 'calling'); $('ask').hidden = $('said').hidden = $('callOn').hidden = true; $('trek').hidden = $('days2').hidden = true; $('snow').textContent = $('note').textContent = $('look').textContent = ''; $('nws').hidden = $('obs').hidden = true;
+  body.classList.remove('trek', 'calling'); $('ask').hidden = $('said').hidden = $('callOn').hidden = true; $('trek').hidden = $('days2').hidden = true; $('snow').textContent = $('note').textContent = $('look').textContent = ''; $('nws').hidden = $('obs').hidden = $('tend').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
   $('wind').textContent = `Wind from the ${f.windFrom}`; $('kind').value = kind; $('kindNote').textContent = KINDS[kind].note;

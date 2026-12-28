@@ -39,6 +39,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T02:58:00Z",
+      "version": "0.48",
+      "title": "How this snow got here",
+      "done": [
+        "Open \"The ten days before\" in the morning brief for a small chart of new snow, likely rain, and each day's low and high",
+        "Tap a day for its numbers",
+        "It points out the days that matter: rain that froze into a crust, a long cold spell, a big dump",
+        "The readings are real and from before that morning. What they left in the snow is a guess, and it says so"
+      ]
+    },
+    {
       "time": "2026-12-28T03:08:00Z",
       "version": "0.47",
       "title": "See what's coming",

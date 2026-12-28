@@ -12,6 +12,7 @@ import { KINDS, Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
+import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from '../js/tendays.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 import { Thaw, cornDay, dropTimes, evening, nearestTime, sun, sunOn, surface } from '../js/corn.js';
@@ -597,4 +598,16 @@ test('the season picture: good calls first, no points, always marked as a game, 
   assert.match(q.under, /Past days, Jan 2025 to Apr 2026/); assert.equal(q.back, 'You turned around or stayed home on 2 days. 1 turned out dangerous.'); assert.deepEqual(q.top, [['SKYLINE', 2]], 'only runs that were skied'); assert.match(q.warn, /Game only. Not for trip planning/); assert.doesNotMatch(JSON.stringify(q), /points|vertical|score/i); assert.equal(q.notes.length, 2);
   const f = faced(log, runs); assert.ok(Math.abs(f.reduce((a, b) => a + b, 0) - 1) < 1e-9); assert.equal(faced([log[3]], runs), null); assert.equal(faced([e('2025-01-04', 'gone', 'road', true)], runs), null);
   const g = seasonText([...log, e('2026-01-02', 'skyline', 'buried', false)], { runs }); assert.ok(g.grim); assert.deepEqual(g.tiles[3], [1, 'Caught or buried']); for (const x of [null, {}, [], [7]]) assert.equal(seasonText(x), null); assert.equal(cleanLog('no').length, 0); assert.deepEqual(months([]), []);
+});
+test('the ten days before: only what was on record that morning, and the days that matter are there in the numbers', () => {
+  const D = JSON.parse(readFileSync(new URL('../data/snotel-791.json', import.meta.url))).days, seen = new Set();
+  for (const day of playable(D, '2026-12-27')) {
+    const early = Object.fromEntries(Object.entries(D).filter(([d]) => d <= day).map(([d, v]) => [d, d === day ? { SNWD: v.SNWD, PREC: v.PREC } : v])), list = tenDays(D, day), notes = daysThatMatter(list); assert.deepEqual(tenDays(early, day), list, day + ' uses nothing from after midnight');
+    assert.equal(list.length, 10); assert.equal(list[9].date, shift(day, -1)); if (read(D, day).rain) assert.ok(list[9].rain > 0, day + ' agrees with the brief about rain');
+    const svg = chart(list, notes); assert.doesNotMatch(svg + notes.map(n => n.when + n.head + n.text).join() + headline(notes) + list.map(dayText).join(), /undefined|NaN|null|Infinity|safe/); assert.equal(new Set(notes.map(n => n.kind)).size, notes.length); for (const n of notes) { seen.add(n.kind); assert.ok(n.a <= n.b && n.b < 10); }
+  }
+  assert.deepEqual([...seen].sort(), ['cold', 'crust', 'dump', 'wet']); assert.match(GUESS, /guess/); assert.match(QUIET, /can still be/);
+  const flat = { SNWD: 40, PREC: 10, TMAX: 34, TMIN: 28, TAVG: 31 }, days = f => Object.fromEntries(Array.from({ length: 11 }, (_, i) => [shift('2026-01-01', i), { ...flat, ...f(i) }])), kinds = f => daysThatMatter(tenDays(days(f), '2026-01-11')).map(n => n.kind);
+  assert.deepEqual(kinds(() => ({})), []); assert.deepEqual(kinds(i => ({ PREC: i > 3 ? 11 : 10, ...(i === 3 && { TMAX: 40, TMIN: 33, TAVG: 36 }) })), ['crust']); assert.deepEqual(kinds(i => ({ SNWD: 1, PREC: i > 3 ? 11 : 10, ...(i === 3 && { TMAX: 40, TMIN: 33, TAVG: 36 }) })), [], 'no crust on bare ground');
+  assert.deepEqual(kinds(i => (i > 2 && i < 8 ? { TMAX: 20, TMIN: 8, TAVG: 14 } : {})), ['cold']); assert.deepEqual(kinds(i => ({ SNWD: i > 5 ? 54 : 40 })), ['dump']); assert.doesNotMatch(chart(tenDays({}, '2026-01-11')), /NaN|Infinity|null/, 'missing readings leave gaps');
 });
