@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T16:41:00Z",
+      "version": "0.68",
+      "title": "Where would you stop?",
+      "done": [
+        "New on the start screen: pick a place to wait. You ski first, then your partner follows down a real slope",
+        "Tap the topo map where you'd stop and watch, and read the spot before you settle on it",
+        "The map then hatches where a slide on that slope could run, and checks what hangs above you, how steep it is, and whether you'd see your partner",
+        "If there's a better spot, it's ringed. Five slopes, and your best score is kept on this device"
+      ]
+    },
+    {
       "time": "2026-12-28T15:18:00Z",
       "version": "0.67",
       "title": "How steep is it?",

@@ -45,6 +45,7 @@ import { read as readSnow } from './windsign.js';
 import * as way from './whichway.js';
 import { belowSaid } from './below.js';
 import * as steep from './steep.js';
+import * as stops from './stops.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -114,7 +115,7 @@ function showTrek(b) {
   if (!done) { list.push(...trek.notes); if (n && !list.some(q => q.aspect)) $('trekText').textContent += ` ${quietText(trek)}`; } $('trekSaw').hidden = !(n && list.length) || done; $('trekSaw').textContent = `What you noticed on ${A}`;
   $('trekNotes').replaceChildren(...list.map(q => { const li = document.createElement('li'); li.dataset.bad = warns(q); li.textContent = (q.line !== st.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}: ` : '') + noteText(q); return li; }));
 }
-function title() { duoStop(); drill = null; undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); }
+function title() { duoStop(); drill = waits = map.stop = null; undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
   const c = b.forecast, seen = b.windBy === 'balloon' ? `The dawn balloon measured wind from the ${f.windFrom} up high.` : `The game assumes loading from the ${f.windFrom}.`, w = b.windBy === 'forecast' ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. ${seen}`;
@@ -253,7 +254,7 @@ function judgeChat(how, entry) {
   $('who2').dataset.good = w.good; $('who2Title').textContent = w.title; $('who2Text').textContent = w.text;
 }
 function closeMap(go) {
-  if (state !== 'map' || map.climbing) return; if (map.site) { map.closeSite(); return; } if (map.idea) { if (go) return; map.idea = null; unsettle(); map.draw(); return; } if (go && askRobin()) { quick = go === 'quick'; return; }
+  if (state !== 'map' || map.climbing) return; if (map.stop) { title(); return; } if (map.site) { map.closeSite(); return; } if (map.idea) { if (go) return; map.idea = null; unsettle(); map.draw(); return; } if (go && askRobin()) { quick = go === 'quick'; return; }
   if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); const done = (how, up) => { climb = up; up.day ||= outing(map.lastClimb); up.word = map.note; up.miles = sim.t.meta.walk || 0; if (how === 'top' && !guide && !rival && map.plan && map.backup) lastLook(up); else if (how === 'top') drop(); else endDay(how); }; if (go === 'quick') map.climb(done); else hikeUp(done); return; }
   climb = null; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) drop(); else setState(mapFrom); }
 // The climb in 3D. The same climb the map walks, seen from behind the skier or through their eyes. You can hand it to the map at any point
@@ -356,6 +357,33 @@ function showEye() {
   $('drActs').hidden = step !== 'lost'; $('drRead').hidden = $('drAsk').hidden = true; $('drGuess').hidden = step !== 'guess'; $('drSaid').hidden = step !== 'said' && step !== 'end'; if (step === 'lost') $('drGo').textContent = 'Try again';
   if (step === 'said') { const v = q.says[q.says.length - 1]; $('drSaid').dataset.good = v.good; $('drPic').innerHTML = steep.wedge(v.angle, v.says, set.alt ? BANDS.alt : BANDS.stock); $('drTitle').textContent = v.title; $('drText').textContent = v.text; $('drSource').textContent = 'Measured on lidar, over about 80 ft of slope at the ring. The snow now shows the slope colors. An angle alone never makes a slope safe.'; $('drNext').textContent = q.says.length === q.set.length ? 'How did I do?' : 'Next slope'; $('drQuit').hidden = true; }
   if (step === 'end') { const e = steep.endSay(q.says), a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; $('drSaid').dataset.good = e.good; $('drPic').innerHTML = lump(e.good ? 'happy' : e.good === false ? 'side' : 'neutral', 96); $('drTitle').textContent = e.title; $('drText').textContent = e.text; $('drSource').replaceChildren(`${steep.tallyText(steep.parse(store.get('steep')))} Game practice, not avalanche training. On real snow, don't guess: carry a slope meter, and learn to use it in `, a, '.'); $('drNext').textContent = 'Five more'; $('drQuit').hidden = false; }
+}
+// Where would you stop? Five slopes on the topo map: tap a place to wait, then see what the map says about it
+let waits = null;
+function openStops() {
+  const now = todays()?.day, more = st.list.filter(d => d !== now && windyDay(d)), set = stops.deal(st.lines.map(l => l.id), more); if (!set) return;
+  audio.start(); undress(); r.setGhost(null); mapFrom = 'title'; map.flags = []; waits = { set, at: -1, says: [], spare: () => more[Math.floor(Math.random() * more.length)] }; setState('map'); $('mapSide').scrollTop = 0; stopNext();
+}
+async function stopNext() {
+  const q = waits, i = ++q.at, head = () => `Slope ${i + 1} of ${q.set.length}: ${st.lines.find(l => l.id === q.set[i].line).name}`; map.stop = { head: head() }; map.draw();
+  let t = null, p = null;
+  for (let n = 0; n < 12 && !p; n++) {
+    // Not every run has a fair slope for every wind, so try a few more mornings and then the next run along
+    if (n) q.set[i] = n % 4 ? { ...q.set[i], day: q.spare() } : { ...q.set[i], line: st.lines[(st.lines.findIndex(l => l.id === q.set[i].line) + 1) % st.lines.length].id };
+    const { line, day } = q.set[i]; try { await st.fetch(line); } catch { if (waits === q) { q.at--; map.stop = { head: head(), lost: true }; map.draw(); } return; } await new Promise(f => setTimeout(f, 30)); if (waits !== q || state !== 'map') return;
+    t = new RealTerrain(st.lines.find(l => l.id === line), st.grids[line], plainRead(day), st.trees[line]); p = stops.find(t);
+  }
+  if (!p) { q.at--; map.stop = { head: head(), lost: true }; map.draw(); return; }
+  store.set('calls', JSON.stringify(addCall(calls(), q.set[i].day, 0)));   // the wind is on show here, so the game never asks for your own call on this one
+  map.openStop(t, p); map.stop.head = head(); map.stopPanel(); $('stopHead').scrollIntoView({ block: 'nearest' });
+}
+function stopOn() {
+  const q = waits, s = map.stop; if (!q) return; if (s.end) { openStops(); return; } if (s.lost) { stopNext(); return; } if (!s.said) {
+    if (!s.at) return; const v = stops.judge(map.t, s.q, s.at.x, s.at.z), last = q.says.push(v) === q.set.length; s.next = last ? 'How did I do?' : 'Next slope'; s.note = [`${nice(q.set[q.at].day)}. Hatched: where a slide on that slope could run. ${v.seen.every(Boolean) ? '' : 'Dark parts of the line are out of your sight. '}From the map and the wind side only, so it can be wrong.`];
+    if (last) store.set('stops', JSON.stringify(stops.add(stops.parse(store.get('stops')), stops.endSay(q.says).sum))); map.stopSaid(v); $('stop').scrollIntoView({ block: 'nearest' }); $('stopGo').focus({ preventScroll: true }); return;
+  }
+  if (q.says.length < q.set.length) { stopNext(); return; }
+  const a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; Object.assign(s, { head: 'Five slopes, done', end: stops.endSay(q.says), next: 'Five more', note: [`${stops.tallyText(stops.parse(store.get('stops')))} Game practice, not avalanche training. Learn to move as a group in `, a, '.'] }); map.draw(); $('stopGo').focus({ preventScroll: true });
 }
 // Your own GPX track. It stays in this browser: not in backups, and never sent.
 const say = t => { map.pick = null; map.draw(); $('spot').textContent = t; };
@@ -608,7 +636,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(week|drill|steep|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(week|drill|steep|stops|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -819,6 +847,7 @@ if (r) {
   // Drag to look round, tap to read the snow. The climb and the wind drill share it
   const lookPad = (el, turn, tap, drag = () => {}) => { let at = null, from = null; el.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; from = [...at, performance.now()]; drag(true); try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ } }); el.addEventListener('pointermove', e => { if (!at) return; turn((e.clientX - at[0]) * 0.005, (e.clientY - at[1]) * 0.003); at = [e.clientX, e.clientY]; if (from && Math.hypot(at[0] - from[0], at[1] - from[1]) > 9) from = null; }); el.addEventListener('pointerup', () => { if (from && performance.now() - from[2] < 500) tap(from); from = null; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { at = null; drag(false); }); };
   lookPad($('hikeLook'), hikeTurn, snowRead, on => { if (hiker) hiker.drag = on; }); lookPad($('drLook'), drillTurn, drillRead);
+  $('stopsGo').onclick = openStops; $('stopGo').onclick = stopOn; $('stopLeave').onclick = title;
   $('eyeGo').onclick = openEye; $('eyDeg').oninput = () => eyeDeg(); $('eyLess').onclick = () => eyeDeg(-1); $('eyMore').onclick = () => eyeDeg(1); $('eyYes').onclick = () => eyeSay(true); $('eyNo').onclick = () => eyeSay(false);
   $('blowGo').onclick = openDrill; $('drGo').onclick = drillPoint; $('drRead').onclick = () => drillRead(); $('drNext').onclick = drillOn; $('drAgain').onclick = drillBack; $('drLeave').onclick = $('drQuit').onclick = title; $('drRose').replaceChildren(...SIDES.map((n, i) => { const e = made('button', n); e.type = 'button'; e.dataset.at = n; e.setAttribute('aria-label', `${COMPASS[i]}-facing`); e.onclick = () => drillSide(i); return e; }));
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
@@ -846,5 +875,5 @@ if (r) {
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('call') === '1') store.set('call', '1'); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('call') === '1') store.set('call', '1'); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

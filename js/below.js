@@ -8,16 +8,17 @@ const HARD = { open: 0, trees: 1, gully: 2, cliff: 3 };
 function trunks(t, x, z, r = 9) { let n = 0; const T = v => Math.floor(v / 48); for (let i = T(x - r); i <= T(x + r); i++) for (let j = T(z - r); j <= T(z + r); j++) for (const k of t.tile(i, j)) if (Math.hypot(k.x - x, k.z - z) < r) n++; return n; }
 // Ground that rises on both sides of the fall line, so snow from a wide slope ends up in a narrow place
 function gully(t, x, z, g, m) { const h = t.height(x, z), px = -g.z / m, pz = g.x / m, up = (d, s) => t.height(x + px * d * s, z + pz * d * s) - h; return Math.min(up(16, 1), up(16, -1)) > 3 && Math.min(up(30, 1), up(30, -1)) > 7; }
-// Follows the fall line from a point to where a slide would run out of steam, and says the first thing in the way
-export function runout(t, x, z) {
+// Follows the fall line from a point to where a slide would run out of steam, and says the first thing in the way. `through` goes on past everything, for how far it could reach
+export function runout(t, x, z, through = false) {
   const h0 = t.height(x, z), path = [{ x, z }]; let run = 0, flat = 0, thick = 0, deep = 0, edge = false;
   while (run < FAR) {
     const g = t.grad(x, z), m = Math.hypot(g.x, g.z); if (m < 0.03) break; x -= g.x / m * STEP; z -= g.z / m * STEP; run += STEP;
     if (Math.abs(x) > t.half - 12 || z > t.length || z < 0) { edge = true; break; } path.push({ x, z }); const meet = kind => ({ kind, x, z, run, path, edge });
+    flat = m < FLAT ? flat + 1 : 0; if (through) { if (flat >= 3 || run > 60 && (h0 - t.height(x, z)) / run < STOP) break; continue; }
     if (spot(t, x, z).slope > 50) return meet('cliff');
     deep = gully(t, x, z, g, m) ? deep + 1 : 0; if (deep >= 3) return meet('gully');
     thick = trunks(t, x, z) >= 4 ? thick + 1 : Math.max(0, thick - 1); if (thick >= 3) return meet('trees');
-    flat = m < FLAT ? flat + 1 : 0; if (flat >= 3 || run > 60 && (h0 - t.height(x, z)) / run < STOP) break;
+    if (flat >= 3 || run > 60 && (h0 - t.height(x, z)) / run < STOP) break;
   }
   return { kind: 'open', x, z, run, path, edge };
 }

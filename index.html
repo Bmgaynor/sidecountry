@@ -72,6 +72,7 @@
     <button id="weekGo" type="button"><b>One run, one week</b><span>Seven mornings in a row. You may ski once.</span></button>
     <button id="blowGo" type="button"><b>Which way did it blow?</b><span>Read the marks the wind left. Five slopes, two minutes.</span></button>
     <button id="eyeGo" type="button"><b>How steep is it?</b><span>Five real slopes. Guess the angle by eye.</span></button>
+    <button id="stopsGo" type="button"><b>Where would you stop?</b><span>Five real slopes. Pick the place to wait for your partner.</span></button>
     <button id="days2" type="button"><b id="days2Name"></b><span>What you see on day one shapes day two.</span></button>
     <button id="two" type="button"><b>Two players</b><span>Race a friend on a split screen.</span></button>
     <button id="mode" type="button"><b id="modeName"></b><span id="modeSay"></span></button></div></section>
@@ -91,6 +92,8 @@
     <div id="trk" hidden><p id="trkText"></p><div class="mini"><button id="trkUse" type="button">Make it my line</button><button id="trkDrop" type="button">Remove track</button></div></div>
     <div id="site" role="group" aria-labelledby="siteHead" hidden><h3 id="siteHead"></h3><p id="siteText" role="status"></p><ul id="siteList" aria-label="How well it matches"></ul>
       <div class="acts"><button id="siteGo" class="main" type="button">Dig here</button><button id="siteTop" type="button">Just dig near the top</button><button id="siteHint" type="button">Show me a spot</button><button id="siteBack" type="button">Another slope</button><button id="siteNo" type="button">Never mind</button></div></div>
+    <div id="stop" role="group" aria-labelledby="stopHead" hidden><small id="stopAt"></small><h3 id="stopHead"></h3><p id="stopText" role="status"></p><ul id="stopList" aria-label="What the map says about your spot"></ul><small id="stopNote"></small>
+      <div class="acts"><button id="stopGo" class="main" type="button">Stop here</button><button id="stopLeave" type="button">Leave</button></div></div>
     <div id="talk" role="dialog" aria-labelledby="talkHead" aria-describedby="talkText" hidden><span id="talkFace"></span><div><h3 id="talkHead">Robin has an idea</h3><p id="talkText" role="status"></p></div><div class="acts"><button id="talkOver" class="main" type="button">Talk it over</button><button id="talkYes" type="button">Take Robin's line</button><button id="talkNo" type="button">Keep our line</button></div></div>
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>

@@ -845,3 +845,20 @@ test('how steep is it: slopes you can see, measured fairly, and the end says whi
   const e = S.endSay([j(38, 44, true), j(22, 28, false), j(33, 39, true), j(16, 22, false), j(42, 48, true)]); assert.equal(e.lean, 6); assert.match(e.text, /6° too steep/); assert.match(S.endSay([j(38, 25, false)]).text, /too gentle.*One slope steep enough to slide got past you/); assert.match(S.leanText(0.4), /don't lean/);
   const kept = S.add(S.parse('[[8,3],[99,1],["x",2],null]'), e); assert.deepEqual(kept, [[8, 3], [e.sum, 6]]); assert.match(S.tallyText(kept), /Best of 2 sets: 8 out of 10\. Lately you lean 5° too steep/); assert.deepEqual(S.parse('{'), []); assert.equal(S.tallyText([]), '');
 });
+
+test('where would you stop: judged from the map alone, with a good answer on every slope', async () => {
+  const S = await import('../js/stops.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json'); let n = 11; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+  const d = S.deal(lines.map(l => l.id), ['a', 'b', 'c', 'd', 'e', 'f'], r); assert.equal(new Set(d.map(q => q.line)).size, S.ROUNDS); assert.equal(new Set(d.map(q => q.day)).size, S.ROUNDS); assert.equal(S.deal([], ['x']), null);
+  const got = new Set(), titles = new Set(); let side = 0, line = 0, any = 0, count = 0;
+  for (const day of ['2025-12-26', '2025-02-24', '2025-01-21']) for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, day), bin(l.id + '.trees')), q = S.find(t, r); if (!q) continue; got.add(l.id);
+    // The slab is not looked at: wipe it out, and every answer stays the same
+    const load0 = t.load, at = [q.pts[4], q.good[0], { x: q.pts[0].x + 60, z: q.pts[0].z + 90 }], was = at.map(p => S.check(t, q, p.x, p.z)); t.load = () => 1; assert.deepEqual(at.map(p => S.check(t, q, p.x, p.z)), was); t.load = load0;
+    assert.ok(q.pts[0].z < q.pts.at(-1).z && t.height(q.pts[0].x, q.pts[0].z) > t.height(q.pts.at(-1).x, q.pts.at(-1).z)); count++;
+    for (const p of q.good.slice(0, 5)) { const v = S.judge(t, q, p.x, p.z); assert.equal(v.points, 2, v.title); assert.equal(v.better, null); side += v.points / Math.min(5, q.good.length); }
+    const mid = q.pts[Math.floor(q.pts.length / 2)]; line += S.check(t, q, mid.x, mid.z).points; let sum = 0; for (let i = 0; i < 40; i++) { const v = S.judge(t, q, mid.x + (r() * 2 - 1) * 200, Math.max(5, mid.z + (r() * 2 - 1) * 200)); titles.add(v.title); sum += v.points / 40; assert.doesNotMatch(v.title + v.text + v.rows.map(k => k.text).join(), /\bsafe\b|undefined|NaN/); if (v.points < 2) assert.ok(v.better); if (v.hit || v.over) assert.equal(v.points, 0); } any += sum;
+  }
+  assert.ok(got.size >= 6 && count >= 14, `${[...got]} ${count}`); assert.ok(titles.size >= 5, [...titles].join()); assert.ok(line / count < 0.3 && any / count < 0.8 && Math.abs(side / count - 2) < 1e-9, `${line / count} ${any / count}`);
+  const v = (points, o = {}) => ({ points, bad: !points, hit: !points, over: false, sight: 'yes', close: 'yes', ...o }); assert.match(S.endSay([v(2), v(0), v(2), v(0), v(2)]).text, /^6 points out of 10.*reach you twice/); assert.equal(S.endSay(Array(5).fill(v(2))).good, true); assert.match(S.endSay([v(1.5, { sight: 'near' })]).text, /lost sight of your partner once/);
+  assert.deepEqual(S.parse('[4,99,"x",7.5]'), [4, 7.5]); assert.deepEqual(S.parse('{'), []); assert.equal(S.tallyText([4, 7.5]), 'Best of 2 sets: 7½ out of 10.');
+});
