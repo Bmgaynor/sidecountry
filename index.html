@@ -72,6 +72,7 @@
     <button id="weekGo" type="button"><b>One run, one week</b><span>Seven mornings in a row. You may ski once.</span></button>
     <button id="blowGo" type="button"><b>Which way did it blow?</b><span>Read the marks the wind left. Five slopes, two minutes.</span></button>
     <button id="eyeGo" type="button"><b>How steep is it?</b><span>Five real slopes. Guess the angle by eye.</span></button>
+    <button id="tintsGo" type="button"><b>Color in the wind side</b><span>Five real slopes. Paint what the wind loaded.</span></button>
     <button id="stopsGo" type="button"><b>Where would you stop?</b><span>Five real slopes. Pick the place to wait for your partner.</span></button>
     <button id="days2" type="button"><b id="days2Name"></b><span>What you see on day one shapes day two.</span></button>
     <button id="two" type="button"><b>Two players</b><span>Race a friend on a split screen.</span></button>
@@ -98,12 +99,17 @@
       <div class="acts"><button id="meetGo" type="button">Move it somewhere better</button><button id="meetOut" type="button">Take it out</button><button id="meetOk" class="main" type="button">Keep it</button></div></div>
     <div id="stop" role="group" aria-labelledby="stopHead" hidden><small id="stopAt"></small><h3 id="stopHead"></h3><p id="stopText" role="status"></p><ul id="stopList" aria-label="What the map says about your spot"></ul><small id="stopNote"></small>
       <div class="acts"><button id="stopGo" class="main" type="button">Stop here</button><button id="stopLeave" type="button">Leave</button></div></div>
+    <div id="tint" role="group" aria-labelledby="tintHead" hidden><small id="tintAt"></small><h3 id="tintHead"></h3><p id="tintText" role="status"></p><ul id="tintList" aria-label="Your paint against the map"></ul><small id="tintNote"></small>
+      <div class="acts"><button id="tintGo" class="main" type="button">Check it</button><button id="tintRub" type="button" aria-pressed="false">Rub out</button><button id="tintClear" type="button">Start over</button><button id="tintShade" type="button" aria-pressed="false">Slope color</button><button id="tintLeave" type="button">Leave</button></div></div>
     <div id="talk" role="dialog" aria-labelledby="talkHead" aria-describedby="talkText" hidden><span id="talkFace"></span><div><h3 id="talkHead">Robin has an idea</h3><p id="talkText" role="status"></p></div><div class="acts"><button id="talkOver" class="main" type="button">Talk it over</button><button id="talkYes" type="button">Take Robin's line</button><button id="talkNo" type="button">Keep our line</button></div></div>
     <div id="check" role="group" aria-labelledby="checkHead" hidden><span id="checkFace"></span><div><h3 id="checkHead">Talk before you drop</h3><p id="checkSay" role="status"></p></div><div id="checkPic"></div><div id="checkRows"></div><small>Robin and the arm signals are the game's own. Real groups agree on theirs, and <a href="https://nwac.us/avalanche-awareness-classes/" target="_blank" rel="noopener">a real class</a> covers the rest.</small><div class="acts"><button id="checkGo" type="button">Skip the talk</button></div></div>
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p><p id="lineBelow"></p></div>
-    <div id="times" hidden><div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p><button id="glassGo" type="button">Look before you climb</button><button id="wordGo" type="button" hidden></button></div>
+    <div id="times" hidden>
+      <div id="long" role="group" aria-labelledby="longHead" hidden><h3 id="longHead">How long will the climb take?</h3><p id="longAsk"></p><output id="longNum" for="longMin"></output><div class="slide"><button id="longLess" type="button" aria-label="Ten minutes less">−</button><input id="longMin" type="range" aria-label="Your guess"><button id="longMore" type="button" aria-label="Ten minutes more">+</button></div><div class="acts"><button id="longGo" class="main" type="button">Lock it in</button><button id="longSkip" type="button">Just show me</button></div></div>
+      <div id="longSaid" tabindex="-1" role="status" hidden><h3 id="longTitle"></h3><p id="longText"></p><dl id="longSum"></dl><small id="longNote"></small></div>
+      <div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p><button id="glassGo" type="button">Look before you climb</button><button id="wordGo" type="button" hidden></button></div>
     <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapQuick" type="button" hidden>Quick climb on the map</button><button id="mapBack" type="button">Back</button></div>
   </div>
   <div id="pit" role="dialog" aria-modal="true" aria-labelledby="pitHead" hidden><div class="pitCard"><h2 id="pitHead">Tap the column</h2><p id="pitWhere"></p>
@@ -149,6 +155,7 @@
   <div id="noteCard" hidden><small>Your field note</small><h3 id="noteHead"></h3><p id="noteSay"></p><button id="noteGo" type="button"></button></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
   <div id="ownTime" hidden><small>Your own clock</small><h3 id="ownTitle"></h3><p id="ownText"></p></div>
+  <div id="longEnd" hidden><small>Your time guess</small><h3 id="longEndTitle"></h3><p id="longEndText"></p></div>
   <div id="meetEnd" hidden><small>Your planned stops</small><h3 id="meetTitle"></h3><p id="meetSaid"></p></div>
   <div id="checkEnd" hidden><small>Talk before you drop</small><h3 id="checkTitle"></h3><p id="checkText"></p></div>
   <div id="wordEnd" hidden><small>The note you left</small><h3 id="wordTitle"></h3><p id="wordText"></p><button id="wordTell" type="button"></button></div>
@@ -164,6 +171,7 @@
 <section id="season" class="panel" aria-label="Season log"><h2>Season log</h2><p id="logSum"></p><button id="seasonPic" type="button" hidden>My season in one picture</button>
   <div id="goals"><h3>Season goals</h3><p id="goalSum"></p><ul id="goalList"></ul></div>
   <div id="calls" hidden><h3>Your danger calls</h3><p id="callSum"></p><div id="callStrip"></div><small>Measured against the game's own estimate, never a real rating.</small></div>
+  <div id="paces" hidden><h3>Your time guesses</h3><p id="paceSum"></p><small>First climb for each day and run, against the game's clock.</small></div>
   <div id="habits" hidden><h3>What you tend to miss</h3><p id="habitTip"></p><ul id="habitBars" aria-label="Signs you wrote down, out of the times each came up"></ul><p id="habitSum"></p><small>From your field notes, the first for each day and run. The signs are made up by the game, so this is practice, not a measure of real skill.</small></div>
   <h3 id="daysHead">Your days</h3><ul id="logList"></ul>
   <h3>Your lines</h3><p id="runSum"></p><ul id="runList"></ul>
@@ -199,6 +207,7 @@
 <section id="settings" class="panel" aria-label="Settings"><h2>Settings</h2>
   <div class="opt"><button id="oAlt" type="button" role="switch" aria-checked="false">Clear slope colors</button><p>Yellow to dark blue instead of yellow to red, with a pattern for each step on the slope lens. Easier if red and green look alike to you.</p><div class="legend2" aria-hidden="true"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span></div></div>
   <div class="opt"><button id="oBig" type="button" role="switch" aria-checked="false">Larger text and buttons</button></div>
+  <div class="opt"><button id="oTime" type="button" role="switch" aria-checked="false">Guess the climb time first</button><p>The plan map covers how long the way up takes until you've had a guess.</p></div>
   <div class="opt" id="keyBox"><h3>Keys</h3><p id="keySay" role="status">Choose one, then press the key you want.</p><div id="keyList"></div><button id="keyStock" type="button">Put them all back</button></div>
   <div class="acts"><button id="setBack" class="main" type="button">Done</button></div></section>
 <div id="nogl" class="panel" hidden><h2>No 3D graphics here</h2><p>This game needs WebGL. Try a current version of Chrome, Safari, Firefox or Edge.</p></div>

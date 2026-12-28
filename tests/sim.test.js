@@ -933,3 +933,36 @@ test('talk before you drop: skipping costs a little, nobody is left behind, and 
   q = go(every, []); assert.equal(q.pal.gap, ROOM); q.run(500, 30, 14); q.run(520, 30); assert.ok(q.pal.far < 6); q = go(['first'], []); assert.equal(q.pal.short, SHORT); q.run(500, 90); assert.ok(q.pal.lost && q.pal.far < 6);
   const some = new Set(Array.from({ length: 40 }, (_, i) => new TopCheck(i * 977).search)); assert.equal(some.size, 2); assert.doesNotMatch(picture(), /undefined/); assert.equal(new TopCheck(1).tap('odd'), '');
 });
+
+test('color in the wind side: judged from the map alone, and reading it beats guessing', async () => {
+  const P = await import('../js/paint.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json'); let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+  const sum = {}, words = []; let count = 0;
+  for (const day of ['2025-12-26', '2025-02-24']) for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, day), bin(l.id + '.trees')), q = P.find(t, r); if (!q) continue; count++;
+    // The stripes are the plan map's own, and the slab is never looked at
+    for (const p of P.spots(q.want)) assert.ok(P.inside(q, p.x, p.z) && spot(t, p.x, p.z).suspect); assert.ok(q.left >= -t.half && q.left + P.WIDE <= t.half && q.to <= t.length);
+    const cells = []; for (let x = q.left + 5; x < q.left + P.WIDE; x += 10) for (let z = q.from + 5; z < q.to; z += 10) cells.push({ x, z }); const key = p => `${Math.round((p.x - 5) / 10)},${Math.round((p.z - 5) / 10)}`, some = f => new Set(cells.filter(f).map(key)), wide = p => ({ x: (t.height(p.x + 15, p.z) - t.height(p.x - 15, p.z)) / 30, z: (t.height(p.x, p.z + 15) - t.height(p.x, p.z - 15)) / 30 }), steep = p => Math.hypot(wide(p).x, wide(p).z) > 0.53;
+    const blob = new Set(), a = { x: q.left + r() * P.WIDE, z: q.from + r() * P.TALL }; P.stroke(q, blob, a, { x: a.x + 120, z: a.z + 60 });
+    const who = { reads: some(p => steep(p) && t.lee(wide(p)) > 0.3), steep: some(steep), side: some(p => t.lee(wide(p)) > 0.3), wrong: some(p => steep(p) && t.lee(wide(p)) < 0), all: some(() => true), blob, none: new Set() }, load0 = t.load; t.load = () => 1;
+    for (const k in who) { const v = P.judge(t, q, who[k]); sum[k] = (sum[k] || 0) + v.points; words.push(v.title, v.text, ...v.rows.map(o => o.text)); if (k === 'none') assert.equal(v.title, 'Nothing painted'); } t.load = load0;
+    assert.equal(P.judge(t, q, q.want).points, 2);
+  }
+  for (const k in sum) sum[k] /= count; assert.ok(count >= 12, `${count}`); assert.ok(sum.reads > 1.7 && sum.steep < 1.4 && sum.side < 1.5 && sum.wrong < 0.3 && sum.all < 0.6 && sum.blob < 0.5 && sum.none === 0, JSON.stringify(sum)); assert.doesNotMatch(words.join(' '), /\bsafe\b|undefined|NaN/);
+  // The brush paints inside the frame only, joins up a quick drag, and rubs out what it painted
+  const q = { left: 0, from: 0, to: P.TALL }, c = new Set(); assert.ok(P.stroke(q, c, { x: 5, z: 5 }, { x: 205, z: 5 })); assert.ok(P.spots(c).every(p => P.inside(q, p.x, p.z))); for (let x = 5; x <= 205; x += 10) assert.ok(c.has(`${(x - 5) / 10},0`), `gap at ${x}`); assert.equal(P.stroke(q, c, { x: 5, z: 5 }, { x: 205, z: 5 }), false); P.stroke(q, c, { x: 5, z: 5 }, { x: 205, z: 5 }, true); assert.equal(c.size, 0);
+  const v = (points, caught, stray, why) => ({ points, caught, all: 100, stray, why: { gentle: 0, wind: 0, trees: 0, ...why } }); assert.equal(P.endSay(Array(5).fill(v(2, 95, 5))).good, true); assert.match(P.endSay(Array(5).fill(v(0.5, 20, 5))).text, /left a lot of suspect slope blank/); assert.match(P.endSay(Array(5).fill(v(1, 80, 90, { wind: 90 }))).text, /side the wind hits/);
+  assert.deepEqual(P.parse('[4,99,"x",7.5]'), [4, 7.5]); assert.deepEqual(P.parse('{'), []); assert.equal(P.tallyText(P.add([4], 7.5)), 'Best of 2 sets: 7½ out of 10.');
+});
+
+test('how long will the climb take: the parts add up, and nothing is said after a slide', async () => {
+  const H = await import('../js/howlong.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json');
+  for (const l of lines) for (const pace of [1, 1.15]) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, '2025-12-26'), bin(l.id + '.trees')), up = analyseUp(t, suggest(t), pace), was = H.total(up), p = H.parts(up, l.walk || 0, pace); assert.equal(p.reduce((s, q) => s + q.min, 0), was); assert.ok(p.every(q => q.min > 0)); assert.ok(was > H.LOW && was < H.HIGH, `${l.id} ${was}`);
+    // What is shown before the guess has the distance and the climb in it, and no time at all
+    const ask = H.askText(up, l.walk || 0, 'Nothing new.'); assert.match(ask, /miles? of track, climbing [\d,]+ ft\. Nothing new\./); assert.doesNotMatch(ask, /\d (h|min)\b|hour/); assert.equal(H.judge(was, up).good, true); assert.match(H.judge(was, up).text, /to the minute/); assert.equal(H.judge(Math.round(was * 0.5), up).title, 'It takes longer than that'); assert.equal(H.judge(was * 2, up).good, false);
+  }
+  const climb = (top, o = {}) => ({ ended: 'top', dropAt: top, day: { from: 9, walk: 1.5 }, ...o }), g = { said: 120, was: 180 }; assert.deepEqual([H.endCard(g, 'road', climb(10.7)).real, H.endCard(g, 'road', climb(10.7)).good], [192, null]); assert.match(H.endCard(g, 'road', climb(10.7)).text, /The map said 3 h\. Short guesses/); assert.equal(H.endCard({ said: 190, was: 180 }, 'road', climb(10.5)).good, true);
+  for (const how of ['caught', 'buried', 'turned', 'home']) assert.equal(H.endCard(g, how, climb(10.5)), null); assert.equal(H.endCard(null, 'road', climb(10.5)), null); assert.equal(H.endCard(g, 'road', climb(10.5, { ended: 'turned' })), null);
+  const log = (...a) => a.map(time => ({ time })); assert.equal(H.tend([]), null); assert.equal(H.tend(log('x', [1], [1, 'a'], [-5, 9])), null); assert.match(H.tend(log([100, 150])).text, /^1 climb guessed, 0 close\. 2 more/); assert.match(H.tend(log([100, 150], [120, 160], [90, 130])).text, /guess short, by about 43 min/); assert.match(H.tend(log([200, 150], [220, 160], [190, 130])).text, /guess long/); assert.match(H.tend(log([150, 150], [160, 155], [130, 130])).text, /3 close.*don't lean/);
+  assert.equal(parseSettings('{"time":true}').time, true); assert.equal(parseSettings('{"time":1}').time, false);
+});

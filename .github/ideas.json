@@ -308,5 +308,15 @@
   "title": "How long will the climb take?",
   "label": "idea",
   "body": "Before the plan map gives its time for the way up, a chance to guess it: distance, feet to climb and the snow are on screen, the time is covered. Pick a time, then see the game's number and how it adds up (distance, height, kick turns, changeovers). After the climb, your guess sits beside the real clock. The season log says whether you tend to guess short. Optional, off by default, and nothing about it when someone was caught or buried."
+ },
+ {
+  "title": "Which view is this map?",
+  "label": "idea",
+  "body": "A drill on reading contour lines. You get a small piece of the topo map with a viewpoint and an arrow on it, and three real 3D views from the same run. Pick the one you'd see standing there. Then the view you picked and the right one sit side by side, with the ridge, gully or bench that gives it away marked on both. Five rounds. From lidar height and trees only, no slab, and the end links to a real class."
+ },
+ {
+  "title": "Break trail and swap leads",
+  "label": "idea",
+  "body": "The climb's clock is the same in an inch of new snow as in two feet. Let deep new snow slow whoever goes first, from the morning's own readings, and let you and Robin swap leads to keep the pace up. The plan map says how much the snow adds before you go, and the time guess counts it. The signs, odds and verdict stay as they are. Labelled as the game's own estimate."
  }
 ]

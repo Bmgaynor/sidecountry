@@ -19,6 +19,28 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T23:03:00Z",
+      "version": "0.76",
+      "title": "Guess the climb",
+      "done": [
+        "New in Settings: Guess the climb time first. The plan map covers how long the way up takes until you've had a guess",
+        "You see the distance, the feet to climb and the snow. Then the map shows its number and how it adds up, from the walk in to the changeovers",
+        "At the end of the day your guess sits beside the real clock, and the season log says whether you tend to guess short",
+        "On a computer, the side of the plan map now scrolls when there's more than fits"
+      ]
+    },
+    {
+      "time": "2026-12-28T22:58:00Z",
+      "version": "0.75",
+      "title": "Color in the wind side",
+      "done": [
+        "New drill on the start screen: five real slopes, that morning's wind, and no slope color. Drag to paint what's steep enough to slide and loaded",
+        "Then the map stripes what it would call suspect, and you see what you caught, what you missed and what you painted for nothing",
+        "A small key shows how close the contour lines sit at 30°",
+        "It goes by the map and the wind side only, so it can be wrong. Blank ground is never a promise"
+      ]
+    },
+    {
       "time": "2026-12-28T21:08:00Z",
       "version": "0.74",
       "title": "Talk before you drop",

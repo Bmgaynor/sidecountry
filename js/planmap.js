@@ -10,6 +10,8 @@ import { TAPS, dig, force, pitSpot, pitText } from './pit.js';
 import { ASK } from './stops.js';
 import * as meet from './meet.js';
 import * as whatif from './whatif.js';
+import * as paint from './paint.js';
+import * as howlong from './howlong.js';
 import { STOP, TITLE, afterText, best, match, worth } from './standin.js';
 import { GUESS, NONE, brokeText, column, gaveWay, guessText, labels } from './layers.js';
 import { better, exposure, lookText } from './second.js';
@@ -37,7 +39,10 @@ export class PlanMap {
     $('mLook').onclick = () => this.setMode('look'); $('mDraw').onclick = () => this.setMode('draw'); $('mAlt').onclick = () => this.setMode('alt');
     $('mUp').onclick = () => this.setMode('up'); $('mAuto').onclick = () => { this.ups = suggest(this.t); this.pick = null; this.draw(); };
     $('mStop').onclick = () => this.setMode(this.mode === 'stop' ? 'look' : 'stop'); $('meetGo').onclick = () => this.betterMeet(); $('meetOut').onclick = () => { this.meets = this.meets.filter(q => q !== this.meetAt); this.meetAt = null; this.draw(); $('mStop').focus({ preventScroll: true }); }; $('meetOk').onclick = () => { this.meetAt = null; this.draw(); $('mStop').focus({ preventScroll: true }); };
-    $('mWind').onclick = () => this.openWhat(); $('whatDone').onclick = () => this.closeWhat(); this.wireDial($('whatDial'));
+    Object.assign($('longMin'), { min: howlong.LOW, max: howlong.HIGH, step: howlong.STEP, value: howlong.START }); const slide = (by = 0) => { const e = $('longMin'); if (by) e.value = +e.value + by; const t = howlong.span(+e.value); $('longNum').textContent = t; e.setAttribute('aria-valuetext', t); }; slide(); $('longMin').oninput = () => slide(); $('longLess').onclick = () => slide(-howlong.STEP); $('longMore').onclick = () => slide(howlong.STEP);
+    const told = said => { this.guess = { seed: this.t.seed, said, was: howlong.total(this.upSaid) }; this.panel(); $('longSaid').hidden ? $('tLeave').focus({ preventScroll: true }) : $('longSaid').focus({ preventScroll: true }); $('times').scrollIntoView({ block: 'nearest' }); }; $('longGo').onclick = () => told(+$('longMin').value); $('longSkip').onclick = () => told(0);
+    $('mWind').onclick = () => this.openWhat(); $('whatDone').onclick = () => this.closeWhat(); this.wireDial($('whatDial')); this.wireBrush(this.top);
+    $('tintRub').onclick = () => { this.tint.rub = !this.tint.rub; this.tintPanel(); }; $('tintClear').onclick = () => { this.tint.cells.clear(); this.tint.rub = false; this.draw(); }; $('tintShade').onclick = () => { this.tint.shade = !this.tint.shade; this.tintPanel(); this.paint(); };
     $('mPhoto').onclick = () => { this.photo = !this.photo; $('mPhoto').setAttribute('aria-pressed', this.photo); this.paint(); };
     $('mUndo').onclick = () => { const a = this.drawing; if (a.length > 1) a.pop(); this.pick = null; this.draw(); };
     $('mShade').onclick = () => { this.shade = !this.shade; $('mShade').setAttribute('aria-pressed', this.shade); this.paint(); };
@@ -46,12 +51,12 @@ export class PlanMap {
     $('mPit').onclick = () => { if (this.you) this.openPit(); else this.openSite(); }; $('siteGo').onclick = () => this.openPit(this.site.at); $('siteTop').onclick = () => this.openPit(); $('siteNo').onclick = () => this.closeSite(); $('siteBack').onclick = () => { this.site = { want: null, at: null, miss: 0 }; this.draw(); }; $('siteHint').onclick = () => this.siteHint(); $('pitTap').onclick = () => this.tapPit(); $('pitDone').onclick = () => this.closePit();
     $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
     $('mActs').addEventListener('scroll', () => this.fade(), { passive: true });
-    new ResizeObserver(() => { if (this.t && this.base.clientWidth && Math.abs(this.base.clientWidth - this.w) > 4) this.paint(); }).observe($('mapBox'));
+    new ResizeObserver(() => { if (this.t && this.base.clientWidth && Math.abs(this.base.clientWidth - this.w) > 4) { this.paint(); if (this.tint?.q) this.aimTint(); } }).observe($('mapBox'));
   }
   // you: { x, z, heading, trail } when opened in the middle of a run
   open(t, you, past = null) {
-    if (this.t !== t) { if (this.seed !== t.seed) { this.leave = SET_OFF; this.turn = 0; this.note = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
-    this.site = this.stop = this.what = null; this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
+    if (this.t !== t) { if (this.seed !== t.seed) { this.guess = null; this.leave = SET_OFF; this.turn = 0; this.note = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
+    this.site = this.stop = this.what = null; this.endTint(); this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
     const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.${t.corn ? ` You drop in at ${clock(t.hour)}. East softens first, then south, then west.` : ''}${t.old ? ` ${weekday(t.old.day)}'s wind left some on ${compass(t.old.windFrom + 180)}-facing slopes too.` : ''}`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
     this.paint();
@@ -76,6 +81,38 @@ export class PlanMap {
     if (v?.better) { dot(v.better, '#cfe8c8', 11); dot(v.better, INK, 2.5); name('Better', v.better, at && Math.abs(Z(at) - Z(v.better)) < 20 && X(at) > X(v.better) && X(at) - X(v.better) < 90 && X(v.better) > 70 ? -1 : undefined); }
     if (at) { dot(at, v ? v.good ? '#cfe8c8' : v.good === false ? '#d8432a' : '#f4c430' : '#fff', 10); const o = [q.pts[0], v?.better].find(p => p && Math.abs(Z(p) - Z(at)) < 20 && Math.abs(X(p) - X(at)) < 90); name('You', at, o ? X(at) < X(o) && X(at) > 50 || X(at) > this.w - 60 ? -1 : 1 : undefined); }
   }
+  // Color in the wind side. One stretch of the run fills the map, with the wind on show and the slope color put away until you have painted
+  openTint(t, q) {
+    this.open(t, null); this.tint = { q, cells: new Set(), said: null, rub: false, shade: false, ring: null }; const box = $('mapBox'); box.style.setProperty('--zoom', `${t.half * 200 / paint.WIDE}%`); box.classList.add('zoomed'); this.top.tabIndex = 0; $('mapWind').textContent = `Wind from the ${t.forecast().windFrom}.`; this.paint(); this.aimTint();
+  }
+  aimTint() { const { q } = this.tint, box = $('mapBox'); box.scrollLeft = (q.left + this.t.half) * this.k; box.scrollTop = Math.max(0, (q.from + q.to) / 2 * this.k - (box.clientHeight - this.lip) / 2); }
+  get lip() { return innerWidth < 860 ? 18 : 0; }   // on a phone the panel's round corners sit over the foot of the map
+  endTint() { this.tint = null; const box = $('mapBox'); if (!box.classList.contains('zoomed')) return; box.classList.remove('zoomed'); box.scrollLeft = 0; this.top.removeAttribute('tabindex'); }
+  tintSaid(v) { Object.assign(this.tint, { said: v, ring: null, rub: false }); this.draw(); this.aimTint(); }   // the panel grew, so put the stretch back in the middle
+  wireBrush(e) {
+    let on = null, last = null; const live = () => this.tint?.q && !this.tint.said, at = ev => { const b = e.getBoundingClientRect(); return { x: (ev.clientX - b.left) / this.k - this.t.half, z: (ev.clientY - b.top) / this.k }; }, dab = p => { if (paint.stroke(this.tint.q, this.tint.cells, last || p, p, this.tint.rub)) this.draw(); last = p; };
+    e.addEventListener('pointerdown', ev => { if (!live() || on != null || ev.button) return; ev.preventDefault(); on = ev.pointerId; e.setPointerCapture(on); last = this.tint.ring = null; dab(at(ev)); });
+    e.addEventListener('pointermove', ev => { if (ev.pointerId !== on || !live()) return; for (const q of ev.getCoalescedEvents?.() || [ev]) dab(at(q)); }); for (const k of ['pointerup', 'pointercancel']) e.addEventListener(k, ev => { if (ev.pointerId === on) on = null; });
+    // By keyboard: the arrows move a ring, and Space puts paint under it, or rubs it out
+    e.addEventListener('keydown', ev => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key]; if (!live() || !d && ev.key !== ' ') return; ev.preventDefault(); ev.stopPropagation(); const { q } = this.tint, r = this.tint.ring ||= { x: q.left + paint.WIDE / 2, z: (q.from + q.to) / 2 }; if (d) { r.x = Math.max(q.left, Math.min(q.left + paint.WIDE - 1, r.x + d[0] * 20)); r.z = Math.max(q.from, Math.min(q.to - 1, r.z + d[1] * 20)); } else { last = null; dab({ ...r }); } this.draw(); });
+  }
+  drawTint(g, line, X, Z, tag) {
+    const { q, cells, said, ring } = this.tint, k = this.k; if (!q) return; const x0 = X({ x: q.left }), y0 = q.from * k, W = paint.WIDE * k, H = (q.to - q.from) * k; g.fillStyle = '#14202e99'; g.fillRect(0, 0, this.w, y0); g.fillRect(0, y0 + H, this.w, this.t.length * k);
+    this.patches(g, paint.spots(cells)); g.fillStyle = '#f4c430a6'; g.fill();
+    if (said) { this.patches(g, paint.spots(q.want)); g.fillStyle = this.stripes ||= stripes(g); g.fill(); }
+    if (ring) { g.beginPath(); g.arc(X(ring), Z(ring), paint.BRUSH * k, 0, 7); for (const [c, w] of [['#fff', 6], [INK, 3]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); } }
+    // Which way the wind blows across this map, and how close the lines sit at 30 degrees
+    const f = 24, cx = x0 + W - f - 10, cy = y0 + f + 10, a = Math.atan2(this.t.wind.z, this.t.wind.x), disc = '#fffffff0'; g.save(); g.translate(cx, cy); g.beginPath(); g.arc(0, 0, f, 0, 7); g.fillStyle = disc; g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke(); g.rotate(a); g.beginPath(); g.moveTo(-14, 0); g.lineTo(5, 0); g.strokeStyle = '#23508f'; g.lineWidth = 6; g.lineCap = 'butt'; g.stroke(); g.beginPath(); g.moveTo(16, 0); g.lineTo(2, -10); g.lineTo(2, 10); g.closePath(); g.fillStyle = '#23508f'; g.fill(); g.restore(); tag('Wind', cx - f - 6, cy + 5, 'right');
+    const gap = 40 / FT / Math.tan(Math.PI / 6) * k, bx = x0 + 10, by = y0 + H - gap * 2 - 24; g.fillStyle = disc; g.beginPath(); g.roundRect(bx, by, 76, gap * 2 + 14, 8); g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke(); g.strokeStyle = '#4b3c33'; g.lineWidth = 1.6; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(bx + 9, by + 7 + i * gap); g.lineTo(bx + 36, by + 7 + i * gap); g.stroke(); } g.font = '700 17px "Barlow Condensed",sans-serif'; g.textAlign = 'left'; g.fillStyle = INK; g.fillText('30°', bx + 44, by + 13 + gap);
+  }
+  tintPanel() {
+    const s = this.tint; $('tint').hidden = !s; if (!s) return; const { q, cells, said: v, end } = s, busy = !q || !!v; $('tint').dataset.grade = end ? end.good ? 'good' : '' : v ? v.good ? 'good' : v.good === false ? 'stop' : 'fair' : '';
+    $('tintAt').textContent = s.head || ''; $('tintHead').textContent = end ? end.title : v ? v.title : 'Color in the wind side'; $('tintText').textContent = end ? end.text : v ? v.text : s.lost ? 'That slope did not load.' : !q ? 'Off to the next slope.' : 'Paint what is steep enough to slide and loaded by this wind. Steep enough: lines as close as the 30° key, or closer.';
+    $('tintList').hidden = !v || !!end; $('tintList').replaceChildren(...(v && !end ? v.rows : []).map(r => { const li = document.createElement('li'); li.dataset.k = r.kind; li.textContent = r.text; return li; })); $('tintNote').replaceChildren(...(s.note || []));
+    $('tintGo').textContent = s.next || (s.lost ? 'Try again' : 'Check it'); $('tintGo').disabled = !s.lost && !v && !cells?.size; $('tintRub').hidden = $('tintClear').hidden = busy; $('tintRub').setAttribute('aria-pressed', !!s.rub); $('tintClear').disabled = !cells?.size; $('tintShade').hidden = !v || !!end; $('tintShade').setAttribute('aria-pressed', !!s.shade); $('tintLeave').textContent = end ? 'Done' : 'Leave';
+  }
+  // Squares on the map grid as one path. Side by side ones go in together, so dragging stays quick
+  patches(g, list) { const S = whatif.GRID, k = this.k, a = [...list].sort((p, q) => p.z - q.z || p.x - q.x); g.beginPath(); for (let i = 0; i < a.length;) { let j = i + 1; while (j < a.length && a[j].z === a[i].z && a[j].x - a[j - 1].x === S) j++; g.rect((a[i].x - S / 2 + this.t.half) * k, (a[i].z - S / 2) * k, (j - i) * S * k + 0.4, S * k + 0.4); i = j; } }
   // `end` is the summary after the last slope, `note` the small print. main.js fills both in
   stopPanel() {
     const s = this.stop; $('stop').hidden = !s; if (!s) return; const { q, at, said: v, end } = s; $('stop').dataset.grade = end ? end.good ? 'good' : '' : v ? v.good ? 'good' : v.good === false ? 'stop' : 'fair' : '';
@@ -102,8 +139,7 @@ export class PlanMap {
     e.addEventListener('keydown', ev => { const n = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[ev.key]; if (!n || !this.what) return; ev.preventDefault(); ev.stopPropagation(); this.turnWind(this.what.at + n * whatif.STEP); }); e.addEventListener('blur', () => this.letGo(0));
   }
   drawWhat(g, line, X, Z, tag) {
-    const q = this.what, t = this.t, k = this.k, S = whatif.GRID, bad = whatif.suspects(t, q.hill, q.at); g.beginPath();
-    for (let i = 0; i < bad.length;) { let j = i + 1; while (j < bad.length && bad[j].z === bad[i].z && bad[j].x - bad[j - 1].x === S) j++; g.rect(X({ x: bad[i].x - S / 2 }), (bad[i].z - S / 2) * k, (j - i) * S * k + 0.4, S * k + 0.4); i = j; }   // side by side in one piece, so dragging stays quick
+    const q = this.what, t = this.t, k = this.k; this.patches(g, whatif.suspects(t, q.hill, q.at));
     g.fillStyle = '#ffffff80'; g.fill(); g.fillStyle = this.stripes ||= stripes(g); g.fill();
     if (q.line) { line(q.line, '#fff', 10); line(q.line, INK, 7); const set = new Set(whatif.suspects(t, q.list, q.at)); let run = []; for (const p of [...q.list, null]) { if (p && set.has(p)) run.push(p); else { if (run.length > 1) line(run, '#f4c430', 3.5); run = []; } } }
     tag(t.real ? 'Top' : 'Start', X(GATE) + 13, Math.max(16, Z(GATE) + 5)); tag(t.real ? t.meta.end : 'Road', X(GATE), t.length * k - 7, 'center');
@@ -176,7 +212,7 @@ export class PlanMap {
   }
   setMode(m) { this.mode = m; this.meetAt = null; $('mStop').setAttribute('aria-pressed', m === 'stop'); $('mActs').scrollLeft = 0; $('mLook').setAttribute('aria-pressed', m === 'look'); $('mDraw').setAttribute('aria-pressed', m === 'draw'); $('mAlt').setAttribute('aria-pressed', m === 'alt'); $('mUp').setAttribute('aria-pressed', m === 'up'); this.draw(); }
   tap(x, z) {
-    if (this.what) return; if (this.stop) { this.stopTap(x, z); return; } if (this.climbing) return; if (this.site) { this.siteTap(x, z); return; } if (this.idea) { this.pick = spot(this.t, x, z); this.draw(); return; }
+    if (this.what || this.tint) return; if (this.stop) { this.stopTap(x, z); return; } if (this.climbing) return; if (this.site) { this.siteTap(x, z); return; } if (this.idea) { this.pick = spot(this.t, x, z); this.draw(); return; }
     if (this.mode === 'stop' && !this.you) { this.pick = null; this.meetTap(x, z); return; }
     if (this.mode === 'up' && !this.you) { if (addUp(this.t, this.ups, x, z)) this.pick = null; else if (!reached(this.ups)) { $('spot').textContent = 'Tap a little further along your track.'; return; } this.draw(); return; }
     if ((this.mode === 'draw' || this.mode === 'alt') && !this.you) { if (addPoint(this.drawing, x, z, this.t)) this.pick = null; else { $('spot').textContent = 'Lines only go down. Tap below your last point.'; return; } }
@@ -188,9 +224,9 @@ export class PlanMap {
     const k = this.k = w / (this.t.half * 2), h = Math.round(this.t.length * k), d = Math.min(devicePixelRatio || 1, 2);
     for (const c of [this.base, this.top]) { c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.height = h + 'px'; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
     const g = this.base.getContext('2d'), t = this.t, job = ++this.job, nx = this.t.half * 2 / CELL, nz = Math.floor(this.t.length / CELL), o = this.t.half / CELL, px = CELL * k;
-    const pic = this.photo && t.real && t.meta.photo ? this.getPhoto(t.meta.id) : null; if (pic && !pic.complete) { pic.onload = () => { if (this.photo) this.paint(); }; }
+    const pic = this.photo && !this.tint && t.real && t.meta.photo ? this.getPhoto(t.meta.id) : null; if (pic && !pic.complete) { pic.onload = () => { if (this.photo) this.paint(); }; }
     const usePic = pic?.complete && pic.naturalWidth;
-    g.fillStyle = '#eef3fc'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+    g.fillStyle = '#eef3fc'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; const shade = this.tint ? this.tint.shade : this.shade;
     const D = datum(t), step = 40 / FT, zero = D.h, rows = 24; let j0 = 0; const labels = [];
     // Drawn a strip at a time so the page never locks up
     const strip = () => {
@@ -201,7 +237,7 @@ export class PlanMap {
           const a = t.node(i - o, j), b = t.node(i + 1 - o, j), c = t.node(i - o, j + 1), e = t.node(i + 1 - o, j + 1);
           const gx = (b + e - a - c) / (2 * CELL), gz = (c + e - a - b) / (2 * CELL), s = t.slopeOf({ x: gx, z: gz }), l = 1 / Math.hypot(1, gx, gz);
           const lit = Math.max(0, Math.min(1, 0.62 + 0.55 * (gx * 0.55 + 0.5 + gz * 0.42) * l)); let R = 236 * lit + 10, G = 242 * lit + 8, B = 251 * lit + 4;
-          const q = this.shade ? BAND[band(s)] : ''; if (q) { const m = 0.62; R = R * (1 - m) + parseInt(q.slice(1, 3), 16) * m; G = G * (1 - m) + parseInt(q.slice(3, 5), 16) * m; B = B * (1 - m) + parseInt(q.slice(5, 7), 16) * m; }
+          const q = shade ? BAND[band(s)] : ''; if (q) { const m = 0.62; R = R * (1 - m) + parseInt(q.slice(1, 3), 16) * m; G = G * (1 - m) + parseInt(q.slice(3, 5), 16) * m; B = B * (1 - m) + parseInt(q.slice(5, 7), 16) * m; }
           if (usePic && q) { R = parseInt(q.slice(1, 3), 16); G = parseInt(q.slice(3, 5), 16); B = parseInt(q.slice(5, 7), 16); }
           img.data.set([R, G, B, usePic ? (q ? 105 : 0) : 255], ((j - j0) * nx + i) * 4);
           // Contours by marching squares
@@ -216,14 +252,14 @@ export class PlanMap {
         const buf = document.createElement('canvas'); buf.width = nx; buf.height = j1 - j0; buf.getContext('2d').putImageData(img, 0, 0);
         if (usePic) { const m = t.meta; g.drawImage(pic, (m.half - t.half) / 2, (m.pre + j0 * CELL) / 2, t.half, (j1 - j0) * CELL / 2, 0, j0 * px, w, (j1 - j0) * px + 0.6); }
         g.drawImage(buf, 0, j0 * px, w, (j1 - j0) * px + 0.6);
-        g.strokeStyle = usePic ? '#ffffff' : '#4b3c33'; g.globalAlpha = 0.34; g.lineWidth = 0.7; g.stroke(thin); g.globalAlpha = 0.75; g.lineWidth = 1.3; g.stroke(bold); g.globalAlpha = 1;
+        g.strokeStyle = usePic ? '#ffffff' : '#4b3c33'; g.globalAlpha = this.tint ? 0.62 : 0.34; g.lineWidth = this.tint ? 1 : 0.7; g.stroke(thin); g.globalAlpha = 0.75; g.lineWidth = 1.3; g.stroke(bold); g.globalAlpha = 1;
         j0 = j1;
       }
       if (j0 < nz) { requestAnimationFrame(strip); return; }
       const tw = Math.ceil(t.half / 48); for (let x = -tw; x < tw; x++) for (let z = 0; z <= this.t.length / 48; z++) for (const q of t.tile(x, z)) {
         if (usePic) break;
         const X = (q.x + this.t.half) * k, Z = q.z * k;
-        if (t.real) { const r = Math.max(0.8, (1.1 + q.h * 0.06) * k); g.fillStyle = '#2f5a50'; g.globalAlpha = 0.5; g.fillRect(X - r, Z - r, r * 2, r * 2); continue; }
+        if (t.real) { const r = Math.max(0.8, (1.1 + q.h * 0.06) * k); g.fillStyle = '#2f5a50'; g.globalAlpha = this.tint ? 0.24 : 0.5; g.fillRect(X - r, Z - r, r * 2, r * 2); continue; }
         g.fillStyle = q.rock ? INK : '#2f5a50'; g.globalAlpha = q.rock ? 0.9 : 0.62; g.beginPath();
         if (q.rock) { g.moveTo(X - 2.4, Z + 2); g.lineTo(X, Z - 2.4); g.lineTo(X + 2.4, Z + 2); } else g.arc(X, Z, Math.max(1.1, k * 2), 0, 7); g.fill();
       }
@@ -236,12 +272,12 @@ export class PlanMap {
     delete this.base.dataset.ready; strip(); this.draw();
   }
   draw() {
-    if (this.t && !this.stop && !this.what && !this.you && !this.climbing && !(this.past && this.pts.length < 2 && this.ups.length < 2)) this.save?.(this.t, this.pts, this.ups, this.alt, this.meets);
+    if (this.t && !this.stop && !this.tint && !this.what && !this.you && !this.climbing && !(this.past && this.pts.length < 2 && this.ups.length < 2)) this.save?.(this.t, this.pts, this.ups, this.alt, this.meets);
     if (!this.k) return; const g = this.top.getContext('2d'), k = this.k, X = p => (p.x + this.t.half) * k, Z = p => p.z * k;
     g.clearRect(0, 0, this.w, this.t.length * k); g.lineJoin = g.lineCap = 'round';
     const line = (pts, c, w, dash = []) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p), Z(p)) : g.moveTo(X(p), Z(p))); g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
     const tag = (s, x, y, a = 'left') => { g.font = '700 16px "Barlow Condensed",sans-serif'; g.textAlign = a; g.lineWidth = 4; g.strokeStyle = '#f3f7ff'; g.strokeText(s, x, y); g.fillStyle = INK; g.fillText(s, x, y); };
-    if (this.stop) { this.drawStop(g, line, X, Z, tag); this.panel(); return; } if (this.what) { this.drawWhat(g, line, X, Z, tag); this.panel(); return; }
+    if (this.stop) { this.drawStop(g, line, X, Z, tag); this.panel(); return; } if (this.tint) { this.drawTint(g, line, X, Z, tag); this.panel(); return; } if (this.what) { this.drawWhat(g, line, X, Z, tag); this.panel(); return; }
     for (const q of safeSpots(this.t)) { g.beginPath(); g.arc(X(q), Z(q), Math.max(8, RADIUS * k), 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); }
     if (this.parts) for (const p of this.parts) { line(p, '#fff', 8.5); line(p, '#d8432a', 5, [0.1, 8]); }
     if (this.past && !this.you) this.drawPast(g, line, X, Z);
@@ -275,7 +311,7 @@ export class PlanMap {
   }
   // What a slide on each suspect stretch would run into, for the line in hand. Worked out once until the line changes
   get under() {
-    const pts = this.mode === 'alt' && this.alt.length > 1 ? this.alt : this.pts; if (pts.length < 2 || this.you || this.climbing || this.site || this.stop || this.what || this.idea || this.mode === 'up' || this.mode === 'stop' || this.past && !this.past.on) return null;
+    const pts = this.mode === 'alt' && this.alt.length > 1 ? this.alt : this.pts; if (pts.length < 2 || this.you || this.climbing || this.site || this.stop || this.tint || this.what || this.idea || this.mode === 'up' || this.mode === 'stop' || this.past && !this.past.on) return null;
     const key = JSON.stringify(pts), u = this.underMemo; if (u?.t === this.t && u.key === key) return u.all; const all = below(this.t, pts); this.underMemo = { t: this.t, key, all }; return all;
   }
   // A dotted trail down the fall line from each one, a badge where it ends, and the word beside it when there is room
@@ -308,12 +344,12 @@ export class PlanMap {
   // The second row of tools slides sideways on a phone. It fades at the edge while there is more to see
   fade() { const e = $('mActs'); requestAnimationFrame(() => e.classList.toggle('more', e.scrollWidth - e.clientWidth - e.scrollLeft > 6)); }
   panel() {
-    if (this.mode === 'stop' && !this.carried) { this.setMode('look'); return; } this.stopPanel(); this.whatPanel(); this.meetPanel(); this.pastPanel(); this.sitePanel(); this.fade(); $('lineBelow').textContent = belowText(this.under || []);
+    if (this.mode === 'stop' && !this.carried) { this.setMode('look'); return; } this.stopPanel(); this.tintPanel(); this.whatPanel(); this.meetPanel(); this.pastPanel(); this.sitePanel(); this.fade(); $('lineBelow').textContent = belowText(this.under || []);
     const n = v => Math.round(v).toLocaleString(), p = this.pick, on = this.pts.length > 1, el = $('spot');
-    const real = this.t.real, up = reached(this.ups), busy = !!this.climbing || !!this.idea || !!this.site || !!this.stop || !!this.what;
+    const real = this.t.real, up = reached(this.ups), busy = !!this.climbing || !!this.idea || !!this.site || !!this.stop || !!this.tint || !!this.what;
     $('mapEnd').textContent = this.you ? 'Keep skiing' : up ? 'Start the climb' : on ? (real ? 'Skip the climb' : 'Ski this line') : real ? 'Ski without a plan' : 'Duck the gate';
     for (const id of ['mLook', 'mDraw', 'mUndo', 'mUp']) $(id).hidden = !!this.you || busy || (id === 'mUp' && !real); $('mAlt').hidden = !!this.you || busy || !real || !(on || this.alt.length > 1); $('mStop').hidden = !!this.you || busy || !real || !this.carried; $('mStop').textContent = this.stops.length ? `Stops: ${this.stops.length}` : 'Plan stops'; $('mUndo').hidden ||= this.mode === 'stop'; $('mAuto').hidden = this.mode !== 'up' || !!this.you || busy; $('mPhoto').hidden = !real; $('mPit').hidden = busy; $('mGlass').hidden = !real || !!this.you || busy; $('glassGo').hidden = !!this.seen?.has(this.seed); $('mWind').hidden = !real || !!this.you || busy; $('mGpx').hidden = !real || !!this.you || busy; $('trk').hidden = !this.parts || !!this.you || busy || this.mode !== 'look'; $('mapEnd').hidden = $('mapBack').hidden = busy; $('mapQuick').hidden = busy || !!this.you || !up || !real; this.times(up && real && !this.you && !busy && !document.body.dataset.guide);
-    $('mUndo').disabled = this.drawing.length < 2; if (this.climbing || this.site || this.stop || this.what) { $('lineBox').hidden = true; if (this.site || this.stop || this.what) el.textContent = ''; return; }
+    $('mUndo').disabled = this.drawing.length < 2; if (this.climbing || this.site || this.stop || this.tint || this.what) { $('lineBox').hidden = true; if (this.site || this.stop || this.tint || this.what) el.textContent = ''; return; }
     if (p) { el.replaceChildren(); const b = document.createElement('b'); b.textContent = `${this.you && p.x === this.you.x ? 'You are on ' : ''}${Math.round(p.slope)}°, facing ${p.aspect}`; const s = document.createElement('span'); s.textContent = ` at ${n(p.ft)} ft. ${p.wet ? 'Steep, and the sun has soaked it. Suspect.' : p.old ? `Steep enough, and ${weekday(this.t.old.day)}'s wind loaded it. Suspect.` : p.suspect ? 'Steep enough and on the loaded side. Suspect.' : p.slope < 27 ? 'Too gentle to slide by itself. Check what is above.' : p.slope < 30 ? 'Just under slide angle.' : p.slope > 50 ? 'Cliff.' : p.cover > 0.55 ? 'Slide angle, but in thick trees.' : 'Slide angle, but on the scoured side.'}`; if (p.sun != null) s.textContent += this.you && p.x === this.you.x ? ` ${SURFACE[this.t.snow(p.x, p.z)]}.` : p.sun ? ` ${p.sun} ${p.sun === 1 ? 'hour' : 'hours'} of sun on it by ${clock(this.t.hour)}.` : ` No sun on it yet at ${clock(this.t.hour)}.`; el.append(b, s); }
     else if (this.mode === 'stop') el.textContent = this.meetAt ? '' : this.stops.length ? this.stops.length < meet.MAX ? 'Tap a stop to read it, or add another beside your line.' : 'Tap a stop to read it, or to take it out.' : `Tap beside your line where you'd stop${this.partner?.() ? ` and wait for ${this.partner()}` : ' and look again'}. Up to four.`;
     else if (this.mode === 'alt') el.textContent = this.alt.length > 1 ? this.backup ? up ? 'Plan B is ready. You choose at the top.' : 'Plan B is ready. Draw a way up too: you choose at the top.' : 'Carry plan B to the bottom.' : 'Draw a mellower line, in case the climb changes your mind.';
@@ -333,18 +369,26 @@ export class PlanMap {
     c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const hs = a.samples.map(s => s.h), lo = Math.min(...hs), hi = Math.max(...hs), bw = w / hs.length;
     a.samples.forEach((s, i) => { const y = 4 + (hi - s.h) / Math.max(1, hi - lo) * (h - 16); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
     const all = Math.round(a.hours * 60) + USUAL.car + USUAL.top, H = Math.floor(all / 60), M = all % 60;
-    $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft in about ${H} h ${M} min, with the changeovers. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}`;
+    $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft${this.covered ? '. You guess how long' : ` in about ${H} h ${M} min, with the changeovers`}. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}`;
   }
   getPhoto(id) { this.pics ||= {}; if (!this.pics[id]) { const p = this.pics[id] = new Image(); p.src = `data/lines/${id}.jpg`; } return this.pics[id]; }
   // Robin's line beside yours, until you have settled on one
   ask(line) { this.setMode('look'); this.idea = line; this.pick = null; this.draw(); }
   get upDone() { return this.t?.real && reached(this.ups); }
   newClimb() { const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave); c.turnBy(this.turn); return (this.lastClimb = c); }
+  // Guess the climb first, if you asked for it in the settings. Until you have, every time that depends on the climb stays covered
+  get covered() { return !!this.guessing && !!this.t?.real && !this.you && this.guess?.seed !== this.seed; }
+  longPanel() {
+    const ask = this.covered, u = this.upSaid, w = this.t.meta.walk || 0, g = !ask && this.guessing && this.guess?.said ? this.guess : null; $('long').hidden = !ask; $('longSaid').hidden = !g; $('times').classList.toggle('asking', ask);
+    if (ask) $('longAsk').textContent = howlong.askText(u, w, this.snowSay?.(this.t.dayInfo)); if (!g) return;
+    const v = howlong.judge(g.said, u); g.was = v.was; $('longTitle').textContent = v.title; $('longText').textContent = v.text; $('longSaid').dataset.good = v.good; $('longNote').textContent = howlong.DEEP;
+    $('longSum').replaceChildren(...[...howlong.parts(u, w, this.pace || 1), { name: 'Car to top', min: v.was, note: '' }].map(p => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = p.name; if (p.note) { const s = document.createElement('small'); s.textContent = p.note; a.append(' ', s); } b.textContent = howlong.span(p.min); d.append(a, b); return d; }));
+  }
   // When you leave the car, and the time you'd turn around whatever happens. Kept until you change the day or the run
   times(on) {
-    $('times').hidden = !on; if (!on) return; const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = new Climb(this.t, this.upSaid, 1, this.leave), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
-    $('leaveBox').hidden = fixed; $('tLeave').value = this.leave; if ($('tTurn').dataset.key !== key) { $('tTurn').dataset.key = key; $('tTurn').replaceChildren(new Option('No set time', 0), ...fits.map(h => new Option(clock(h), h))); } $('tTurn').value = fits.includes(this.turn) ? this.turn : 0; if (!fits.includes(this.turn)) this.turn = 0; $('timeSay').textContent = v.text; $('timeSay').dataset.bad = v.bad;
-    const n = this.note, ok = both && sameplan(n, this.t, o, this.pts, this.backup); $('wordGo').hidden = !both; $('wordGo').dataset.old = !!n && !ok; $('wordGo').textContent = !n ? 'Leave word at home' : ok ? `Word left: worry after ${clock(n.by)}` : 'Your plan changed. Update the note';
+    $('times').hidden = !on; if (!on) return; this.longPanel(); const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = new Climb(this.t, this.upSaid, 1, this.leave), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
+    $('leaveBox').hidden = fixed; $('tLeave').value = this.leave; if ($('tTurn').dataset.key !== key) { $('tTurn').dataset.key = key; $('tTurn').replaceChildren(new Option('No set time', 0), ...fits.map(h => new Option(clock(h), h))); } $('tTurn').value = fits.includes(this.turn) ? this.turn : 0; if (!fits.includes(this.turn)) this.turn = 0; $('timeSay').textContent = v.text; $('timeSay').dataset.bad = v.bad; $('timeSay').hidden = this.covered;
+    const n = this.note, ok = both && sameplan(n, this.t, o, this.pts, this.backup); $('wordGo').hidden = !both || this.covered; $('wordGo').dataset.old = !!n && !ok; $('wordGo').textContent = !n ? 'Leave word at home' : ok ? `Word left: worry after ${clock(n.by)}` : 'Your plan changed. Update the note';
   }
   // Walk the track on the map, in fast time. Stops where there is something to decide. `hike` can be a climb already under way
   climb(done, hike = this.newClimb()) {

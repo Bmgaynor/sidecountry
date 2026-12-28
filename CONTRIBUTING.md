@@ -46,6 +46,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/render.js` | Everything 3D |
 | `js/planmap.js`, `js/plan.js`, `js/tour.js` | The topo map, the climb, and judging the call |
 | `js/climb.js` | The climb: the clock, kick turns, signs and choices, on the map or in 3D |
+| `js/howlong.js` | Guessing how long the climb will take |
 | `js/word.js` | The note you leave at home |
 | `js/days.js` | Turns a past day into a morning brief |
 | `map/`, `js/atlas.js`, `js/runs.js` | The big map, the 3D mountains, ratings and the aspect dial |
@@ -58,6 +59,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |
 | `js/lookback.js` | Looking back up at your tracks from the bottom |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
+| `js/paint.js` | The drill on coloring in the wind side |
 | `js/meet.js` | Planning where you and Robin stop, and Robin holding back until you do |
 | `js/whatif.js` | Turning the wind on the plan map |
 | `js/topcheck.js` | The talk with Robin before you drop in |
