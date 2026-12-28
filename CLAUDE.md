@@ -29,6 +29,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `js/guide.js` the guided first day: which real day, the words for five steps, and when to offer it. Pure, from the brief and map only. `coach()` in `main.js` moves one card between the brief, the map and the end screen. No Lump and no jokes when someone was buried.
 - `js/daily.js` today's day: one past day and run per date, picked by hash so everyone gets the same one, and the streak (`sidecountry.daily`). Pure. The shared text must never hint at the day, the run or what the player did.
 - `js/report.js` trip reports: one dated picture of a finished day, or of two days in a row, drawn on a canvas on the device. Must always carry the game-only warning, and no Lump when someone was caught or buried.
+- `js/season.js` the words and shares for the season picture, from the log alone; `drawSeason` in `report.js` draws it. Good calls first, never points or vertical. Same warning rule as trip reports, and no Lump if any day in the log ended caught or buried. Pure.
 - `js/plan.js` slope, aspect and line maths. Pure. `js/planmap.js` draws the topo map.
 - `js/pace.js` trades sharpness for speed on slow phones. Pure.
 - `js/render.js` Three.js view of a Sim. Ground is built a few rows a frame and trees are readied ahead (`stream`); keep long work out of a single frame. `js/audio.js` synthesised sound. `js/main.js` input, HUD, screens.

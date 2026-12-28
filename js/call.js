@@ -10,7 +10,7 @@ export function side(picks, windFrom) { const l = loadedSides(windFrom); return 
 // What goes in the record: your level, how far off, and whether you had the side
 export const record = (b, level, picks) => ({ l: level, g: b.danger.level, d: step(level, b.danger), s: side(picks, b.windFrom) });
 const PUSH = {
-  water: b => `${b.water.toFixed(1)} in. of water has landed in three days, and water is weight`, blown: b => `${b.obs.air[1]} mph up high with fresh snow to move`,
+  water: b => `the weight of ${b.water.toFixed(1)} in. of water in three days`, blown: b => `${b.obs.air[1]} mph up high with fresh snow to move`,
   rain: () => 'rain fell on the snow yesterday', warm: () => "rain is in today's forecast", due: b => `up to ${b.forecast.day[1]} in. of snow is forecast today`,
 };
 export function whyText(b) { const w = b.danger.why.map(k => PUSH[k](b)); return w.length ? `What moved it: ${list(w)}.` : 'There is little new weight on the snow. Old slab can linger, so the game lands on Low or Moderate.'; }
@@ -42,7 +42,7 @@ export function tallyText(t) {
   return `${t.n} ${t.n === 1 ? 'morning' : 'mornings'} called. ${t.same} level with the game's estimate, ${t.low} too low, ${t.high} too high. You picked the loaded side ${t.side} ${t.side === 1 ? 'time' : 'times'}.${lean}`;
 }
 // The last calls as dots above or below the game's estimate
-export function strip(steps, most = 14) {
+export function strip(steps, most = 11) {
   const s = steps.slice(-most), W = 92 + most * 22, y = d => 45 - Math.max(-2, Math.min(2, d)) * 16;
   return `<svg viewBox="0 0 ${W} 90" role="img" aria-label="Your last ${s.length} calls, oldest first: ${s.map(d => (d ? `${Math.abs(d)} ${d < 0 ? 'low' : 'high'}` : 'level')).join(', ')}"><path d="M84 45H${W}" stroke="#14202e" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/><g font-size="17" font-weight="700" fill="#14202e"><text y="19">Too high</text><text y="51">The game</text><text y="83">Too low</text></g>${s.map((d, i) => `<circle cx="${98 + i * 22}" cy="${y(d)}" r="7.5" fill="${d < 0 ? '#d8432a' : d ? '#f4c430' : '#fff'}" stroke="#14202e" stroke-width="3"/>`).join('')}</svg>`;
 }

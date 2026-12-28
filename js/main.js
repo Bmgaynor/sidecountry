@@ -22,12 +22,13 @@ import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from './goals.js';
 import { better, flat, lookBack } from './second.js';
-import { drawReport, drawTrip, reportText, tripText } from './report.js';
+import { drawReport, drawSeason, drawTrip, reportText, tripText } from './report.js';
 import { carryText, climbNotes, dayNow, grim as endedBadly, jot, judgeBoth, leftover, nextDay, note, noteText, over as tripOver, parse as parseTrip, quietText, start as startTrip, warns, weekday } from './weekend.js';
 import { DAY as FIRST, LITTLE, NEXT, OFFER, STEPS, callSay, drawSay, example, findSay, offered, sides, windSay } from './guide.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay } from './daily.js';
 import { FACE, PULLS, callText, logText, opinion, talkText } from './talk.js';
 import { planText, signs, topText, weighUp } from './planb.js';
+import { seasonText } from './season.js';
 import { MOST, SIDES, TOP, add as addCall, afterText, callSaid, merge as mergeCalls, parse as parseCalls, record, strip, tally as tallyCalls, tallyText } from './call.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
@@ -406,6 +407,7 @@ function endDay(how) {
 // The trip report: a picture of the day, drawn on this device and only sent if you send it
 let trip = null, tripFile = null, tripFrom = 'over', tripJob = 0;
 async function picture(name, alt, mood, draw) {
+  $('report').firstElementChild.textContent = name.includes('season') ? 'Your season' : 'Trip report';
   const c = document.createElement('canvas'), job = ++tripJob, late = () => job !== tripJob; tripFrom = state; setState('report'); $('report').scrollTop = 0; $('tripSay').textContent = 'Drawing it.'; $('tripPic').style.visibility = 'hidden'; $('tripSend').hidden = $('tripSave').hidden = true; tripFile = null; $('tripBack').focus({ preventScroll: true });
   try {
     await Promise.all(['40px "Bagel Fat One"', '500 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '800 40px "Barlow Condensed"'].map(f => document.fonts.load(f))); let pic = null;
@@ -425,6 +427,11 @@ function reportBoth() {
     await Promise.all(q.calls.map(k => st.fetch(k.line))); const ts = q.calls.map((k, i) => new RealTerrain(line(k.line), st.grids[k.line], dayOf(q.days[i]), st.trees[k.line], k.hour || 0, i ? leftover(dayOf(q.days[0])) : null)), w = tripText(q, j, ts, id => line(id)?.name || id); drawTrip(c, ts, { ...w, lump: pic }, set.alt); return w;
   });
 }
+// The whole season on one picture, from the log alone. Lump stays off it if any day ended badly
+function reportSeason() {
+  const have = parseGoals(store.get('goals')), q = seasonText(log(), { runs: st.runs, nameOf: id => st.lines.find(l => l.id === id)?.name || id, goals: [GOALS.filter(g => done(have, g)).length, GOALS.length], calls: tallyCalls(calls()) }); if (!q) return;
+  picture('sidecountry-season.png', w => `${w.name}. ${w.good} ${w.head} ${w.of} ${w.tiles.map(([n, t]) => `${t}: ${n}`).join(', ')}.`, q.grim ? '' : q.good ? 'happy' : 'neutral', (c, pic) => { drawSeason(c, { ...q, lump: pic }, set.alt); return q; });
+}
 function tripSave() { if (!tripFile) return; const a = document.createElement('a'); a.href = URL.createObjectURL(tripFile); a.download = tripFile.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 // Season goals: what is left, and the day each mark was earned
 function goalList() {
@@ -435,7 +442,7 @@ function goalList() {
 }
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
-  $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
+  $('seasonPic').hidden = !seasonText(all); $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
   $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (typeof e.robin === 'string') { const w = document.createElement('small'); w.textContent = e.robin.slice(0, 90); li.append(w); } if (typeof e.both === 'string') { const w = document.createElement('small'); w.textContent = `Two days in a row: ${e.both}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
   const c = tallyCalls(calls()); $('calls').hidden = !c.n; if (c.n) { $('callSum').textContent = tallyText(c); $('callStrip').innerHTML = strip(c.steps); }
   goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
@@ -571,7 +578,7 @@ if (r) {
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); // The lens stays on until you tap it again, so both thumbs are free to turn. On pointerdown, because a second finger never makes a click
   $('bLens').addEventListener('pointerdown', e => { e.preventDefault(); lensLock = !lensLock; }); $('bLens').addEventListener('click', e => { if (!e.detail) lensLock = !lensLock; }); $('bLens').addEventListener('contextmenu', e => e.preventDefault());
-  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
+  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('seasonPic').onclick = reportSeason; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false);
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };

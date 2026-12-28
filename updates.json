@@ -1,9 +1,22 @@
 {
   "next": [
-    "Your season in one picture",
-    "More polish and speed on phones"
+    "More polish and speed on phones",
+    "Whatever Bradley adds to the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-28T00:41:00Z",
+      "version": "0.45",
+      "title": "Your season in one picture",
+      "done": [
+        "The season log makes one picture of everything you've done, to save or send",
+        "Good calls come first. No points, no vertical",
+        "See how your calls held up month by month, and how often turning around was right",
+        "A compass of the ways your runs faced, and the runs you go back to",
+        "Drawn on your device, and always marked as a game with past days",
+        "With larger text on, the start buttons fit on one line on small phones"
+      ]
+    },
     {
       "time": "2026-12-28T00:28:00Z",
       "version": "0.44",

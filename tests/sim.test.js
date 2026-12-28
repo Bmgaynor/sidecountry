@@ -28,6 +28,7 @@ import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
 import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, sides, windSay } from '../js/guide.js';
 import { add as addCall, callSaid, merge as mergeCalls, parse as parseCalls, record, side, step, strip, tally as tallyCalls, tallyText, whyText } from '../js/call.js';
+import { clean as cleanLog, faced, months, seasonText } from '../js/season.js';
 import { planText, signs, topText, weighUp } from '../js/planb.js';
 import { GAP, PULLS, WORRY, callText, logText, opinion, route, talkText } from '../js/talk.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay, streak } from '../js/daily.js';
@@ -587,4 +588,12 @@ test('calling the danger: what moved the estimate is in the brief, quiet days ar
   const r = { l: 2, g: 3, d: -1, s: 'yes' }; let q = addCall({}, '2026-01-02', r); assert.equal(addCall(q, '2026-01-02', { ...r, l: 3, d: 0 }), q, 'only the first call counts'); q = addCall(q, '2025-01-01', 0); assert.equal(addCall(q, '2025-01-01', r), q, 'an answer you looked at cannot be called');
   assert.deepEqual(parseCalls(JSON.stringify(q)), q); for (const x of [null, '', '[]', '7', '{"x":1}', '{"2026-01-02":{"l":9,"g":3,"d":0,"s":"yes"}}', '{"2026-01-02":{"l":2,"g":3,"d":"<b>","s":"yes"}}']) assert.deepEqual(parseCalls(x), {}); assert.deepEqual(mergeCalls(q, { '2026-01-02': 0, '2024-12-12': r }), { ...q, '2024-12-12': r });
   const all = Object.fromEntries([-1, -1, 0, 0, 1, -1].map((d, i) => [`2026-01-0${i + 1}`, { ...r, d }])), t = tallyCalls(all); assert.deepEqual([t.n, t.same, t.low, t.high, t.side], [6, 2, 3, 1, 6]); assert.match(tallyText(t), /lean low/); assert.doesNotMatch(tallyText(tallyCalls({ a: r })), /lean/); assert.equal(tallyText(tallyCalls({ a: 0 })), ''); assert.equal(strip(t.steps).match(/<circle/g).length, 6);
+});
+test('the season picture: good calls first, no points, always marked as a game, and a strange log cannot break it', () => {
+  const e = (day, line, how, good) => ({ day, line, how, good, title: 'x' }), runs = json('map/runs.json').runs, log = [e('2025-01-04', 'skyline', 'road', true), e('2025-12-26', 'skyline', 'road', false), e('2025-12-27', 'yodelin', 'turned', true), e('2026-04-02', 'yodelin', 'home', null)];
+  const q = seasonText([...log, null, { day: 'x' }, e('2025-01-04', 'skyline', 'flew', true), e('2025-99-99', 'skyline', 'road', true)], { runs, nameOf: id => id.toUpperCase(), goals: [2, 6], calls: { n: 1, same: 1, low: 0, high: 0 } });
+  assert.deepEqual([q.n, q.good, q.head, q.grim], [4, 2, 'good calls', false]); assert.match(q.of, /out of 4 days. 1 to learn from/); assert.deepEqual(q.tiles.map(t => t[0]), [2, 1, 1]); assert.deepEqual(q.months.map(m => m.name), ['Dec', 'Jan', 'Apr'], 'in the order a winter goes'); assert.deepEqual(q.months[0], { name: 'Dec', good: 1, fine: 0, learn: 1 });
+  assert.match(q.under, /Past days, Jan 2025 to Apr 2026/); assert.equal(q.back, 'You turned around or stayed home on 2 days. 1 turned out dangerous.'); assert.deepEqual(q.top, [['SKYLINE', 2]], 'only runs that were skied'); assert.match(q.warn, /Game only. Not for trip planning/); assert.doesNotMatch(JSON.stringify(q), /points|vertical|score/i); assert.equal(q.notes.length, 2);
+  const f = faced(log, runs); assert.ok(Math.abs(f.reduce((a, b) => a + b, 0) - 1) < 1e-9); assert.equal(faced([log[3]], runs), null); assert.equal(faced([e('2025-01-04', 'gone', 'road', true)], runs), null);
+  const g = seasonText([...log, e('2026-01-02', 'skyline', 'buried', false)], { runs }); assert.ok(g.grim); assert.deepEqual(g.tiles[3], [1, 'Caught or buried']); for (const x of [null, {}, [], [7]]) assert.equal(seasonText(x), null); assert.equal(cleanLog('no').length, 0); assert.deepEqual(months([]), []);
 });

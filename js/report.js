@@ -91,3 +91,23 @@ export function drawTrip(c, ts, what, alt = false, H = 1700) {
   y = low + 62; if (what.notes.length) { g.fillStyle = INK; font(38, FAT); g.fillText(`Noticed on ${what.first}`, M, y); y += 20; for (const n of what.notes) { font(30); const l = wrap(n.text, W - M * 2 - 48, size), h = 26 + l.length * 36; card(M, y, W - M * 2, h, n.bad ? '#f4c430' : '#fff', 22); g.fillStyle = INK; l.forEach((s, i) => g.fillText(s, M + 24, y + 42 + i * 36)); y += h + 10; } y += 24; } else y -= 28;
   const fit = Math.round(ruling(b, y, what) + 144); small(b, H, what.warn); if (H === 1700 && fit !== H) drawTrip(c, ts, what, alt, fit);
 }
+// what: seasonText()'s answer plus { lump }. Good calls first, then what the days were, month by month, and which way the skiing faced
+export function drawSeason(c, what, alt = false, H = 1500) {
+  const YES = alt ? '#2f62c9' : '#5fb85b', LEARN = alt ? '#f4c430' : '#d8432a';
+  c.width = W; c.height = H; const b = brush(c), { g, font, size, say, card } = b, wide = W - M * 2, head = (t, x, y) => { g.fillStyle = INK; font(40, FAT); g.fillText(t, x, y); }; banner(b, H, what.name, what.under);
+  let y = 250; card(M, y, wide, 210, what.good ? '#cfe8c9' : '#fff'); g.fillStyle = INK; font(170, FAT); g.fillText(what.good, M + 36, y + 160); const nx = M + 36 + size(String(what.good)) + 34; font(66, FAT); g.fillText(what.head, nx, y + 100); font(36, COND, 700); g.fillText(what.of, nx, y + 154); if (what.lump) g.drawImage(what.lump, W - M - 200, y + 30, 170, 170 * what.lump.height / what.lump.width); y += 234;
+  const k = what.tiles.length, tw = (wide - 20 * (k - 1)) / k; what.tiles.forEach(([n, t], i) => { const x = M + i * (tw + 20); card(x, y, tw, 132, '#fff', 26); g.fillStyle = INK; font(62, FAT); g.fillText(n, x + 26, y + 68); font(30, COND, 700); g.fillText(t, x + 26, y + 108); }); y += 132;
+  if (what.back) { font(32); g.fillStyle = INK; y = say(what.back, M, y + 46, wide, 38, 3) - 30; } y += 62;
+  // Month by month: one block a day, good calls at the bottom
+  head('How the calls held up', M, y); const most = Math.max(...what.months.map(m => m.good + m.fine + m.learn)), bh = Math.min(34, 230 / most), tall = most * bh, step = Math.min(150, wide / what.months.length), base = y + 44 + tall; font(30, COND, 700);
+  what.months.forEach((m, i) => { let q = base; const x = M + i * step, bw = step - 26; for (const [n, col] of [[m.good, YES], [m.fine, '#fff'], [m.learn, LEARN]]) for (let j = 0; j < n; j++) { q -= bh; card(x, q, bw, Math.max(1, bh - Math.min(5, bh * 0.25)), col, Math.min(8, bh / 4)); } g.fillStyle = INK; g.textAlign = 'center'; g.fillText(m.name, x + bw / 2, base + 34); g.textAlign = 'left'; });
+  y = base + 78; font(28); let x = M; for (const [t, col] of [['Good call', YES], ['Would have gone', '#fff'], ['To learn from', LEARN]]) { card(x, y - 22, 26, 26, col, 7); g.fillStyle = INK; g.fillText(t, x + 38, y); x += size(t) + 78; } y += 74;
+  // Which way it faced, and where
+  if (what.faces) {
+    head('Ways the runs faced', M, y); const R = 128, cx = M + 180, cy = y + 196, big = Math.max(...what.faces); card(cx - R, cy - R, R * 2, R * 2, '#fff', R);
+    what.faces.forEach((v, i) => { if (v < 0.01) return; const a = (i * 45 - 90) * Math.PI / 180, r = R * Math.sqrt(v / big); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r, a - 0.36, a + 0.36); g.closePath(); g.fillStyle = INK; g.fill(); }); g.fillStyle = '#34507a'; font(32, COND, 800); g.textAlign = 'center'; [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]].forEach(([t, u, v]) => g.fillText(t, cx + u * (R + 24), cy + v * (R + 24) + 11)); g.textAlign = 'left';
+    const lx = 520, lw = W - M - lx; head('Runs', lx, y); let q = y + 54; for (const [name, n] of what.top) { const t = n > 1 ? `×${n}` : ''; font(34, COND, 800); const nw = size(t); g.fillStyle = INK; g.fillText(t, W - M - nw, q); let s = 36; do font(--s, COND, 700); while (size(name) > lw - nw - 20); g.fillText(name, lx, q); q += 48; } if (what.more) { g.fillStyle = '#34507a'; font(30); g.fillText(`and ${what.more} more`, lx, q); q += 48; } y = Math.max(cy + R + 60, q) + 34;
+  }
+  g.fillStyle = INK; font(32); for (const t of what.notes) y = say(t, M, y, wide, 38, 3) + 10;
+  const fit = Math.round(y + 96); small(b, H, what.warn); if (H === 1500 && fit !== H) drawSeason(c, what, alt, fit);
+}
