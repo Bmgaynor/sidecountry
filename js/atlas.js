@@ -1,6 +1,6 @@
 // The map page: Stevens to Snoqualmie from above, then one mountain in 3D to pick a run from.
 import * as THREE from '../vendor/three.min.js';
-import { COMPASS, compass, parseForecast, read } from './days.js';
+import { COMPASS, compass, parseForecast, playable, read } from './days.js';
 import { bugLink } from './version.js';
 import { lump } from './lump.js';
 import { dial, facing, RATING, versus, versusText, weighText } from './runs.js';
@@ -11,14 +11,19 @@ import { BANDS, parse } from './settings.js';
 import { clock } from './tour.js';
 const $ = id => document.getElementById(id), n = v => Math.round(v).toLocaleString('en-US'), el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 const get = async (u, k = 'json') => { const r = await fetch('../data/' + u); if (!r.ok) throw new Error(u); return r[k](); };
-const ask = new URLSearchParams(location.search), day = /^\d{4}-\d\d-\d\d$/.test(ask.get('day') || '') ? ask.get('day') : '';
+const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const ask = new URLSearchParams(location.search); let day = /^\d{4}-\d\d-\d\d$/.test(ask.get('day') || '') ? ask.get('day') : '';
 let alt = false; try { alt = parse(localStorage.getItem('sidecountry.settings')).alt; } catch { /* private mode */ } document.body.classList.toggle('alt', alt); const BAND = (alt ? BANDS.alt : BANDS.stock).slice(1).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
 const [data, over, lines] = await Promise.all([get('map/runs.json'), get('map/overview.json'), get('lines.json')]); const line = id => lines.find(l => l.id === id);
 let today = null, sky = null, times = { list: [] }, hour = 0;
 if (day) try {
-  const [s, w, o] = await Promise.all([get('snotel-791.json'), get('nws-stevens.json').catch(() => ({ days: {} })), get('obs-stevens.json').catch(() => ({ days: {} }))]); let mine = 0; try { mine = +localStorage.getItem('sidecountry.rating.' + day) || 0; } catch { /* private mode */ }
-  today = read(s.days, day, mine, w.days[day], o.days[day]); sky = weather(today); times = dropTimes(today, sky); if (times.list.length) hour = nearestTime(times.list, Math.min(24, Math.max(0, +ask.get('at') || (times.corn ? 10 : 0)))); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
-} catch { today = sky = null; times = { list: [] }; }
+  const [s, w, o] = await Promise.all([get('snotel-791.json'), get('nws-stevens.json').catch(() => ({ days: {} })), get('obs-stevens.json').catch(() => ({ days: {} }))]);
+  if (!playable(s.days, iso()).includes(day)) day = '';
+  else {
+    let mine = 0; try { mine = +localStorage.getItem('sidecountry.rating.' + day) || 0; } catch { /* private mode */ }
+    today = read(s.days, day, mine, w.days[day], o.days[day]); sky = weather(today); times = dropTimes(today, sky); if (times.list.length) hour = nearestTime(times.list, Math.min(24, Math.max(0, +ask.get('at') || (times.corn ? 10 : 0)))); $('day').hidden = false; $('day').textContent = `Planning ${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'))}: ${today.danger.name}, wind from the ${compass(today.windFrom)}`;
+  }
+} catch { day = ''; today = sky = null; times = { list: [] }; }
 const wind = today ? today.windFrom : null, at = () => (day ? `day=${day}${hour ? `&at=${+hour.toFixed(1)}` : ''}` : ''), play = id => `../index.html?line=${id}${day ? '&' + at() : ''}`;
 const homes = [...document.querySelectorAll('.nav a[href="../index.html"]')], relink = () => { for (const a of homes) a.href = `../index.html${day ? '?' + at() : ''}`; }; relink();
 
@@ -41,20 +46,21 @@ function overview() {
 const about = a => `Off ${a.road}. ${a.at && a.at !== a.name ? `Around ${a.at}. ` : ''}Tops out near ${n(a.highFt)} ft, and ${Math.round(a.steep * 100)}% of the ground is 30° or steeper.`;
 
 // One mountain
-let gl, scene, cam, mesh, M, run, turn = { az: 0, el: 26, r: 4300, to: null }, grid, side, tex = null, light, shade = null, heights, slopeOn = false, leeOn = false, runs = {}, want = 0, base = 0;
+let gl, scene, cam, mesh, M, run, turn = { az: 0, el: 26, r: 4300, to: null }, grid, side, tex = null, light, shade = null, heights, slopeOn = false, leeOn = false, runs = {}, want = 0, base = 0, loadId = 0;
 const HT = (x, y) => { const f = (x + M.half) / 10, g = (M.half - y) / 10, i = Math.min(side - 2, Math.max(0, Math.floor(f))), j = Math.min(side - 2, Math.max(0, Math.floor(g))), a = Math.min(1, Math.max(0, f - i)), b = Math.min(1, Math.max(0, g - j)), h = (u, v) => grid[v * side + u] / 10; return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
 const slopeAt = (x, y, e = 12) => { const gx = (HT(x + e, y) - HT(x - e, y)) / (2 * e), gy = (HT(x, y + e) - HT(x, y - e)) / (2 * e); return { x: gx, z: -gy, slope: Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI, faces: compass(Math.atan2(-gx, -gy) * 180 / Math.PI) }; };
 // The mountain's own name is already in the title
 const short = i => { const s = line(i).name.replace(new RegExp(`^(${M.name.split(' ').join('|')}) `), ''); return s[0].toUpperCase() + s.slice(1); };
 async function mountain(id, pick) {
+  wipe(); const mine = ++loadId;
   M = data.mountains.find(m => m.id === id); $('all').hidden = true; $('one').hidden = false; document.title = `${M.name}: Sidecountry`; $('mName').textContent = M.name; $('mBlurb').textContent = M.blurb; $('read').textContent = '';
-  $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', short(i), 'btn'); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; })); $('tags').replaceChildren();
-  runs = {}; run = null; choose(M.lines.includes(pick) ? pick : M.lines[0], true); if (!('ontouchstart' in window)) $('mName').scrollIntoView({ block: 'nearest' }); else scrollTo(0, 0);
-  const mine = M; let img;
-  try { [grid, img] = await Promise.all([get(`map/${id}.u16`, 'arrayBuffer').then(b => new Uint16Array(b)), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `../data/map/${id}.jpg`; })]); } catch { $('read').textContent = 'The mountain did not load. The runs below still work.'; return; }
-  if (M !== mine) return; side = Math.round(Math.sqrt(grid.length));
+  $('picks').replaceChildren(...M.lines.map(i => { const b = el('button', short(i), 'btn'); b.type = 'button'; b.dataset.run = i; b.onclick = () => choose(i); return b; }));
+  run = null; choose(M.lines.includes(pick) ? pick : M.lines[0], true); if (!('ontouchstart' in window)) $('mName').scrollIntoView({ block: 'nearest' }); else scrollTo(0, 0);
+  let g, img;
+  try { [g, img] = await Promise.all([get(`map/${id}.u16`, 'arrayBuffer').then(b => new Uint16Array(b)), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `../data/map/${id}.jpg`; })]); } catch { if (mine === loadId) $('read').textContent = 'The mountain did not load. The runs below still work.'; return; }
+  if (mine !== loadId || !M) return; grid = g; side = Math.round(Math.sqrt(grid.length));
   try { if (!gl) start(); } catch { $('read').textContent = 'No 3D here. Pick a run below.'; return; }
-  if (scene) wipe(); scene = new THREE.Scene(); light = { all: new THREE.AmbientLight(), sun: new THREE.DirectionalLight() }; scene.add(light.all, light.sun);
+  scene = new THREE.Scene(); light = { all: new THREE.AmbientLight(), sun: new THREE.DirectionalLight() }; scene.add(light.all, light.sun);
   let lo = 1e9; for (const v of grid) lo = Math.min(lo, v); base = lo / 10;
   const geo = new THREE.PlaneGeometry(M.half * 2, M.half * 2, side - 1, side - 1); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, grid[i] / 10 - base); geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3));
   heights = Float32Array.from(grid, v => v / 10); tex = img; mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: canvasTex(), vertexColors: true })); scene.add(mesh); shine(); scene.add(skirt());
@@ -66,7 +72,11 @@ async function mountain(id, pick) {
   choose(run, true); turn.az = turn.to ?? turn.az; size(); $('stage').dataset.ready = id;
 }
 // Free the last mountain's memory. Phones have little of it
-function wipe() { scene.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); scene = null; }
+function wipe() {
+  loadId++; if (want) { cancelAnimationFrame(want); want = 0; }
+  if (scene) scene.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+  scene = mesh = heights = grid = tex = shade = null; runs = {}; turn.to = null; $('tags').replaceChildren(); delete $('stage').dataset.ready; gl?.clear();
+}
 // The photo-like snow, with slope color and the loaded side laid over it
 function canvasTex() {
   const c = document.createElement('canvas'), S = c.width = c.height = 1280, g = c.getContext('2d'); g.drawImage(tex, 0, 0, S, S);
@@ -91,7 +101,7 @@ function shine() {
   shade = clear ? sunlit(heights, side, 10, s.bearing, s.high) : null; for (let i = 0; i < c.count; i++) { const k = shade ? 1 - (1 - shade[i]) * clear : 1; c.setXYZ(i, 0.5 + 0.5 * k, 0.58 + 0.42 * k, 0.78 + 0.22 * k); } c.needsUpdate = true;
   $('stage').dataset.sky = !s ? '' : hour > 14 ? 'dusk' : sky.cloud > 0.7 ? 'grey' : ''; $('sunSay').textContent = !s ? 'Open this map from a day in the game to see its sun and wind.' : clear < 0.3 ? 'Cloud in the forecast, so no sun or shadows to read.' : `Sun from the ${compass(s.bearing)}, ${Math.round(s.high)}° up at ${clock(Math.round((hour || 10) * 4) / 4)}.`; draw();
 }
-const shadeAt = (x, z) => shade?.[Math.round((z + M.half) / 10) * side + Math.round((x + M.half) / 10)] ?? 1;
+const shadeAt = (x, z) => { if (!shade) return 1; const i = Math.min(side - 1, Math.max(0, Math.round((x + M.half) / 10))), j = Math.min(side - 1, Math.max(0, Math.round((z + M.half) / 10))); return shade[j * side + i] ?? 1; };
 // Cut the mountain out like a block of cake
 function skirt() {
   const v = [], ix = [], H = M.half, ring = []; for (let i = 0; i < side; i++) ring.push([i, 0]); for (let j = 1; j < side; j++) ring.push([side - 1, j]); for (let i = side - 2; i >= 0; i--) ring.push([i, side - 1]); for (let j = side - 2; j >= 0; j--) ring.push([0, j]);
@@ -101,32 +111,45 @@ function skirt() {
 function start() {
   gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); cam = new THREE.PerspectiveCamera(38, 1, 50, 20000);
   const c = $('gl'), P = new Map(); let moved = 0, gap = 0;
-  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) moved = 0; turn.to = null; gap = 0; });
+  c.addEventListener('pointerdown', e => { try { c.setPointerCapture(e.pointerId); } catch {} P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) moved = 0; turn.to = null; gap = 0; });
   c.addEventListener('pointermove', e => {
     const a = P.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy);
-    if (P.size === 2) { const [u, v] = [...P.values()], d = Math.hypot(u[0] - v[0], u[1] - v[1]); if (gap) turn.r = Math.min(7000, Math.max(1500, turn.r * gap / d)); gap = d; } else { turn.az = turn.az - dx * 0.35; turn.el = Math.min(80, Math.max(10, turn.el + dy * 0.25)); } draw();
+    if (P.size === 2) { const [u, v] = [...P.values()], d = Math.hypot(u[0] - v[0], u[1] - v[1]); if (gap > 0 && d > 0) turn.r = Math.min(7000, Math.max(1500, turn.r * gap / d)); gap = d; } else { turn.az = turn.az - dx * 0.35; turn.el = Math.min(80, Math.max(10, turn.el + dy * 0.25)); } draw();
   });
-  const up = e => { if (P.delete(e.pointerId) && e.type === 'pointerup' && moved < 8 && !P.size) tap(e); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-  c.addEventListener('wheel', e => { e.preventDefault(); turn.r = Math.min(7000, Math.max(1500, turn.r * (1 + e.deltaY * 0.001))); draw(); }, { passive: false }); new ResizeObserver(size).observe($('stage'));
+  const up = e => { if (P.delete(e.pointerId) && e.type === 'pointerup' && moved < 8 && !P.size) tap(e); if (P.size < 2) gap = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('lostpointercapture', up);
+  c.addEventListener('wheel', e => { e.preventDefault(); turn.r = Math.min(7000, Math.max(1500, turn.r * (1 + e.deltaY * 0.001))); draw(); }, { passive: false });
+  c.addEventListener('keydown', e => {
+    if (!scene || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'ArrowLeft') turn.az += 12; else if (k === 'ArrowRight') turn.az -= 12;
+    else if (k === 'ArrowUp') turn.el = Math.min(80, turn.el + 8); else if (k === 'ArrowDown') turn.el = Math.max(10, turn.el - 8);
+    else if (k === '+' || k === '=') turn.r = Math.max(1500, turn.r * 0.85); else if (k === '-' || k === '_') turn.r = Math.min(7000, turn.r / 0.85);
+    else return;
+    turn.to = null; e.preventDefault(); draw();
+  });
+  new ResizeObserver(size).observe($('stage'));
 }
 const project = v => { const q = v.clone().project(cam), b = $('stage'); return [(q.x + 1) / 2 * b.clientWidth, (1 - q.y) / 2 * b.clientHeight]; };
 function tap(e) {
-  const b = $('stage').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = 26, hit = null;
-  for (const i of M.lines) if (!runs[i].tag.classList.contains('behind')) for (const p of runs[i].c.getPoints(40)) { const q = project(p), d = Math.hypot(q[0] - x, q[1] - y); if (d < best) { best = d; hit = i; } }
+  if (!scene || !mesh || !M) return;
+  const b = $('stage').getBoundingClientRect(); if (!b.width || !b.height) return;
+  const x = e.clientX - b.left, y = e.clientY - b.top; let best = 26, hit = null;
+  for (const i of M.lines) { const u = runs[i]; if (!u || u.tag.classList.contains('behind')) continue; for (const p of u.c.getPoints(40)) { const q = project(p), d = Math.hypot(q[0] - x, q[1] - y); if (d < best) { best = d; hit = i; } } }
   if (hit) { choose(hit); return; }
   const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / b.width * 2 - 1, 1 - y / b.height * 2), cam); const q = r.intersectObject(mesh)[0]; if (!q) return;
   const g = slopeAt(q.point.x, -q.point.z), thaw = times.corn && new Thaw(today, sky, 180, hour), sunny = thaw ? thaw.sunHours(g) : 0, dark = shade && shadeAt(q.point.x, q.point.z) < 0.5;
   $('read').textContent = `${Math.round(g.slope)}°, facing ${g.faces}, ${n((q.point.y + base) * 3.2808)} ft${today && leeward(g, wind) ? ', loaded side' : ''}${thaw ? `, ${sunny.toFixed(1).replace('.0', '')} h of sun so far` : ''}${dark ? ', in shade' : ''}`;
 }
-function size() { const b = $('stage'); if (!gl || !scene || !b.clientWidth) return; gl.setSize(b.clientWidth, b.clientHeight, false); cam.aspect = b.clientWidth / b.clientHeight; cam.fov = cam.aspect < 1 ? 46 : 34; cam.updateProjectionMatrix(); draw(); }
+function size() { const b = $('stage'); if (!gl || !scene || !b.clientWidth || !b.clientHeight) return; gl.setSize(b.clientWidth, b.clientHeight, false); cam.aspect = b.clientWidth / b.clientHeight; cam.fov = cam.aspect < 1 ? 46 : 34; cam.updateProjectionMatrix(); draw(); }
 function draw() { if (!want && scene && gl) want = requestAnimationFrame(frame); }
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame() {
-  want = 0; if (turn.to != null) { const d = ((turn.to - turn.az + 540) % 360) - 180; if (Math.abs(d) < 0.4 || still) { turn.az = turn.to; turn.to = null; } else { turn.az += d * 0.14; draw(); } }
+  want = 0; if (!scene || !M) return;
+  if (turn.to != null) { const d = ((turn.to - turn.az + 540) % 360) - 180; if (Math.abs(d) < 0.4 || still) { turn.az = turn.to; turn.to = null; } else { turn.az += d * 0.14; draw(); } }
   const a = turn.az * Math.PI / 180, e = turn.el * Math.PI / 180, y = 420; cam.position.set(Math.sin(a) * Math.cos(e) * turn.r, y + Math.sin(e) * turn.r, -Math.cos(a) * Math.cos(e) * turn.r);
   cam.position.y = Math.max(cam.position.y, 250); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); gl.render(scene, cam);
   const W = $('stage').clientWidth, used = [];
-  for (const i of M.lines) { const r = runs[i], t = r.tag, l = line(i), off = Math.abs(((l.azimuth - turn.az + 540) % 360) - 180), p = project(r.c.points[0]); t.classList.toggle('behind', off > 105 && turn.el < 55); if (t.classList.contains('behind')) continue; const w = t.offsetWidth, x = Math.max(6, Math.min(W - w - 6, p[0] - w / 2)); let y = Math.max(6, p[1] - 52); for (const u of used) if (Math.abs(u[1] - y) < 44 && x < u[0] + u[2] + 4 && u[0] < x + w + 4) y = u[1] - 44 > 4 ? u[1] - 44 : u[1] + 44; used.push([x, y, w]); t.style.transform = `translate(${x}px,${y}px)`; }
+  for (const i of M.lines) { const r = runs[i]; if (!r) continue; const t = r.tag, l = line(i), off = Math.abs(((l.azimuth - turn.az + 540) % 360) - 180), p = project(r.c.points[0]); t.classList.toggle('behind', off > 105 && turn.el < 55); if (t.classList.contains('behind')) continue; const w = t.offsetWidth, x = Math.max(6, Math.min(W - w - 6, p[0] - w / 2)); let y = Math.max(6, p[1] - 52); for (const u of used) if (Math.abs(u[1] - y) < 44 && x < u[0] + u[2] + 4 && u[0] < x + w + 4) y = u[1] - 44 > 4 ? u[1] - 44 : u[1] + 44; used.push([x, y, w]); t.style.transform = `translate(${x}px,${y}px)`; }
 }
 function choose(id, quiet) {
   run = id; const r = data.runs[id], l = line(id); for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.run === id);
@@ -149,8 +172,8 @@ function compare() {
 }
 $('slope').onclick = () => { slopeOn = !slopeOn; $('slope').setAttribute('aria-pressed', slopeOn); $('key').hidden = !slopeOn; repaint(); };
 $('lee').hidden = !today; $('lee').onclick = () => { leeOn = !leeOn; $('lee').setAttribute('aria-pressed', leeOn); $('leeKey').hidden = !leeOn; repaint(); }; if (today) $('leeKey').textContent = `30° to 50°, facing away from the ${compass(wind)} wind. Trees are not counted.`;
-$('other').onchange = e => { other = e.target.value; choose(run, true); };
+$('other').onchange = e => { other = e.target.value; if (run) choose(run, true); };
 $('when').hidden = !times.list.length; $('hour').replaceChildren(...times.list.map(([v, t]) => new Option(t, v))); $('hour').value = hour;
-$('hour').onchange = e => { hour = +e.target.value; history.replaceState(null, '', `?${at()}${location.hash}`); relink(); choose(run, true); $('read').textContent = ''; if (scene) shine(); };
-function route() { document.querySelector('[data-bug]').href = bugLink(`Map page ${location.hash}`); const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; if (scene) wipe(); $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }
+$('hour').onchange = e => { hour = +e.target.value; history.replaceState(null, '', `?${at()}${location.hash}`); relink(); if (run) choose(run, true); $('read').textContent = ''; if (scene) shine(); };
+function route() { document.querySelector('[data-bug]').href = bugLink(`Map page ${location.hash}`); const [m, r] = location.hash.slice(1).split('/'); if (data.mountains.some(q => q.id === m)) mountain(m, r); else { M = null; run = null; wipe(); $('one').hidden = true; $('all').hidden = false; document.title = 'Pick a run: Sidecountry'; } }
 overview(); addEventListener('hashchange', route); route(); document.body.dataset.ready = 1;
