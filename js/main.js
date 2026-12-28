@@ -40,6 +40,7 @@ import { Change, SAY, USUAL, picture as gearPicture } from './change.js';
 import { TELL, TOLD, backAt, wordCard } from './word.js';
 import { aheadText, bar, clockCard, late, leftText, outing, rise as sunrise, set as sunset } from './daylight.js';
 import * as fnote from './fieldnote.js';
+import { habits, keep as keepNote } from './habits.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -455,7 +456,7 @@ function judge(how) {
   const old = log(), first = !old.some(e => e.day === st.day), called = first && !t.dayInfo.danger.mine && calls()[st.day]; $('callMine').hidden = !called; if (called) $('callMine').textContent = afterText(called, t.dayInfo.reveal); judgeDaily(how, v); const skied = how === 'road' ? tally(t, sim.trail) : {};
   const won = award(parseGoals(store.get('goals')), earned({ how, good: v.good, slides: sim.slides, level: t.dayInfo.reveal.level, first, kind: t.weather.kind, ...skied, held: sim.held, mountain: st.home(st.line) }), st.line, st.day);
   if (won.moved.length) { store.set('goals', JSON.stringify(won.have)); $('goal').hidden = false; $('goalText').replaceChildren(...won.moved.map(g => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = g.name; p.append(done(won.have, g) ? 'Season goal done: ' : `Season goal, ${count(won.have, g)} of ${g.need}: `, b); return p; })); }
-  const mine = e => e.day === st.day && e.line === st.line, was = old.find(mine), then = past()?.look, entry = { day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }; if (was?.good === false || was?.was) entry.was = was.good === false ? was.title : was.was;
+  const mine = e => e.day === st.day && e.line === st.line, was = old.find(mine), then = past()?.look, entry = { day: st.day, line: st.line, brief: t.danger.name, turned: t.dayInfo.reveal.name, how, good: v.good, title: v.title }; if (was?.good === false || was?.was) entry.was = was.good === false ? was.title : was.was; if (was?.fn) entry.fn = was.fn;
   const said = then && how === 'road' ? better(then.metres, m) : ''; $('callThen').hidden = !said; $('callThen').textContent = said;
   // Keep the line only when there is something to learn from it
   if (v.good === false) { const up = climb?.walked || climb?.samples || [], hit = how === 'caught' ? up[up.length - 1] : sim.slid; Object.assign(entry, { hour: t.hour || 0, way: how === 'caught' ? [] : flat(sim.trail), up: flat(up), ...(how !== 'caught' && { m: Math.round(m) }), ...(hit && { slid: [Math.round(hit.x), Math.round(hit.z)] }) }); }
@@ -480,7 +481,7 @@ function showNote() {
   $('fnRows').replaceChildren(...end.rows.map(q => { const li = made('li'); li.dataset.mark = q.mark; li.append(made('b', q.what), made('i', q.mark === 'missed' && !Object.values(fnote.SIGNS).includes(q.what) ? 'Not quite' : MARK[q.mark]), made('span', q.text)); return li; }));
 }
 function sendNote() {
-  field.end = fnote.compare(field.got, field.n); store.set('log', JSON.stringify(log().map(e => (e.day === field.day && e.line === field.line ? { ...e, seen: field.end.log } : e)))); noteCard(); showNote(); $('fieldnote').scrollTop = 0; $('fnHead').focus({ preventScroll: true });
+  field.end = fnote.compare(field.got, field.n); store.set('log', JSON.stringify(log().map(e => (e.day === field.day && e.line === field.line ? { ...e, seen: field.end.log, fn: e.fn || keepNote(field.got, field.n, field.end) } : e)))); noteCard(); showNote(); $('fieldnote').scrollTop = 0; $('fnHead').focus({ preventScroll: true });
 }
 // A day of the trip is over: write down the call and the last notes, and after the second one, judge the pair
 function both(how, v, entry) {
@@ -594,12 +595,17 @@ function goalList() {
   $('goalList').replaceChildren(...GOALS.map(g => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), d = document.createElement('i'), got = Object.entries(have[g.id] || {}); li.dataset.done = done(have, g); b.textContent = g.name; s.textContent = g.text; d.className = 'pips'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${count(have, g)} of ${g.need}`); for (let i = 0; i < g.need; i++) { const e = document.createElement('i'); if (i < got.length) e.className = 'on'; d.append(e); }
     li.append(b, d, s); if (got.length) { const w = document.createElement('small'); w.textContent = got.map(([k, v]) => [name(g, k), nice(v.split('|')[1])].filter(Boolean).join(' on ')).join('. ') + '.'; li.append(w); } return li; }));
 }
+// Your field notes added up: one bar a sign, as long as the times it came up and filled as far as you caught it
+function habitList(all) {
+  const h = habits(all); $('habits').hidden = !h; if (!h) return; const most = Math.max(1, ...h.signs.map(s => s.had)); $('habitSum').textContent = h.text; $('habitTip').textContent = h.tip;
+  $('habitBars').replaceChildren(...h.signs.filter(s => s.had).map(s => { const li = made('li'), bar = made('i'), on = made('i'); bar.style.width = `${s.had / most * 100}%`; on.style.width = `${s.got / s.had * 100}%`; bar.append(on); li.append(made('b', s.name), made('span', `${s.got} of ${s.had}`), bar); return li; }));
+}
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
   $('seasonPic').hidden = !seasonText(all); $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
   $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (typeof e.clock === 'string') { const w = document.createElement('small'); w.textContent = `${e.clock.slice(0, 60)}.`; li.append(w); } if (typeof e.word === 'string') { const w = document.createElement('small'); w.textContent = `The note at home: ${e.word.slice(0, 60)}.`; li.append(w); } if (typeof e.seen === 'string') { const w = document.createElement('small'); w.textContent = `Field note: ${e.seen.slice(0, 80)}.`; li.append(w); } if (typeof e.robin === 'string') { const w = document.createElement('small'); w.textContent = e.robin.slice(0, 90); li.append(w); } if (typeof e.both === 'string') { const w = document.createElement('small'); w.textContent = `Two days in a row: ${e.both}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
   const c = tallyCalls(calls()); $('calls').hidden = !c.n; if (c.n) { $('callSum').textContent = tallyText(c); $('callStrip').innerHTML = strip(c.steps); }
-  goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
+  habitList(all); goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
 }
 function over(how) {
   saveRun(how); $('rewatch').hidden = $('flyover').hidden = !saved;

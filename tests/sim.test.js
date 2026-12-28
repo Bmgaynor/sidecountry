@@ -742,6 +742,15 @@ test('a field note is set beside what the game really gave you, and never on a g
   const kinds = new Set(); for (const d of playable(days, '2026-12-27')) kinds.add(fn.snowOf({ dayInfo: read(days, d, 0, nws[d], obs[d]), weather: weather(read(days, d, 0, nws[d], obs[d])) }, [])); assert.ok(kinds.size >= 4, [...kinds].join()); const c = playable(days, '2026-12-27').find(d => make(d).corn); assert.ok(['frozen', 'corn', 'wet'].includes(fn.snowOf(make(c, 12), samples)));
 });
 
+test('field notes add up to what you tend to miss, and a strange backup cannot break it', async () => {
+  const { habits, keep, clean } = await import('../js/habits.js'), fn = await import('../js/fieldnote.js'), f = (had, wrote, side = 'both', sure = 'mostly', right = false) => ({ day: '2025-12-26', fn: { had, wrote, side, sure, right } });
+  assert.equal(habits([]), null); assert.equal(habits([{ day: '2025-12-26', seen: 'old note' }]), null);
+  const got = { signs: [{ kind: 'crack', text: '' }, { kind: 'hollow', text: '' }], snow: 'fresh', windFrom: 270, windBy: 'forecast', old: null, inches: 4 }, n = { signs: ['crack'], snow: 'fresh', side: 2, sure: 'sure' }; assert.deepEqual(keep(got, n, fn.compare(got, n)), { had: ['crack', 'hollow'], wrote: ['crack'], side: 'both', sure: 'sure', right: false });
+  const one = habits([f(['hollow'], [])]); assert.ok(one.early); assert.match(one.tip, /2 more notes/); const h = habits([f(['hollow', 'crack'], ['crack']), f(['hollow'], []), f(['crack'], ['crack', 'slide'])]); assert.equal(h.signs[0].kind, 'hollow'); assert.deepEqual([h.had, h.got, h.extra], [4, 2, 1]); assert.match(h.tip, /hollow/); assert.match(h.text, /2 of the 4 signs/);
+  assert.match(habits([f([], [], 'missed'), f([], [], 'missed'), f([], [])]).tip, /wind/); assert.match(habits([f([], [], 'both', 'sure'), f([], [], 'near', 'sure'), f([], [], 'both', 'sure', true)]).tip, /prove you wrong/); assert.match(habits([1, 2, 3].map(() => f(['crack'], ['crack'], 'both', 'sure', true))).tip, /Nothing stands out/);
+  for (const bad of [null, 5, 'x', {}, { had: 'crack', wrote: [], side: 'both', sure: 'sure', right: true }, { had: [], wrote: [], side: 'up', sure: 'sure', right: true }, { had: [], wrote: [], side: 'both', sure: 'constructor', right: true }]) assert.equal(clean([{ fn: bad }, null]).length, 0); assert.deepEqual(clean([f(['crack', 'crack', '<b>'], ['nope'])])[0].had, ['crack']);
+});
+
 test('one run, one week: judged on what each morning showed, never on how it turned out', async () => {
   const wk = await import('../js/week.js'), { weighText } = await import('../js/runs.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, runs = load('map/runs.json').runs, all = playable(days, '2026-12-27'), memo = {}, day = d => memo[d] ||= read(days, d, 0, nws[d], obs[d]);
   let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, titles = new Set(); let dry = 0, n = 0;

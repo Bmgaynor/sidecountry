@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T10:26:00Z",
+      "version": "0.61",
+      "title": "What you tend to miss",
+      "done": [
+        "Your field notes now add up. The season log shows which signs you catch and which you leave out",
+        "It also shows how often you had the loaded side, and whether \"sure\" really meant right",
+        "After three notes it picks one thing to work on next time",
+        "Skiing a day again no longer wipes the field note you wrote for it"
+      ]
+    },
+    {
       "time": "2026-12-28T09:36:00Z",
       "version": "0.60",
       "title": "A tidier start screen",
