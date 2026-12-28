@@ -1,9 +1,52 @@
 {
+  "upcoming": [
+    {
+      "issue": 48,
+      "title": "Climb in 3D",
+      "text": "Follow the skin track you drew up the mountain, in third or first person."
+    },
+    {
+      "issue": 49,
+      "title": "Skins on, skins off",
+      "text": "Change over at the car and again at the top. Fumble it and the clock keeps running."
+    },
+    {
+      "issue": 50,
+      "title": "Watch the day go by",
+      "text": "The sun moves as you climb. Fast forward between decisions, and keep an eye on the daylight left."
+    },
+    {
+      "issue": 51,
+      "title": "Pick your start time",
+      "text": "Leave early or sleep in. Cut it too fine and you ski out by headlamp."
+    },
+    {
+      "issue": 52,
+      "title": "Plan a tour with friends",
+      "text": "Join a lobby, share one map and agree on a line before you leave the car.",
+      "later": true
+    },
+    {
+      "issue": 53,
+      "title": "Tour together",
+      "text": "Climb and ski that line as a group, and look out for each other.",
+      "later": true
+    }
+  ],
   "next": [
     "More polish and speed on phones",
     "Whatever Bradley adds to the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-28T03:08:00Z",
+      "version": "0.47",
+      "title": "See what's coming",
+      "done": [
+        "What's new now starts with what's coming up: climbing in 3D, changing over your skins, a day that passes as you climb, and later, tours with friends",
+        "Each one links to its plan on GitHub"
+      ]
+    },
     {
       "time": "2026-12-28T01:05:00Z",
       "version": "0.46",

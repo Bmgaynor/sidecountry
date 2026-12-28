@@ -39,7 +39,7 @@ Served by GitHub Pages from `main` at https://bradgaynor.com/sidecountry/ (progr
 - `look.css` shared colours, type, buttons. `js/lump.js` Lump. `js/skier.js` wardrobe. `js/gear.js` what skis and packs cost and give (stock gear changes nothing; new options go on the end of their list, because links store positions). `js/version.js` version and bug link (must match the newest entry in `updates.json`).
 - `js/replay.js` records a run (position 3 times a second), packs it into a `#watch=` link and plays it back. Saved runs live in localStorage (`sidecountry.runs`). Links come from strangers: `unpack()` must reject anything odd. Changing the format needs a new version number, and old links must keep working.
 - `vendor/three.min.js` bundled Three.js 0.188 plus `mergeGeometries`.
-- `updates.json` feeds the progress page. `GOAL.md` says where this is heading.
+- `updates.json` feeds the progress page. Its `upcoming` list is the Coming up section, one entry per planned issue (`later: true` for the far-off ones): take an entry out when its issue closes. `GOAL.md` says where this is heading.
 - GitHub issues drive the work. Labels set the order (see `GOAL.md`). Finish one with `Closes #N` in the commit message.
 - Friends contribute by pull request (`CONTRIBUTING.md`). Only Bradley merges. Issues from other people wait until Bradley labels them.
 - To propose ideas, append to `.github/ideas.json` with label `idea`; a workflow opens the issues.
