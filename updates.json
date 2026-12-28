@@ -34,6 +34,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T04:58:00Z",
+      "version": "0.53",
+      "title": "Which morning would you pick?",
+      "done": [
+        "A new two-minute round on the start screen: two real mornings, one run, and the game's estimates covered",
+        "Pick the day you'd rather go, or neither. About one round in five has no good answer",
+        "Then see what gave each morning away and what the day did",
+        "You're judged on what the morning showed, not on luck",
+        "Open either morning afterwards to plan it and ski it"
+      ]
+    },
+    {
       "time": "2026-12-28T04:55:00Z",
       "version": "0.52",
       "title": "What the pit shows",

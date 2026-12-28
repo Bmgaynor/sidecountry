@@ -26,6 +26,7 @@ import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { IDLE, fresh, readPad } from '../js/pad.js';
 import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
+import * as mornings from '../js/morning.js';
 import { NONE, brokeText, column, gaveWay, guessText, labels, layersIn } from '../js/layers.js';
 import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/second.js';
 import { reportText, tripText, wrap } from '../js/report.js';
@@ -301,6 +302,21 @@ test('the pit draws the layers the brief guessed at, from before that morning on
   }
   assert.deepEqual([...seen].sort(), ['cold', 'crust', 'dump', 'new', 'wet']); const one = layersIn(tenDays(days, '2024-12-20')); assert.deepEqual(one.map(q => [q.kind, q.depth]), [['crust', 0], ['new', 4], ['cold', 11]]);
   assert.equal(gaveWay(one, 4).kind, 'new'); assert.equal(gaveWay(one, 28).kind, 'cold'); assert.equal(gaveWay(one, null), null); assert.match(brokeText(one[2]), /Likely in sugary snow from the cold spell, Dec 10 to 13, about 11 in\. down/); assert.match(brokeText(null), /Nothing in the last ten days/); assert.match(guessText(one), /guess/); assert.equal(guessText([]), NONE); assert.match(NONE, /can still be down there/);
+});
+
+test('which morning: a fair pair, judged before 7 AM and never on how the day went', () => {
+  const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), snow = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, list = playable(snow, '2026-12-27'), day = d => read(snow, d, 0, nws[d], obs[d]);
+  let seed = 9; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const [id, run] of Object.entries(load('map/runs.json').runs)) {
+    const got = { 0: 0, 1: 0, none: 0 };
+    for (let i = 0; i < 60; i++) {
+      const q = mornings.deal(list, day, run, r), [a, b] = q.days.map(day); assert.notEqual(q.days[0], q.days[1]); got[q.best]++; const bad = [a, b].map(d => weigh(d.danger.level, run.rating) === 'no'); if (q.best === 'none') assert.ok(bad[0] && bad[1]); else assert.ok(!bad[q.best]);
+      const flip = d => ({ ...d, k: 9, reveal: { ...d.reveal, level: 5, worse: true } }); assert.equal(mornings.better(flip(a), flip(b), run), q.best); assert.equal(mornings.better(b, a, run), q.best === 'none' ? 'none' : 1 - q.best);
+      for (const p of [0, 1, 'none']) { const v = mornings.say(a, b, run, q.best, p); assert.equal(v.good === true, p === q.best); assert.ok(!/undefined|NaN/.test(v.title + v.text)); } for (const d of [a, b]) assert.ok(!/undefined|NaN/.test(Object.values(mornings.after(d)).join()));
+    }
+    assert.ok(got[0] > 5 && got[1] > 5 && (run.rating === 'simple' || got.none > 3 && got.none < 30), `${id} ${JSON.stringify(got)}`);
+  }
+  assert.equal(mornings.deal(list.slice(0, 1), day, { rating: 'complex', faces: [] }, r), null); assert.deepEqual(mornings.parse('[1,0,7,"x"]'), [1, 0]); assert.deepEqual(mornings.parse('{'), []); assert.equal(mornings.tallyText([]), ''); assert.match(mornings.tallyText(mornings.add([1], false)), /1 of 2 rounds/);
 });
 
 test('a snowpack test reads the slab under it, repeats itself, and is never a promise', () => {
