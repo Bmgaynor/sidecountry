@@ -52,7 +52,13 @@
     <div id="kindBox"><label for="kind">Kind of mountain</label><select id="kind"></select><p id="kindNote"></p></div>
     <details id="nws" hidden><summary id="nwsHead"></summary><div id="nwsText"></div><small>National Weather Service, Seattle. A past forecast, from the Iowa Environmental Mesonet archive.</small></details>
     <details id="obs" hidden><summary id="obsHead"></summary><div id="obsText"></div><small>Wind from the National Weather Service: a balloon launched on the coast around 4 AM, and the Stampede Pass station 35 miles south. Snow and temperature from USDA SNOTEL stations. All past readings.</small></details>
+    <div id="ask" role="group" aria-labelledby="askHead" hidden><h3 id="askHead">What's your call?</h3><p>Read the morning above. The game shows its own estimate once you've made yours.</p>
+      <b id="askLevel">How dangerous is it?</b><div id="levels" role="group" aria-labelledby="askLevel"></div>
+      <b id="askSides">Which slopes do you trust least? Up to three</b><div id="rose" role="group" aria-labelledby="askSides"></div>
+      <div class="acts"><button id="callGo" class="main" type="button" disabled>Lock it in</button><button id="callSkip" type="button">Just show me</button></div></div>
+    <div id="said" tabindex="-1" role="status" hidden><h3 id="saidTitle"></h3><p id="saidText"></p><p id="saidSide"></p><button id="callOff" type="button">Stop asking me</button></div>
     <div class="mine"><label for="mine">Know that day's avalanche rating? Set it</label><select id="mine"><option value="0">Game estimate</option></select></div>
+    <button id="callOn" type="button" hidden>Make your own call first</button>
   </section>
   <section id="run" class="card" aria-label="Your run"><div class="runTop"><span id="runDial"></span><div><h3 id="runName"></h3><p id="runFacts"></p></div></div><div id="fit"><span id="fitLump"></span><p id="fitText"></p></div><a id="pick" class="btn" href="map/index.html">Pick another run</a></section>
   <p id="note"></p><p id="best" class="dim"></p>
@@ -87,7 +93,7 @@
 
 <div id="over" class="panel">
   <h2 id="endTitle"></h2><p id="endNote"></p>
-  <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callThen" hidden></p></div>
+  <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callMine" hidden></p><p id="callThen" hidden></p></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
   <div id="who2" hidden><small>You and Robin</small><h3 id="who2Title"></h3><p id="who2Text"></p><small class="made">Robin and the talk are made up. The terrain and the day are real.</small></div>
   <div id="both" hidden><small>Both days together</small><h3 id="bothTitle"></h3><p id="bothText"></p><button id="tripBoth" type="button">Trip report for both days</button></div>
@@ -100,6 +106,7 @@
 </div>
 <section id="season" class="panel" aria-label="Season log"><h2>Season log</h2><p id="logSum"></p>
   <div id="goals"><h3>Season goals</h3><p id="goalSum"></p><ul id="goalList"></ul></div>
+  <div id="calls" hidden><h3>Your danger calls</h3><p id="callSum"></p><div id="callStrip"></div><small>Measured against the game's own estimate, never a real rating.</small></div>
   <h3 id="daysHead">Your days</h3><ul id="logList"></ul>
   <h3>Your lines</h3><p id="runSum"></p><ul id="runList"></ul>
   <div class="mine2"><label for="who">Name on lines you share</label><input id="who" maxlength="16" autocomplete="nickname" placeholder="Optional"></div>

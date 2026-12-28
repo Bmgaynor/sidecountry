@@ -46,8 +46,10 @@ export function read(days, day, mine = 0, nws = null, obs = null) {
   const recent = [0, -1, -2].map(n => shift(day, n)), sum = k => recent.reduce((s, q) => s + gain(days, q, k), 0);
   const new24 = gain(days, day, 'SNWD'), new72 = sum('SNWD'), water72 = sum('WTEQ'), rain = y.TMAX > 35 && gain(days, day, 'PREC') > 0.4 && new24 < 1;
   const am = obs?.am || {}, wet = water72 + (am.water || 0), blown = (am.air?.[1] ?? 0) >= 30 && new72 >= 6;   // a strong wind with snow to move builds slab
-  let level = wet >= 2.5 ? 4 : wet >= 1.2 ? 3 : wet >= 0.4 ? 2 : r() < 0.35 ? 2 : 1; if (blown) level = Math.max(level, 3);
-  const due = fc?.day?.[1] ?? 0; if (rain || fc?.warm || due >= 4) level = Math.min(4, level + 1); if (due >= 10) level = Math.min(4, level + 1);
+  const due = fc?.day?.[1] ?? 0, up1 = rain || fc?.warm || due >= 4, coin = wet < 0.4, start = wet >= 2.5 ? 4 : wet >= 1.2 ? 3 : wet >= 0.4 ? 2 : r() < 0.35 ? 2 : 1;
+  const raise = n => Math.min(4, (blown ? Math.max(n, 3) : n) + (up1 ? 1 : 0) + (due >= 10 ? 1 : 0)); let level = raise(start);
+  // What moved the estimate, and the range that was fair: with next to no new load it could have been Low or Moderate
+  const why = [!coin && 'water', blown && start < 3 && 'blown', rain && 'rain', fc?.warm && 'warm', due >= 4 && 'due'].filter(Boolean), span = coin ? [raise(1), raise(2)] : [level, level];
   if (LEVEL[mine]) level = mine;
   // No direction in the forecast: use the wind the dawn balloon measured. Without that, fall back to the usual west side, and say so
   const p = r(), guess = p < 0.72 ? 225 + r() * 80 : p < 0.88 ? 150 + r() * 45 : 20 + r() * 70, up = am.air?.[1] >= 8 ? am.air[0] : null, windFrom = fc?.wind.from ?? up ?? guess, windBy = fc?.wind.from != null ? 'forecast' : up != null ? 'balloon' : 'guess';
@@ -55,7 +57,7 @@ export function read(days, day, mine = 0, nws = null, obs = null) {
   const actual = Math.min(Math.max(4, level), level + (water >= 0.8 && due < 4 || d.TMAX > 38 && level > 1 && !fc?.warm ? 1 : 0));
   return {
     day, depth: d.SNWD, new24, new72, rain, hi: Math.round(y.TMAX), lo: Math.round(y.TMIN), windFrom, windBy, obs: am, windMph: fc?.wind.mph ?? null,
-    danger: { level, name: LEVEL[level][0], mine: !!LEVEL[mine] }, forecast: fc && { ...fc, issued: nws.issued, headline: nws.headline, periods: nws.periods }, k: LEVEL[actual][1],
+    danger: { level, name: LEVEL[level][0], mine: !!LEVEL[mine], why, span }, water: wet, forecast: fc && { ...fc, issued: nws.issued, headline: nws.headline, periods: nws.periods }, k: LEVEL[actual][1],
     reveal: { fell, hi: Math.round(d.TMAX), lo: Math.round(d.TMIN), worse: actual > level, level: actual, name: LEVEL[actual][0], missed: !fc ? null : fell > hi + 1 ? 'more' : fell < lo - 1 ? 'less' : '', wind: obs?.pm?.wind || null, air: obs?.pm?.air || null },
   };
 }

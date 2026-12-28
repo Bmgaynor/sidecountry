@@ -11,7 +11,7 @@ import { Sim } from '../js/sim.js';
 import { KINDS, Terrain, LENGTH } from '../js/terrain.js';
 import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
-import { playable, sameDayLastYear, read, parseForecast, dawn, dusk } from '../js/days.js';
+import { playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 import { Thaw, cornDay, dropTimes, evening, nearestTime, sun, sunOn, surface } from '../js/corn.js';
@@ -27,6 +27,7 @@ import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/
 import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
 import { DAY as FIRST, LITTLE, callSay, drawSay, example, findSay, offered, sides, windSay } from '../js/guide.js';
+import { add as addCall, callSaid, merge as mergeCalls, parse as parseCalls, record, side, step, strip, tally as tallyCalls, tallyText, whyText } from '../js/call.js';
 import { planText, signs, topText, weighUp } from '../js/planb.js';
 import { GAP, PULLS, WORRY, callText, logText, opinion, route, talkText } from '../js/talk.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay, streak } from '../js/daily.js';
@@ -572,4 +573,18 @@ test('beacon practice: the hints lead to the bag, care beats rushing, and it is 
   const s = new Search(5); assert.equal(s.probe(), false, 'nothing to probe before the fine search'); assert.equal(s.scoop(), false); assert.ok(NEAR === 3);
   assert.deepEqual(parseBeacon('{"small":41.2,"full":"9","x":3}'), { small: 41.2 }); for (const x of [null, '', '7', '[]', '{"small":-1}']) assert.deepEqual(parseBeacon(x), {});
   const page = readFileSync(new URL('../beacon/index.html', import.meta.url), 'utf8'); assert.match(page, /not rescue training/); assert.match(page, /nwac\.us\/avalanche-education/); assert.match(page, /Not for trip planning/); assert.doesNotMatch(page, /lump/i, 'no Lump here');
+});
+test('calling the danger: what moved the estimate is in the brief, quiet days are judged gently, and the first call counts', () => {
+  const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days, seen = new Set(); let quiet = 0;
+  for (const d of playable(days, '2026-12-01')) {
+    const b = read(days, d, 0, nws[d], obs[d]), g = b.danger; assert.ok(g.span[0] <= g.level && g.level <= g.span[1] && g.span[1] - g.span[0] <= 1 && g.level <= 4); assert.equal(step(g.level, g), 0); if (g.span[0] < g.span[1]) { quiet++; assert.equal(step(g.span[0], g), 0); assert.equal(step(g.span[1], g), 0); }
+    if (g.level >= 3) assert.ok(g.why.length, `${d} says why`); g.why.forEach(k => seen.add(k)); const t = whyText(b); assert.ok(t.endsWith('.') && !/undefined|NaN|null/.test(t), t);
+    const late = { ...days }; delete late[shift(d, 1)]; assert.deepEqual(read(late, d, 0, nws[d], obs[d]).danger, g, 'nothing from after that morning');
+    const s = callSaid(b, record(b, 1, [0])); assert.match(s.text, /The game's estimate/); assert.ok(!/undefined|NaN/.test(s.title + s.text + s.side));
+  }
+  assert.ok(quiet > 20 && seen.has('water') && seen.has('blown') && seen.has('due'));
+  assert.equal(side([1], 225), 'yes'); assert.equal(side([0, 4], 225), 'near'); assert.equal(side([5], 225), 'no');
+  const r = { l: 2, g: 3, d: -1, s: 'yes' }; let q = addCall({}, '2026-01-02', r); assert.equal(addCall(q, '2026-01-02', { ...r, l: 3, d: 0 }), q, 'only the first call counts'); q = addCall(q, '2025-01-01', 0); assert.equal(addCall(q, '2025-01-01', r), q, 'an answer you looked at cannot be called');
+  assert.deepEqual(parseCalls(JSON.stringify(q)), q); for (const x of [null, '', '[]', '7', '{"x":1}', '{"2026-01-02":{"l":9,"g":3,"d":0,"s":"yes"}}', '{"2026-01-02":{"l":2,"g":3,"d":"<b>","s":"yes"}}']) assert.deepEqual(parseCalls(x), {}); assert.deepEqual(mergeCalls(q, { '2026-01-02': 0, '2024-12-12': r }), { ...q, '2024-12-12': r });
+  const all = Object.fromEntries([-1, -1, 0, 0, 1, -1].map((d, i) => [`2026-01-0${i + 1}`, { ...r, d }])), t = tallyCalls(all); assert.deepEqual([t.n, t.same, t.low, t.high, t.side], [6, 2, 3, 1, 6]); assert.match(tallyText(t), /lean low/); assert.doesNotMatch(tallyText(tallyCalls({ a: r })), /lean/); assert.equal(tallyText(tallyCalls({ a: 0 })), ''); assert.equal(strip(t.steps).match(/<circle/g).length, 6);
 });

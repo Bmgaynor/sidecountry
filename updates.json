@@ -1,9 +1,21 @@
 {
   "next": [
-    "More polish and speed on phones",
-    "Whatever Bradley adds to the idea list"
+    "Your season in one picture",
+    "More polish and speed on phones"
   ],
   "updates": [
+    {
+      "time": "2026-12-28T00:28:00Z",
+      "version": "0.44",
+      "title": "Call the danger yourself",
+      "done": [
+        "Tap \"Make your own call first\" under a morning brief, and the game covers its danger estimate until you've made yours",
+        "Read the snow, wind and forecast, pick a level, then mark up to three sides you trust least",
+        "You see how your call compares, what moved the game's estimate, and which side the wind loaded",
+        "The end of the day looks back at your call, and the season log shows whether you lean high or low",
+        "It's always the game's own estimate, never a real rating"
+      ]
+    },
     {
       "time": "2026-12-27T23:18:00Z",
       "version": "0.43",
