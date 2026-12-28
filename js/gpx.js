@@ -32,7 +32,7 @@ export function parseGpx(text) {
   const at = xml.search(/<(?:\w+:)?(?:trk|rte)(?=[\s>])/); let nm = null;
   if (at >= 0) {
     const rest = xml.slice(at, at + 4000), cut = rest.search(/<(?:\w+:)?(?:trkseg|trkpt|rtept|extensions)(?=[\s>/])|<\/(?:\w+:)?(?:trk|rte)\s*>/);
-    nm = (cut >= 0 ? rest.slice(0, cut) : rest).match(/<(?:\w+:)?name(?:\s[^<>]*)?(?<!\/)>([\s\S]*?)<\/(?:\w+:)?name>/);
+    nm = (cut >= 0 ? rest.slice(0, cut) : rest).match(/<(?:\w+:)?name(?:\s(?:[^<>]*[^<>/])?)?>([\s\S]*?)<\/(?:\w+:)?name>/);
   }
   return { name: nm && plain(nm[1]) || 'Your track', segs };
 }

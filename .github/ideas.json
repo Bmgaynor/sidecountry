@@ -208,5 +208,15 @@
   "title": "Send a friend the morning, not the answer",
   "label": "idea",
   "body": "After you call the danger yourself, share that day as a link. Your friend gets the same day with the game's estimate covered and makes their own call. Then both calls show side by side with the game's estimate. Everything travels in the link, so there is no server. The shared text must not give away the day or either call, and a strange link must be refused politely."
+ },
+ {
+  "title": "What the pit shows: layers from the week before",
+  "label": "idea",
+  "body": "The brief now charts the ten days before and guesses at crusts, sugary snow and big dumps. Draw those same guesses in the snowpack test: a dark line where the crust likely sits, a dotted band for the sugar, at about the right depth for the snow that has landed since. Say which layer the column broke on. Still one spot, still a guess, and a quiet pit still never means safe."
+ },
+ {
+  "title": "Which morning would you pick?",
+  "label": "idea",
+  "body": "Two real mornings from past winters, side by side, on the same run. Read both briefs with the game's estimates covered, then pick the day you would rather go, or neither. Then see what each day did and what gave it away. A quick two-minute round that trains the brief-reading part. Only what was known before 7 AM, and always the game's own estimate."
  }
 ]

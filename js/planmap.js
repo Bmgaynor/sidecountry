@@ -110,7 +110,8 @@ export class PlanMap {
       }
       g.globalAlpha = 1; g.font = '700 12px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = '#f3f7ff'; g.fillStyle = '#4b3c33'; let lastY = -99;
       for (const [[x, y], v] of labels.sort((p, q) => p[0][1] - q[0][1])) { if (y - lastY < 46) continue; lastY = y; g.strokeText(v.toLocaleString(), x, y + 4); g.fillText(v.toLocaleString(), x, y + 4); }
-      if (t.real) { g.textAlign = 'center'; g.font = '700 14px "Barlow Condensed",sans-serif'; g.lineWidth = 4; for (const [nm, x, z] of t.meta.names) { const X = (x + t.half) * k, Z = z * k; if (Z < 24 || nm === t.meta.end) continue; const half = g.measureText(nm).width / 2 + 4, c = Math.min(w - half, Math.max(half, X)); g.strokeStyle = '#f3f7ff'; g.strokeText(nm, c, Z); g.fillStyle = '#23508f'; g.fillText(nm, c, Z); } }
+      if (t.real) { g.textAlign = 'center'; g.font = '700 14px "Barlow Condensed",sans-serif'; g.lineWidth = 4; for (const [nm, x, z] of t.meta.names) { let Z = z * k; const X = (x + t.half) * k, foot = t.length * k - 7; if (Z < 24 || nm === t.meta.end) continue; const half = g.measureText(nm).width / 2 + 4, c = Math.min(w - half, Math.max(half, X)); if (Math.abs(Z - foot) < 20 && Math.abs(c - (GATE.x + t.half) * k) < half + 8 + t.meta.end.length * 4) Z = foot - 22;   // clear of the name at the bottom
+        g.strokeStyle = '#f3f7ff'; g.strokeText(nm, c, Z); g.fillStyle = '#23508f'; g.fillText(nm, c, Z); } }
       this.base.dataset.ready = this.seed;
     };
     delete this.base.dataset.ready; strip(); this.draw();
