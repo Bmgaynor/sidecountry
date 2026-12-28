@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T12:31:00Z",
+      "version": "0.64",
+      "title": "Which way did it blow?",
+      "done": [
+        "New on the start screen: a two-minute drill on reading wind. Stand on five real slopes on past mornings, with the wind covered",
+        "Look around, tap the ridges, ripples and drift tails, then face into the wind and say which side it loaded",
+        "That morning's record is uncovered beside your answer, with what gave it away",
+        "Your best score is kept on this device"
+      ]
+    },
+    {
       "time": "2026-12-28T10:53:00Z",
       "version": "0.63",
       "title": "No more hiding behind boulders",

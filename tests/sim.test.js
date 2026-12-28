@@ -779,3 +779,21 @@ test('one run, one week: judged on what each morning showed, never on how it tur
   const start = wk.deal(all, day, runs.skyline, r), now = { line: 'skyline', start, at: 3 }, ok = q => wk.parse(JSON.stringify(q), ['skyline'], all); assert.deepEqual(ok({ now, done: [1, 0, 7, 'x'] }), { now, done: [1, 0] }); for (const bad of [{ ...now, at: 7 }, { ...now, at: '1' }, { ...now, line: 'nope' }, { ...now, start: all.at(-1) }, { ...now, start: 5 }, 4, null]) assert.equal(ok({ now: bad }).now, null); assert.deepEqual(wk.parse('junk', [], []), { now: null, done: [] });
   assert.deepEqual(wk.finish({ now, done: [1] }, null), { now: null, done: [1, 0] }); assert.match(wk.tallyText([1, 0]), /1 of 2 weeks/);
 });
+
+test('which way did it blow: fair mornings, a spot with something to read, and the clue never names the wind', async () => {
+  const w = await import('../js/whichway.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, obs = load('obs-stevens.json').days, lines = load('lines.json');
+  const all = playable(days, '2026-12-27'), brief = d => read(days, d, 0, nws[d], obs[d]), day = d => { const b = brief(d), k = weather(b); return w.fair(b, k, !!dropTimes(b, k).corn) ? b : null; }, good = all.filter(day); assert.ok(good.length > 40);
+  let n = 7; const r = () => (n = n * 16807 % 2147483647) / 2147483647, from = {}; for (let i = 0; i < 80; i++) { const set = w.deal(all, day, lines.map(l => l.id), r); assert.equal(set.length, w.ROUNDS); assert.equal(new Set(set.map(q => q.day)).size, w.ROUNDS); assert.equal(new Set(set.map(q => q.line)).size, w.ROUNDS); for (const q of set) { const k = w.oct(day(q.day).windFrom); from[k] = (from[k] || 0) + 1; } }
+  assert.ok(Object.values(from).every(v => v < 400 * 0.22), 'no direction comes up so often that guessing it pays'); assert.equal(w.deal([], day, ['a']), null);
+  const clean = w.deal(all, day, ['a'], r, d => d !== good[0]); assert.equal(clean.length, w.ROUNDS);
+  for (const [i, l] of lines.entries()) {
+    const b = brief(good[i * 5 % good.length]), t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), b, bin(l.id + '.trees')), at = w.stand(t); assert.ok(at, `${l.id} has somewhere to stand`); assert.deepEqual(w.stand(t), at);
+    const s = new w.Stander(t, at), into = Math.atan2(-t.wind.x, -t.wind.z); s.look.yaw = into - s.view; assert.ok(Math.abs((s.facing - b.windFrom + 540) % 360 - 180) < 0.01, 'facing into the wind reads as where it came from');
+    s.look.yaw = 0; const f = s.facing; s.turn(0.3, 9); assert.ok(((f - s.facing) + 360) % 360 < 20 && s.look.tilt <= 0.5, 'turning left swings the compass back');
+    const kinds = new Set(); for (let a = 0; a < 6.28; a += 0.2) for (let d = 2; d < 20; d += 1) { const c = w.clue(t, at.x + Math.sin(a) * d, at.z + Math.cos(a) * d); kinds.add(c.kind); assert.doesNotMatch(c.text, /north|south|east|west|undefined|\bsafe\b|loaded/i); } assert.ok(kinds.has('drift'), `${l.id}: a drift tail within reach`);
+  }
+  const b = { ...brief(good[0]), windFrom: 225, windBy: 'forecast', windMph: 20 }; const j = (a, s) => w.judge(b, a, s); assert.equal(j(225, 1).points, 2); assert.equal(j(250, 1).wind, 'yes'); assert.equal(j(280, 1).wind, 'near'); assert.equal(j(45, 5).title, 'Right line, wrong way'); assert.equal(j(45, 5).points, 0); assert.equal(j(225, 2).load, 'near'); assert.match(j(225, 5).text, /away from the wind/); assert.equal(w.judge({ ...b, windFrom: 5 }, 355, 4).points, 2);
+  assert.match(w.sourceText(b), /southwest, up to 20 mph/); assert.doesNotMatch(w.rose(b, 200, 1) + w.strip(359) + w.strip(0), /NaN|undefined/);
+  assert.equal(w.endSay(Array(5).fill(j(225, 1))).sum, 10); assert.equal(w.endSay(Array(5).fill(j(225, 1))).good, true); assert.match(w.endSay(Array(5).fill(j(45, 5))).text, /^0 points out of 10.*backwards/); assert.match(w.endSay([j(225, 2)]).text, /^1½/);
+  assert.deepEqual(w.parse('[3,11,"x",7.5]'), [3, 7.5]); assert.deepEqual(w.parse('nope'), []); assert.match(w.tallyText([3, 7.5]), /Best of 2 sets: 7½/);
+});

@@ -496,7 +496,7 @@ export class Renderer {
     this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
     this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17 - s.kick * 0.045); });
     if (s.sled) { this.leanG.rotation.set(0, 0, this.lean * 0.3); this.body.position.set(0, 0.02, -0.28); this.torso.rotation.set(0.42, -this.lean * 0.2, -this.lean * 0.3); this.arms.forEach(a => { a.rotation.x = -0.75; }); } else this.body.position.z = 0;
-    if (s.hike) this.poseHiker(s); this.bag.visible = !!s.popped; this.poseGhost();
+    if (s.hike) this.poseHiker(s); this.skier.visible = !s.still; this.bag.visible = !!s.popped; this.poseGhost();
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
 
     // Tracks and spray

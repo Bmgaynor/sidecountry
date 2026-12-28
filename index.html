@@ -70,6 +70,7 @@
   <section id="ways" aria-labelledby="waysHead"><h3 id="waysHead">More ways to play</h3><div>
     <button id="pairGo" type="button"><b>Which morning?</b><span>Two mornings, one run. Pick the better one.</span></button>
     <button id="weekGo" type="button"><b>One run, one week</b><span>Seven mornings in a row. You may ski once.</span></button>
+    <button id="blowGo" type="button"><b>Which way did it blow?</b><span>Read the marks the wind left. Five slopes, two minutes.</span></button>
     <button id="days2" type="button"><b id="days2Name"></b><span>What you see on day one shapes day two.</span></button>
     <button id="two" type="button"><b>Two players</b><span>Race a friend on a split screen.</span></button>
     <button id="mode" type="button"><b id="modeName"></b><span id="modeSay"></span></button></div></section>
@@ -109,6 +110,14 @@
   <div id="hikeAsk" role="alertdialog" aria-labelledby="hikeAskText" hidden><p id="hikeAskText"></p><small id="hikeMade">Made up by the game from that day's snow.</small><div class="acts"><button id="hOn" type="button">Keep going</button><button id="hBack" class="main" type="button">Turn around</button></div></div>
   <div id="change" role="dialog" aria-labelledby="changeTitle" aria-describedby="changeSay" hidden><h2 id="changeTitle"></h2><div id="changePic"></div><p id="changeSay" role="status"></p><div id="changeTiles"></div><div class="acts"><button id="changeGo" class="main" type="button">Start walking</button><button id="changeSkip" type="button"></button></div></div>
   <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hSkip" type="button">Skip ahead</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
+</section>
+<section id="drill" aria-label="Which way did it blow?">
+  <div id="drLook" aria-hidden="true"></div>
+  <div id="drTop"><p><b id="drRound"></b><span id="drWhere"></span></p><div id="drStrip" aria-hidden="true"></div><button id="drLeave" type="button">Leave</button></div>
+  <p id="drSay" role="status"></p>
+  <div id="drActs"><button id="drGo" class="main" type="button"></button><button id="drRead" type="button">Read the snow</button></div>
+  <div id="drAsk" class="drCard" role="group" aria-labelledby="drAskText" hidden><p id="drAskText"></p><div id="drRose" class="rose"></div><button id="drAgain" type="button">Look again</button></div>
+  <div id="drSaid" class="drCard" role="status" hidden><div id="drPic"></div><div><h2 id="drTitle"></h2><p id="drText"></p></div><small id="drSource"></small><div class="acts"><button id="drNext" class="main" type="button"></button><button id="drQuit" type="button">Done</button></div></div>
 </section>
 <div id="white" aria-hidden="true"></div>
 
