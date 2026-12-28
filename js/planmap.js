@@ -7,6 +7,7 @@ import { FT, GATE, datum, spot, analyse, addPoint, band } from './plan.js';
 import { RADIUS, safeSpots } from './safe.js';
 import { place, trackText, wayDown } from './gpx.js';
 import { TAPS, dig, force, pitSpot, pitText } from './pit.js';
+import { GUESS, NONE, brokeText, column, gaveWay, guessText, labels } from './layers.js';
 import { better, exposure, lookText } from './second.js';
 import { compass } from './days.js';
 import { flagText, warns, weekday } from './weekend.js';
@@ -44,15 +45,22 @@ export class PlanMap {
   setPast(o) { this.past = o; if (!o || o.seen) return; o.seen = true; o.on = false; this.pts = [{ ...GATE }]; this.ups = [upStart(this.t)]; }
   // A pit where you stand, or on a small test slope near the top if you have not dropped in yet
   openPit() {
-    const q = this.you || pitSpot(this.t), p = this.hole = { ...dig(this.t, q.x, q.z), n: 0, broke: false };
+    const q = this.you || pitSpot(this.t), p = this.hole = { ...dig(this.t, q.x, q.z), n: 0, broke: false, layers: this.layersOf?.(this.t) || null };
     $('pitWhere').textContent = `${this.you ? 'Right where you stopped' : 'On a small test slope near the top'}: ${Math.round(p.slope)}°, facing ${p.aspect}, ${Math.round(p.ft).toLocaleString()} ft.`;
-    $('pitHead').textContent = 'Tap the column'; $('pitSay').textContent = 'Thirty taps, harder every ten. See when it breaks.'; $('pitTap').hidden = false; $('pitDone').textContent = 'Fill it in'; $('pit').dataset.broke = 'no'; $('pit').hidden = false; $('pitTap').focus({ preventScroll: true });
+    $('pitHead').textContent = 'Tap the column'; $('pitSay').textContent = 'Thirty taps, harder every ten. See when it breaks.'; $('pitTap').hidden = false; $('pitDone').textContent = 'Fill it in'; $('pit').dataset.broke = 'no'; $('pitGuess').textContent = p.layers ? p.layers.length ? GUESS : NONE : ''; $('pitPic').setAttribute('aria-label', p.layers ? guessText(p.layers) : 'A column of snow with a shovel on top'); this.showPit(p); $('pit').hidden = false; $('pitTap').focus({ preventScroll: true });
   }
+  // On a real day the column shows the layers the brief guessed at. The practice mountain has no past weather, so it stays plain
+  showPit(p) {
+    const some = !!p.layers?.length; $('pitAll').setAttribute('transform', some ? 'translate(46 0)' : ''); $('pitCol').innerHTML = p.layers ? column(p.layers, p.broke, p.gave) : column([], p.broke); $('pitLab').innerHTML = some ? labels(p.layers, p.gave) : '';
+  }
+  // What the test said, and which guessed layer it likely broke on
+  pitSaid(p) { return pitText(p) + (p.broke && p.layers ? brokeText(p.gave) : ''); }
   tapPit() {
     const p = this.hole; if (!p || p.broke || p.n >= TAPS) return; p.n++; const s = $('pitShovel'); s.classList.remove('hit'); void s.getBoundingClientRect(); s.classList.add('hit'); p.broke = p.n === p.taps; this.knock?.(p.n, p.broke); if (!p.broke && p.n < TAPS) { $('pitSay').textContent = `${force(p.n)}: ${p.n}`; return; }
-    $('pitHead').textContent = p.broke ? 'It broke' : 'It held'; $('pit').dataset.broke = p.broke ? 'yes' : 'no'; $('pitSay').textContent = pitText(p); $('pitTap').hidden = true; $('pitDone').textContent = 'Back to the map'; $('pitDone').focus({ preventScroll: true }); (this.pits ||= new Map()).set(this.seed, [...this.pits.get(this.seed) || [], p].slice(-6));
+    if (p.broke) { p.gave = p.layers && gaveWay(p.layers, p.taps); this.showPit(p); void $('pitTop').getBoundingClientRect(); }
+    $('pitHead').textContent = p.broke ? 'It broke' : 'It held'; $('pit').dataset.broke = p.broke ? 'yes' : 'no'; $('pitSay').textContent = this.pitSaid(p); $('pitTap').hidden = true; $('pitDone').textContent = 'Back to the map'; $('pitDone').focus({ preventScroll: true }); (this.pits ||= new Map()).set(this.seed, [...this.pits.get(this.seed) || [], p].slice(-6));
   }
-  closePit() { const p = this.hole; $('pit').hidden = true; this.hole = null; if (p && (p.broke || p.n >= TAPS)) { this.dug?.(this.t, p); this.pick = null; this.draw(); $('spot').textContent = pitText(p); } $('mPit').focus({ preventScroll: true }); }
+  closePit() { const p = this.hole; $('pit').hidden = true; this.hole = null; if (p && (p.broke || p.n >= TAPS)) { this.dug?.(this.t, p); this.pick = null; this.draw(); $('spot').textContent = this.pitSaid(p); } $('mPit').focus({ preventScroll: true }); }
   get drawing() { return this.mode === 'up' ? this.ups : this.mode === 'alt' ? this.alt : this.pts; }
   // Plan B counts once it reaches the bottom
   get backup() { return this.t?.real && this.alt.length > 1 && analyse(this.t, this.alt).complete ? this.alt : null; }

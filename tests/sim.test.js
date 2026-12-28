@@ -26,6 +26,7 @@ import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { IDLE, fresh, readPad } from '../js/pad.js';
 import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
+import { NONE, brokeText, column, gaveWay, guessText, labels, layersIn } from '../js/layers.js';
 import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/second.js';
 import { reportText, tripText, wrap } from '../js/report.js';
 import { carryText, climbNotes, dayNow, jot, judgeBoth, leftover, nextDay, noteText, parse as parseTrip, start as startTrip, warns } from '../js/weekend.js';
@@ -289,6 +290,17 @@ test('the practice mountain starts on a groomer, and the gate is the way out', (
   const gate = go(0), rope = go(40), over = go(40, 6); assert.ok(gate.ev.some(e => e.type === 'gate') && gate.speed > 10); assert.ok(rope.ev.some(e => e.type === 'rope') && rope.speed < gate.speed - 3); assert.ok(!over.ev.some(e => e.type === 'rope' || e.type === 'gate'), 'jumping it is allowed');
   const lane = new Sim(7, t); for (let i = 0; i < 360; i++) lane.step({}); assert.equal(lane.freshDist, 0, 'packed snow is not untracked snow'); assert.ok(lane.p.z < 160);
   assert.equal(new Sim(1, new RealTerrain(JSON.parse(readFileSync(new URL('../data/lines.json', import.meta.url)))[0], new Uint16Array(readFileSync(new URL('../data/lines/skyline.u16', import.meta.url)).buffer.slice(0)), { day: '2025-12-26', danger: { level: 2, name: 'Moderate' }, k: 1, windFrom: 270 })).t.rope, 0, 'no resort on the real runs');
+});
+
+test('the pit draws the layers the brief guessed at, from before that morning only', () => {
+  const days = JSON.parse(readFileSync(new URL('../data/snotel-791.json', import.meta.url))).days, list = playable(days, '2026-12-27'), seen = new Set();
+  for (const d of list) {
+    const a = layersIn(tenDays(days, d)), later = Object.fromEntries(Object.entries(days).map(([k, v]) => [k, k > d ? { SNWD: 999, PREC: 99, TMAX: 99, TMIN: 0 } : v])); assert.deepEqual(layersIn(tenDays(later, d)), a, 'nothing from after the brief');
+    a.forEach((q, i) => { seen.add(q.kind); assert.ok(q.depth >= 0 && q.depth <= 60 && q.name.endsWith('?') && (!i || q.depth >= a[i - 1].depth)); }); for (let n = 1; n <= 30; n++) { const g = gaveWay(a, n); assert.ok(g ? g.depth >= 3 && a.includes(g) : !a.some(q => q.depth >= 3)); }
+    for (const pic of [column(a), column(a, true, gaveWay(a, 9)), labels(a)]) assert.ok(!/NaN|undefined/.test(pic)); const ys = [...labels(a).matchAll(/<text x="12" y="([\d.]+)" font-size="18"/g)].map(m => +m[1]); ys.forEach((y, i) => assert.ok(y > 55 && y < 235 && (!i || y - ys[i - 1] >= 37)));
+  }
+  assert.deepEqual([...seen].sort(), ['cold', 'crust', 'dump', 'new', 'wet']); const one = layersIn(tenDays(days, '2024-12-20')); assert.deepEqual(one.map(q => [q.kind, q.depth]), [['crust', 0], ['new', 4], ['cold', 11]]);
+  assert.equal(gaveWay(one, 4).kind, 'new'); assert.equal(gaveWay(one, 28).kind, 'cold'); assert.equal(gaveWay(one, null), null); assert.match(brokeText(one[2]), /Likely in sugary snow from the cold spell, Dec 10 to 13, about 11 in\. down/); assert.match(brokeText(null), /Nothing in the last ten days/); assert.match(guessText(one), /guess/); assert.equal(guessText([]), NONE); assert.match(NONE, /can still be down there/);
 });
 
 test('a snowpack test reads the slab under it, repeats itself, and is never a promise', () => {

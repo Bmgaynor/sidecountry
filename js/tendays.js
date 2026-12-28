@@ -16,7 +16,8 @@ const fmt = o => { const f = new Intl.DateTimeFormat('en-US', { ...o, timeZone: 
 const spell = (list, a, b) => { const [p, q] = [short(list[a].date), short(list[b].date)]; return a === b ? p : p.slice(0, 3) === q.slice(0, 3) ? `${p} to ${q.slice(4)}` : `${p} to ${q}`; };
 // Runs of neighbouring days that pass a test, as [first, last]
 const spells = (list, f) => list.reduce((out, d, i) => { if (f(d)) { const l = out[out.length - 1]; if (l && l[1] === i - 1) l[1] = i; else out.push([i, i]); } return out; }, []);
-const sum = (list, a, b) => list.slice(a, b + 1).reduce((s, d) => s + (d.snow || 0), 0), ago = n => (n === 1 ? 'one day' : `${n} days`);
+export const sum = (list, a, b) => list.slice(a, b + 1).reduce((s, d) => s + (d.snow || 0), 0);
+const ago = n => (n === 1 ? 'one day' : `${n} days`);
 // The days that matter, newest first: at most one of each kind
 export function daysThatMatter(list) {
   const out = [], end = list.length - 1, freeze = b => list.findIndex((d, i) => i >= b && d.lo != null && d.lo <= HARD), add = (kind, a, b, head, text) => out.push({ kind, a, b, when: spell(list, a, b), head, text });

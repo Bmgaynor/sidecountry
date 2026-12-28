@@ -34,6 +34,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T04:55:00Z",
+      "version": "0.52",
+      "title": "What the pit shows",
+      "done": [
+        "Dig a pit on a real day and the column now shows what may be buried in it: a crust, sugary snow, or the base of a storm",
+        "Each layer sits about as deep as the snow that has landed on it since",
+        "When the column breaks, it cuts at one of them and tells you which it likely was",
+        "The weather behind it is real and the layers are a guess, so each one carries a question mark"
+      ]
+    },
+    {
       "time": "2026-12-28T04:34:00Z",
       "version": "0.51",
       "title": "Climb in 3D",
