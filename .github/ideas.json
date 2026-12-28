@@ -198,5 +198,15 @@
    "title": "Your season in one picture",
    "label": "idea",
    "body": "A season page you can save or send: days out, days you turned around or stayed home, which runs and aspects you skied, and how your calls held up month by month. Drawn on the device like the trip report, marked as a game. Good calls come first, not vertical or score."
-  }
+  },
+ {
+  "title": "The week before: how this snow got here",
+  "label": "idea",
+  "body": "A small chart in the morning brief of the ten days before: new snow, rain, and the high and low each day, from the same SNOTEL station. Point out the days that matter, such as rain that froze into a crust, a long cold spell or a big dump, and what each can mean for what is under today's snow. Only readings from before 7 AM that day. Real weather, but the layers themselves are a guess and must say so."
+ },
+ {
+  "title": "Send a friend the morning, not the answer",
+  "label": "idea",
+  "body": "After you call the danger yourself, share that day as a link. Your friend gets the same day with the game's estimate covered and makes their own call. Then both calls show side by side with the game's estimate. Everything travels in the link, so there is no server. The shared text must not give away the day or either call, and a strange link must be refused politely."
+ }
 ]

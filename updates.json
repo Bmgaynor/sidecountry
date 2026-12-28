@@ -5,6 +5,16 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T01:05:00Z",
+      "version": "0.46",
+      "title": "Tidier cards",
+      "done": [
+        "Headings on cards have room to breathe",
+        "The note beside the danger level no longer leaves a word on its own line",
+        "On a phone, beacon practice no longer mentions arrow keys"
+      ]
+    },
+    {
       "time": "2026-12-28T00:41:00Z",
       "version": "0.45",
       "title": "Your season in one picture",

@@ -558,6 +558,7 @@ function search(seed, level, careful = true, side = 'down') {
   return [s, said];
 }
 test('beacon practice: the hints lead to the bag, care beats rushing, and it is never a person', () => {
+  const start = { phase: 'signal', path: [] }; assert.doesNotMatch(hint(start, true), /arrow keys/, 'a phone has none'); assert.match(hint(start), /arrow keys/);
   const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1], words = new Set();
   for (const level of Object.keys(FIELDS)) {
     const fast = [], rash = [];

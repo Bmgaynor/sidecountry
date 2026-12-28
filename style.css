@@ -164,3 +164,6 @@ body:not(.real) #run{display:none}.runTop{display:flex;gap:14px;align-items:cent
 #callMine{grid-column:1/-1;margin-top:8px}#calls{width:min(640px,100%);background:#fff;border-radius:var(--r1);padding:16px 18px}#season #calls h3{margin:0}#calls p{font-size:20px;line-height:1.25;margin-top:4px}#callStrip svg{display:block;width:min(100%,460px);height:auto;margin:12px 0 6px}
 #seasonPic{background:var(--rope);min-height:48px;padding:10px 20px}
 .panel{overflow-x:hidden}@media(max-width:859px){.big #title .first button{white-space:nowrap;padding-left:14px;padding-right:14px}}
+/* Room to breathe between a heading and its words, and the danger label's note stays beside it */
+#call h3,#daily h3,#reveal h3,#goals h3,#calls h3,#trek h3{margin-bottom:5px!important}
+.real:not(.calling) .rate{display:flex;align-items:center;gap:10px}.real .rate small{line-height:1.1;text-wrap:balance}

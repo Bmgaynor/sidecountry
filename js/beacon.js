@@ -64,8 +64,8 @@ export class Search {
 }
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const feet = m => `${Math.round(m * 3.281 * 2) / 2} ft`;
-export function hint(s) {
-  if (s.phase === 'signal' && s.path.length < 6) return 'No signal yet. Hold on the snow to walk that way, or use the arrow keys.';
+export function hint(s, touch = false) {
+  if (s.phase === 'signal' && s.path.length < 6) return `No signal yet. ${touch ? 'Hold' : 'Use the arrow keys, or hold'} on the snow to walk that way.`;
   if (s.phase === 'signal') return s.field.w > 40 ? 'No signal yet. Work downhill in wide zigzags, no more than 40 m apart.' : 'No signal yet. Walk downhill until the beacon picks something up.';
   if (s.phase === 'coarse') return s.read == null ? 'You lost the signal. Go back to where you had it.' : s.trend > 0 ? 'The number is going up. Turn around.' : 'Got a signal. Follow the arrow and watch the number drop. The path may curve.';
   if (s.phase === 'fine') return s.read == null || s.read > NEAR ? 'Too far. Come back to the low numbers.' : s.trend > 0 ? 'Going up again. Back up to your lowest number, then try the other direction.' : s.crumbs.length < 14 ? 'Slow down, beacon low. Cross back and forth, then side to side, to find the lowest number.' : `Lowest so far: ${s.low.r.toFixed(1)}. Stand on the yellow dot and probe.`;

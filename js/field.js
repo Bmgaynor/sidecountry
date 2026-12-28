@@ -37,7 +37,7 @@ const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }; let sayAt
 function show() {
   const live = s.phase === 'dig' || s.phase === 'done', near = s.read != null; set($('num'), near ? s.read < 10 ? s.read.toFixed(1) : `${Math.round(s.read)}` : '--'); set($('time'), clock(s.time));
   // Words hold still for a moment, so they can be read
-  const t = hint(s), now = performance.now(); if (s.shown !== t && t && (now - sayAt > 900 || s.shownIn !== s.phase || live)) { s.shown = t; s.shownIn = s.phase; sayAt = now; set($('say'), t); }
+  const t = hint(s, matchMedia('(pointer: coarse)').matches), now = performance.now(); if (s.shown !== t && t && (now - sayAt > 900 || s.shownIn !== s.phase || live)) { s.shown = t; s.shownIn = s.phase; sayAt = now; set($('say'), t); }
   const k = PHASES.indexOf(s.phase); [...$('steps').children].forEach((e, i) => { e.classList.toggle('past', k < 0 || i < k); if (i === k) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); });
   $('probe').hidden = live; $('probe').disabled = !s.canProbe; set($('probe'), s.phase === 'probe' && s.base ? 'Probe again' : 'Probe here'); $('sides').hidden = !(s.phase === 'dig' && !s.side); $('dig').hidden = !(s.phase === 'dig' && s.side);
 }
