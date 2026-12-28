@@ -32,8 +32,3 @@ export function weatherText(w, corn) {
   if (w.kind === 'grey') return ['Flat light', `${deep}Bumps and rolls are hard to see in the open.`];
   return [w.cloud < 0.3 ? 'Blue sky' : 'Some cloud', `${deep}You can see a long way.`];
 }
-// Share of the ground you would ski that is under real timber
-export function timber(t) {
-  if (!t.cover) return 0; let n = 0, k = 0; const w = Math.min(140, t.half - 30);
-  for (let z = 40; z < t.length - 30; z += 24) for (let x = -w; x <= w; x += 24) { k++; if (t.cover(x, z) > 0.3) n++; } return n / k;
-}

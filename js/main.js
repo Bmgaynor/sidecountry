@@ -15,7 +15,7 @@ import { Renderer } from './render.js';
 import { Sled, bumpBonus, bumpHill } from './sled.js';
 import { IDLE, fresh, readPad } from './pad.js';
 import { Audio } from './audio.js';
-import { timber, weather, weatherText } from './weather.js';
+import { weather, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
 import { dropTimes, nearestTime, sunOn } from './corn.js';
 import { PlanMap, setBands } from './planmap.js';
@@ -103,7 +103,7 @@ const takeNotes = more => { if (onTrek() && !trek.calls.length && more.length) k
 function setOut() { if (trek && !tripOver(trek)) st.day = dayNow(trek); else if (nextDay(st.list, st.day)) keepTrek(startTrip(st.day)); st.hour = 0; rival = null; title(); $('title').scrollTop = 0; $('plan').focus({ preventScroll: true }); }
 function showTrek(b) {
   const on = onTrek(), done = !!trek && st.on && tripOver(trek) && trek.days[trek.calls.length - 1] === st.day, open = trek && !tripOver(trek); body.classList.toggle('trek', on); $('trek').hidden = !on && !done;
-  $('days2').hidden = !st.on || on || !open && !nextDay(st.list, st.day); $('days2').textContent = open ? `Back to your trip: ${weekday(dayNow(trek))}` : 'Two days in a row'; if ($('trek').hidden) return;
+  $('days2').hidden = !st.on || on || !open && !nextDay(st.list, st.day); $('days2Name').textContent = open ? `Back to your trip: ${weekday(dayNow(trek))}` : 'Two days in a row'; if ($('trek').hidden) return;
   const [A, B] = trek.days.map(weekday), list = [], both = done && judgeBoth(trek), n = trek.calls.length; $('trekPic').hidden = !(done && n > 1); $('trekHead').textContent = done ? 'Two days, done' : `Day ${n + 1} of 2: ${n ? B : A}`; $('trekEnd').textContent = done ? 'Put it away' : 'End this trip';
   if (done) $('trekText').textContent = `${both.title}. ${both.text}`; else if (!n) $('trekText').textContent = `Two real days, ${A} and ${B}. Pick a run each day. What you notice on the climb, in a pit or on the way down goes into ${B}'s plan.${trek.notes.length ? ' So far:' : ''}`; else $('trekText').textContent = carryText(dayOf(trek.days[0]), b, st.runs[st.line].faces);
   if (!done) { list.push(...trek.notes); if (n && !list.some(q => q.aspect)) $('trekText').textContent += ` ${quietText(trek)}`; } $('trekSaw').hidden = !(n && list.length) || done; $('trekSaw').textContent = `What you noticed on ${A}`;
@@ -137,7 +137,7 @@ function showTen() {
 // The run you picked: which way it faces, how steep it is, and how it sits with the day
 function showRun(b, ask) {
   const l = st.lines.find(q => q.id === st.line), r = st.runs[st.line], w = weighText(b.danger, r, b.windFrom); $('runDial').innerHTML = dial(r.faces, ask ? null : b.windFrom, 96);
-  $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain, ${Math.round(timber(sim.t) * 20) * 5}% timber.`;
+  $('runName').textContent = l.name; $('runFacts').textContent = `${r.max}° at its steepest, drops ${r.dropFt.toLocaleString()} ft. ${RATING[r.rating]} terrain, ${Math.round((1 - r.open) * 20) * 5}% timber.`;
   $('fitText').textContent = w.text; $('fitLump').innerHTML = lump(w.mood, 96); $('fit').dataset.fit = w.fit; $('pick').href = `map/index.html?day=${st.day}${at()}#${st.home(st.line)}/${st.line}`;
 }
 // When to drop in, on days with a choice
@@ -186,14 +186,14 @@ function brief() {
     showForecast(b); showDawn(b); showTen(); showTrek(b); const ask = showCall(b);
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${ask ? waterLine(b) : f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     showRun(b, ask);
-    $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
+    $('modeName').textContent = 'Practice mountain'; $('modeSay').textContent = 'A made-up hill with jumps. Just ski.'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
     const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', daring() ? `${location.pathname}#call=${code}` : location.pathname + link()); return;
   }
   body.classList.remove('trek', 'calling'); $('ask').hidden = $('said').hidden = $('callOn').hidden = true; $('trek').hidden = $('days2').hidden = true; $('snow').textContent = $('note').textContent = $('look').textContent = ''; $('nws').hidden = $('obs').hidden = $('tend').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
   $('danger').textContent = f.danger.name; $('danger').dataset.level = f.danger.level;
   $('wind').textContent = `Wind from the ${f.windFrom}`; $('kind').value = kind; $('kindNote').textContent = KINDS[kind].note;
-  $('mode').textContent = 'Back to Stevens Pass'; $('new').textContent = 'New mountain'; $('advice').textContent = `Slab is building on slopes that drop to your ${f.loadedSide}. Slopes that drop to your ${f.loadedSide === 'left' ? 'right' : 'left'} are scoured and safer.`;
+  $('modeName').textContent = 'Back to Stevens Pass'; $('modeSay').textContent = 'Real terrain on real past days.'; $('new').textContent = 'New mountain'; $('advice').textContent = `Slab is building on slopes that drop to your ${f.loadedSide}. Slopes that drop to your ${f.loadedSide === 'left' ? 'right' : 'left'} are scoured and safer.`;
   const b = store.get('best.' + place()); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
 // You drop in under the sun you climbed up to. Only the light: on corn days the hour was yours already. The run keeps the hour as `lit`, so a replay or a race looks like the day did

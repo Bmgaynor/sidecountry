@@ -19,6 +19,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T09:36:00Z",
+      "version": "0.60",
+      "title": "A tidier start screen",
+      "done": [
+        "The other ways to play now sit together near the bottom of the start screen, each with a line on what it is",
+        "The brief and the big map now agree on how much timber a run has. They used to measure it two ways"
+      ]
+    },
+    {
       "time": "2026-12-28T09:04:00Z",
       "version": "0.59",
       "title": "One run, one week, and field notes",

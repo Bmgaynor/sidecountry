@@ -238,5 +238,15 @@
   "title": "One run, one week",
   "label": "idea",
   "body": "Pick a run and get seven real mornings in a row. You may ski it once. Each morning you see only that day's brief, and choose go or wait. At the end, see the whole week on one strip: what each day did and which mornings fit the run. It trains patience, which no single day can. Judged on what each morning showed, never on luck, and always with the game's own estimate."
+ },
+ {
+  "title": "The wind leaves clues",
+  "label": "idea",
+  "body": "Show the wind in the snow itself: ripples and drift tails behind trees and rocks, scoured crust on the windward side, smooth pillowed snow on the lee. Drawn as surface texture only, so real ground stays as surveyed. It comes from the same wind the game loads slopes with, so a player who looks around on the climb can check the brief, most of all on mornings when the wind is a guess. Tap a patch on the climb to have it explained. Teaches the clue, never says a slope is safe."
+ },
+ {
+  "title": "What you tend to miss",
+  "label": "idea",
+  "body": "Field notes add up. In the season log, show how your notes have gone: which signs you catch, which you leave out, how often you had the loaded side, and whether \"sure\" really meant right. One small chart and one plain line of advice, such as looking for hollow sounds. From the notes already on this device. Signs stay labelled as made up, and it is practice, not a measure of real skill."
  }
 ]
