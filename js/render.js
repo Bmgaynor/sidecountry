@@ -32,7 +32,9 @@ export class Renderer {
     this.cam = new T.PerspectiveCamera(62, 1, 0.3, 2400);
     this.hemi = new T.HemisphereLight(0xcfe0ff, 0xb4c4e6, 2.0); this.scene.add(this.hemi);
     const sun = this.sun = new T.DirectionalLight(0xffecd0, 2.0); sun.position.copy(SUN); this.scene.add(sun);
-    this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.thaw = { value: 0 };
+    // A headlamp. It is only in the scene on climbs and runs that touch the dark, so daylight pays nothing for it
+    const lamp = this.lamp = new T.SpotLight(0xfff0cf, 0, 75, 0.62, 0.75, 1); lamp.visible = false; this.scene.add(lamp, lamp.target);
+    this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.night = { value: 0 }; this.thaw = { value: 0 };
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
     this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0; this.baseFov = 60;
     this._f = { up: new T.Vector3(0, 1, 0), nrm: new T.Vector3(), tilt: new T.Quaternion(), yaw: new T.Quaternion(), m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), P: new T.Vector3(), S: new T.Vector3() };
@@ -51,11 +53,11 @@ export class Renderer {
 
   sky() {
     const mat = new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: this.sunDir }, haze: this.haze, murk: this.murk, dusk: this.dusk },
+      side: T.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: this.sunDir }, haze: this.haze, murk: this.murk, dusk: this.dusk, night: this.night },
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float murk, dusk; void main(){ vec3 n=normalize(d); float h=clamp(n.y*1.5+.18,0.,1.);
+      fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float murk, dusk, night; void main(){ vec3 n=normalize(d); float h=clamp(n.y*1.5+.18,0.,1.);
         vec3 c=mix(vec3(.80,.85,.93),vec3(.20,.42,.74),pow(h,.75)); c=mix(c,mix(mix(vec3(.98,.66,.52),vec3(.80,.58,.74),smoothstep(.12,.42,h)),vec3(.24,.30,.58),smoothstep(.36,.95,h)),dusk); float s=max(dot(n,sun),0.);
-        c+=vec3(1.,.78,.5)*(pow(s,6.)*.22+pow(s,400.)*1.2)*(1.-murk); c=mix(c,haze,murk); gl_FragColor=vec4(c,1.); }`,
+        c+=vec3(1.,.78,.5)*(pow(s,6.)*.22+pow(s,400.)*1.2)*(1.-murk)*(1.-night); c=mix(c,vec3(.13,.18,.36),night*.8); c=mix(c,haze,murk); gl_FragColor=vec4(c,1.); }`,
     });
     this.dome = new T.Mesh(new T.SphereGeometry(1800, 24, 16), mat); this.dome.renderOrder = -3;
     this.far = new T.Group(); this.far.add(this.dome);
@@ -239,17 +241,30 @@ export class Renderer {
 
   // The day's sky: cloud, haze and falling snow. The light itself is set every frame, because trees bring some of it back
   setWeather(w) {
-    this.w = w; this.murk.value = clamp(Math.max(w.cloud * 0.75, w.flat), 0, 1); const haze = new T.Color(FOG).lerp(new T.Color(0xbfc9d9), this.murk.value); this.scene.fog.color.copy(haze);
-    const d = this.t.sun, low = this.dusk.value = d ? 1 - smooth(5, 16, d.high) : 0; this.sunDir.copy(d || SUN); if (d) this.sunDir.y = Math.max(0.07, this.sunDir.y); this.sunDir.normalize(); this.sun.position.copy(this.sunDir); this.thaw.value = this.t.thaw ? 1 : 0; this.sun.color.setHex(0xffecd0).lerp(new T.Color(0xff8a55), low); haze.lerp(new T.Color(0xd9b3bd), low); this.scene.fog.color.copy(haze);
-    const pink = new T.Color(0xf2a98f), dusky = new T.Color(0x8f86b8), raw = haze.clone().convertLinearToSRGB(); this.haze.value.set(raw.r, raw.g, raw.b);
-    for (const m of this.far.children) if (m.userData.col) { const a = m.geometry.attributes.color, c = m.userData.col, h = [haze.r, haze.g, haze.b], k = clamp(w.cloud * 0.35 + w.flat, 0, 1), top = m.renderOrder === -1 ? dusky.clone().lerp(pink, 0.45) : pink, tip = [top.r, top.g, top.b]; for (let i = 0; i < c.length; i++) a.array[i] = lerp(lerp(c[i], (i / 3 | 0) % 2 ? tip[i % 3] : h[i % 3], low * 0.85), h[i % 3], k); a.needsUpdate = true; }
+    this.w = w; this.murk.value = clamp(Math.max(w.cloud * 0.75, w.flat), 0, 1);
+    this.thaw.value = this.t.thaw ? 1 : 0; this.castV = (this.castV || 0) + 1; this.recast = Infinity; this.lamp.visible = !!this.t.lamp; this.light(this.t.sun);
     const f = this.flakes, u = f.material.uniforms; f.visible = w.fall > 0; u.amt.value = clamp(w.fall * 1.15, 0, 1); u.blow.value.set(this.t.wind.x, this.t.wind.z).normalize().multiplyScalar(1 + w.fall * 3); this.open = w.flat;
+  }
+  // The sun as it moves on the climb. The colors follow every quarter of a degree, and tree shadows every eight, a few at a time
+  setSun(d) {
+    const a = this.lit; if (a && (a.x - d.x) ** 2 + (a.y - d.y) ** 2 + (a.z - d.z) ** 2 < 2e-5) return; const c = this.castDir; if (!c || (c.x - d.x) ** 2 + (c.y - d.y) ** 2 + (c.z - d.z) ** 2 > 0.02) { this.castV++; this.castDir = d; } this.light(d);
+  }
+  // Sun and sky for a sun at `d`, or a plain bright morning without one. Below the horizon it gets dark, but never black
+  light(d) {
+    const w = this.w, haze = new T.Color(FOG).lerp(new T.Color(0xbfc9d9), this.murk.value), low = this.dusk.value = d ? (1 - smooth(5, 16, d.high)) * (1 - 0.8 * smooth(0.5, 0.95, w.cloud)) : 0, dark = this.night.value = d ? 1 - smooth(-8, 3, d.high) : 0; this.lit = d;
+    this.sunDir.copy(d || SUN); if (d) this.sunDir.y = Math.max(0.07, this.sunDir.y); this.sunDir.normalize(); this.sun.position.copy(this.sunDir); this.sun.color.setHex(0xffecd0).lerp(new T.Color(0xff8a55), low); haze.lerp(new T.Color(0xd9b3bd), low); if (dark) haze.lerp(new T.Color(0x3d4f7d), dark * 0.85); this.scene.fog.color.copy(haze);
+    const pink = new T.Color(0xf2a98f), dusky = new T.Color(0x8f86b8), raw = haze.clone().convertLinearToSRGB(); this.haze.value.set(raw.r, raw.g, raw.b);
+    for (const m of this.far.children) if (m.userData.col) { const a = m.geometry.attributes.color, c = m.userData.col, h = [haze.r, haze.g, haze.b], k = clamp(w.cloud * 0.35 + w.flat, 0, 1), top = m.renderOrder === -1 ? dusky.clone().lerp(pink, 0.45) : pink, tip = [top.r, top.g, top.b]; for (let i = 0; i < c.length; i++) a.array[i] = lerp(lerp(c[i], (i / 3 | 0) % 2 ? tip[i % 3] : h[i % 3], low * 0.85), h[i % 3], Math.max(k, dark * 0.7)); a.needsUpdate = true; }
   }
   // Flat light: no shadows, no far side of the valley. In the trees there is something dark to judge the snow against
   daylight(dt) {
     const p = this.sim.p, w = this.w, flat = this.flying ? w.flat * 0.35 : w.flat, near = this.t.cover ? smooth(0.08, 0.38, this.t.cover(p.x, p.z)) : 0; this.open += (flat * (1 - 0.6 * near) - this.open) * Math.min(1, dt * 1.2); const o = this.open;
     this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)) + (this.flying ? 260 : 0); const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
-    this.shadowMat.opacity = 0.38 * (1 - w.cloud * 0.35) * (1 - o * 0.85);
+    const dark = this.night.value; if (dark) { this.sun.intensity *= 1 - dark; this.hemi.intensity *= 1 - dark * 0.8; }
+    if (this.lamp.visible) {
+      const on = this.flying ? 0 : smooth(0.4, 0.9, dark), l = this.lamp, a = this.sim.heading + (this.sim.look?.yaw || 0); l.intensity = on * 34; this.scene.fog.near = lerp(this.scene.fog.near, 12, on); this.scene.fog.far = lerp(this.scene.fog.far, 105, on);
+      if (on) { const x = Math.sin(a), z = Math.cos(a), y = p.y ?? 0; l.position.set(p.x + x * 0.4, y + 2.1, p.z + z * 0.4); l.target.position.set(p.x + x * 15, this.t.height(p.x + x * 15, p.z + z * 15) + 0.8, p.z + z * 15); }
+    } this.shadowMat.opacity = 0.38 * (1 - w.cloud * 0.35) * (1 - o * 0.85) * (1 - dark);
     const u = this.flakes.material.uniforms; u.t.value = this.clock.value % 3600; u.px.value = this.gl.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
   }
 
@@ -326,10 +341,10 @@ export class Renderer {
   hikeCam(s, dt, o) {
     const t = this.t, p = s.p, yaw = s.view + s.look.yaw, sx = Math.sin(yaw), cz = Math.cos(yaw), snap = this.first || this.wasFirst !== s.first; this.first = false; this.wasFirst = s.first; let y;
     if (s.first) { y = p.y + 1.78 + (o.calm ? 0 : Math.abs(Math.sin(s.step)) * 0.03 * Math.min(1, s.speed)); this.cam.position.set(p.x, snap ? y : this.cam.position.y + (y - this.cam.position.y) * Math.min(1, dt * 12), p.z); }
-    else { const R = this.cam.aspect < 1 ? 6.4 : 5.6, x = p.x - sx * R, z = p.z - cz * R; y = Math.max(p.y + 1.5, t.height(x, z) + 1.4, t.height(p.x - sx * R / 2, p.z - cz * R / 2) + 1.2); this.cam.position.set(x, snap ? y : this.cam.position.y + (y - this.cam.position.y) * Math.min(1, dt * 7), z); }
+    else { const R = this.cam.aspect < 1 ? 6.4 : 5.6, x = p.x - sx * R, z = p.z - cz * R; y = Math.max(p.y + 1.5, t.height(x, z) + 1.4, t.height(p.x - sx * R / 2, p.z - cz * R / 2) + 1.2); this.cam.position.set(x, snap ? y : this.cam.position.y + (y - this.cam.position.y) * Math.min(1, dt * (s.rush ? 30 : 7)), z); }
     const D = 14, h = t.height(p.x + sx * D, p.z + cz * D), cy = this.cam.position.y; let want = lerp(cy, h + (s.first ? 0 : 1.2), 0.65);
     if (!s.first) { const R = Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z), most = Math.atan2(p.y + 1 - cy, R) + this.baseFov * Math.PI / 180 * (s.climb.ask ? 0.04 : 0.15); want = Math.min(want, cy + Math.tan(most) * (D + R)); }   // never so high that the skier drops out of the picture
-    this.aim = snap ? want : this.aim + (want - this.aim) * Math.min(1, dt * 4);
+    this.aim = snap ? want : this.aim + (want - this.aim) * Math.min(1, dt * (s.rush ? 20 : 4));
     this.shake = Math.max(0, this.shake - dt * 1.6); const j = o.calm ? 0 : this.shake * 0.25, w = this.clock.value; this.cam.position.y += Math.sin(w * 53) * j; this.cam.lookAt(p.x + sx * D, this.aim, p.z + cz * D); this.cam.rotateX(s.look.tilt); this.cam.fov = this.baseFov;
     if (this.cracks) { const u = this.cracks.userData; u.f = Math.min(1, u.f + dt * 2.2); this.cracks.geometry.setDrawRange(0, Math.floor(u.n * u.f / 3) * 3); }
   }
@@ -392,7 +407,7 @@ export class Renderer {
       for (let cz = Math.max(-5, pc + s0); cz <= pc + s1; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz) && cx + ',' + cz !== at) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
       this.queue.sort((a, b) => b[2] - a[2]);
       for (const [k, c] of this.chunks) if (c.userData.cz < pc + s0 - 1 || c.userData.cz > pc + s1 + 2 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
-      this.placeTrees(pc, px); this.soon = []; const far = dir > 0 ? pc + s1 - (this.flying ? 0 : 1) + 1 : pc + s0 - 1; for (let cx = -6; cx <= 6; cx++) this.soon.push([px + cx, far, !this.t.real]); if (this.t.real) for (let cx = -3; cx <= 3; cx++) this.soon.push([px + cx, pc + 3 * dir, true]);
+      this.recast = all ? Infinity : 250; this.placeTrees(pc, px); this.soon = []; const far = dir > 0 ? pc + s1 - (this.flying ? 0 : 1) + 1 : pc + s0 - 1; for (let cx = -6; cx <= 6; cx++) this.soon.push([px + cx, far, !this.t.real]); if (this.t.real) for (let cx = -3; cx <= 3; cx++) this.soon.push([px + cx, pc + 3 * dir, true]);
     }
     const stop = all ? Infinity : now + 2.5;   // at least five rows a frame, more if there is time
     for (let i = 0; (i < 5 || performance.now() < stop) && (this.work || this.queue.length); i++) { this.work ??= this.chunk(...this.queue.pop()); if (this.row(this.work)) this.work = null; }
@@ -405,7 +420,7 @@ export class Renderer {
     q.setFromEuler(e.set(0, k.rot, 0)); return (k.m = new Float32Array(m.compose(P.set(k.x, k.y - 0.2, k.z), q, S.set(wide, k.h, wide)).elements));
   }
   cast(k) {
-    if (k.s) return k.s; this.dress(k); const { m, P, S, up, nrm, tilt, yaw } = this.tmp, wide = this.t.real ? (0.95 + k.h * 0.055) / 0.23 : k.wide || k.h, a = Math.atan2(-this.sunDir.x, -this.sunDir.z), long = this.t.sun ? clamp(0.62 / Math.tan(Math.asin(this.sunDir.y)), 0.5, 3) : 1;
+    if (k.s && (k.v === this.castV || this.recast-- <= 0)) return k.s; k.v = this.castV; this.dress(k); const { m, P, S, up, nrm, tilt, yaw } = this.tmp, wide = this.t.real ? (0.95 + k.h * 0.055) / 0.23 : k.wide || k.h, a = Math.atan2(-this.sunDir.x, -this.sunDir.z), long = this.lit ? clamp(0.62 / Math.tan(Math.asin(this.sunDir.y)), 0.5, 3) : 1;
     const len = k.h * 0.42 * long, x = k.x + Math.sin(a) * len * 0.8, z = k.z + Math.cos(a) * len * 0.8, g = this.t.grad(x, z); nrm.set(-g.x, 1, -g.z).normalize(); tilt.setFromUnitVectors(up, nrm); yaw.setFromAxisAngle(up, a); tilt.multiply(yaw);
     return (k.s = new Float32Array(m.compose(P.set(x, this.t.height(x, z) + 0.12, z), tilt, S.set(wide * 0.17, 1, len)).elements));
   }

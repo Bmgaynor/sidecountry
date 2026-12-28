@@ -85,6 +85,7 @@
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p></div>
+    <div id="times" hidden><div class="mini2"><label id="leaveBox">Leave the car <select id="tLeave"></select></label><label>Turn around by <select id="tTurn"></select></label></div><p id="timeSay" role="status"></p></div>
     <div class="acts"><button id="mapEnd" class="main" type="button">Duck the gate</button><button id="mapQuick" type="button" hidden>Quick climb on the map</button><button id="mapBack" type="button">Back</button></div>
   </div>
   <div id="pit" role="dialog" aria-modal="true" aria-labelledby="pitHead" hidden><div class="pitCard"><h2 id="pitHead">Tap the column</h2><p id="pitWhere"></p>
@@ -94,11 +95,11 @@
 
 <section id="hike" aria-label="The climb">
   <div id="hikeLook" aria-hidden="true"></div>
-  <div id="hikeTop"><div id="hikeNow"><b id="hikeTime"></b><span id="hikeFt"></span><i id="hikeBar"><i></i></i></div><div><button id="hView" type="button" aria-pressed="false">First person</button><button id="hMap" type="button">Use the map</button></div></div>
+  <div id="hikeTop"><div id="hikeNow"><p><b id="hikeTime"></b><span id="hikeFt"></span></p><div id="hikeBar"></div><span id="hikeAhead"></span><span id="hikeLeft"></span><strong id="hikeLate" hidden>Back after dark</strong></div><div><button id="hView" type="button" aria-pressed="false">First person</button><button id="hMap" type="button">Use the map</button></div></div>
   <p id="hikeSay" role="status"></p>
   <div id="hikeAsk" role="alertdialog" aria-labelledby="hikeAskText" hidden><p id="hikeAskText"></p><small id="hikeMade">Made up by the game from that day's snow.</small><div class="acts"><button id="hOn" type="button">Keep going</button><button id="hBack" class="main" type="button">Turn around</button></div></div>
   <div id="change" role="dialog" aria-labelledby="changeTitle" aria-describedby="changeSay" hidden><h2 id="changeTitle"></h2><div id="changePic"></div><p id="changeSay" role="status"></p><div id="changeTiles"></div><div class="acts"><button id="changeGo" class="main" type="button">Start walking</button><button id="changeSkip" type="button"></button></div></div>
-  <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
+  <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hSkip" type="button">Skip ahead</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
 </section>
 <div id="white" aria-hidden="true"></div>
 
@@ -108,6 +109,7 @@
   <h2 id="endTitle"></h2><p id="endNote"></p>
   <div id="call" hidden><span id="callLump"></span><h3 id="callTitle"></h3><p id="callText"></p><p id="callMine" hidden></p><p id="callThen" hidden></p></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
+  <div id="ownTime" hidden><small>Your own clock</small><h3 id="ownTitle"></h3><p id="ownText"></p></div>
   <div id="who2" hidden><small>You and Robin</small><h3 id="who2Title"></h3><p id="who2Text"></p><small class="made">Robin and the talk are made up. The terrain and the day are real.</small></div>
   <div id="both" hidden><small>Both days together</small><h3 id="bothTitle"></h3><p id="bothText"></p><button id="tripBoth" type="button">Trip report for both days</button></div>
   <div id="dayDone" hidden><p id="dayDoneText"></p><button id="dayShare" type="button">Share the call</button></div>

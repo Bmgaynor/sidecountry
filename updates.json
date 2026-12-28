@@ -1,16 +1,6 @@
 {
   "upcoming": [
     {
-      "issue": 50,
-      "title": "Watch the day go by",
-      "text": "The sun moves as you climb. Fast forward between decisions, and keep an eye on the daylight left."
-    },
-    {
-      "issue": 51,
-      "title": "Pick your start time",
-      "text": "Leave early or sleep in. Cut it too fine and you ski out by headlamp."
-    },
-    {
       "issue": 52,
       "title": "Plan a tour with friends",
       "text": "Join a lobby, share one map and agree on a line before you leave the car.",
@@ -28,6 +18,30 @@
     "Whatever Bradley adds to the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-28T05:48:00Z",
+      "version": "0.56",
+      "title": "Pick your start time",
+      "done": [
+        "With a way up drawn, choose when you leave the car, from 5 AM to 1:30 PM",
+        "The map says when you'd reach the top and the car, and warns you if that's after sunset",
+        "Set a time you'd turn around no matter what. The climb reminds you once, and the choice stays yours",
+        "Start too late and you ski down by headlamp, with a much shorter view",
+        "The end of the day and the season log say whether you kept to your own time"
+      ]
+    },
+    {
+      "time": "2026-12-28T05:46:00Z",
+      "version": "0.55",
+      "title": "Watch the day go by",
+      "done": [
+        "The sun moves as you climb: pink snow at dawn, then shorter shadows and a blue sky",
+        "A bar shows the time, how much daylight is left, and when you'll likely reach the top and the car",
+        "Tap \"Skip ahead\" to run the clock to your next decision. It always stops for signs, kick turns and the top",
+        "You drop in under the light you arrived in",
+        "The quick climb on the map shows the daylight left too"
+      ]
+    },
     {
       "time": "2026-12-28T05:18:00Z",
       "version": "0.54",

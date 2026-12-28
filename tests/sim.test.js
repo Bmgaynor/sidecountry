@@ -27,6 +27,7 @@ import { Sled, bumpBonus, bumpHill, TOP } from '../js/sled.js';
 import { IDLE, fresh, readPad } from '../js/pad.js';
 import { BANDS, STOCK_KEYS, bind, clean as cleanSettings, keyName, parse as parseSettings, translate } from '../js/settings.js';
 import { dig, pitSpot, pitText, force } from '../js/pit.js';
+import { LEAVE, TURNS, aheadText, bar, clockCard, downHours, planSay, late, leftText, outing, rise, set as sunset } from '../js/daylight.js';
 import * as mornings from '../js/morning.js';
 import { NONE, brokeText, column, gaveWay, guessText, labels, layersIn } from '../js/layers.js';
 import { better, exposure, flat, lookBack, lookText, thin, unflat } from '../js/second.js';
@@ -303,6 +304,32 @@ test('the pit draws the layers the brief guessed at, from before that morning on
   }
   assert.deepEqual([...seen].sort(), ['cold', 'crust', 'dump', 'new', 'wet']); const one = layersIn(tenDays(days, '2024-12-20')); assert.deepEqual(one.map(q => [q.kind, q.depth]), [['crust', 0], ['new', 4], ['cold', 11]]);
   assert.equal(gaveWay(one, 4).kind, 'new'); assert.equal(gaveWay(one, 28).kind, 'cold'); assert.equal(gaveWay(one, null), null); assert.match(brokeText(one[2]), /Likely in sugary snow from the cold spell, Dec 10 to 13, about 11 in\. down/); assert.match(brokeText(null), /Nothing in the last ten days/); assert.match(guessText(one), /guess/); assert.equal(guessText([]), NONE); assert.match(NONE, /can still be down there/);
+});
+
+test('the day goes by on the climb: sunrise, sunset, and skipping ahead never skips a decision', () => {
+  // US Naval Observatory times for this spot are within a few minutes of these
+  assert.ok(Math.abs(rise('2025-12-21') - 7.8) < 0.15 && Math.abs(sunset('2025-12-21') - 16.25) < 0.15); assert.ok(Math.abs(rise('2026-03-20') - 7.1) < 0.2 && Math.abs(sunset('2026-03-20') - 19.25) < 0.2, 'daylight time in spring');
+  const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, lines = load('lines.json'), days = load('snotel-791.json').days;
+  for (const id of ['skyline', 'licht-s']) {
+    const t = new RealTerrain(lines.find(l => l.id === id), new Uint16Array(bin(id + '.u16')), read(days, '2025-12-26'), bin(id + '.trees')), c = new Climb(t, analyseUp(t, suggest(t))), h = new Hiker(c), o = outing(c); let stops = 0, signs = 0, turns = 0;
+    assert.ok(o.from < o.top && o.top < o.car && !late(o) && late({ ...o, car: 20 })); assert.ok(Math.abs(c.hour - o.from) < 1e-9);
+    for (let i = 0; i < 99999 && !c.over; i++) { h.update(1 / 60); if (c.over) break; if (c.ask) { signs++; stops++; assert.ok(!h.rush && !h.skip()); if (c.ask.slides) c.ask.slides = false; c.answer(true); } else if (h.turning) { if (!h.swing) { turns++; stops++; assert.ok(!h.rush && !h.skip()); } h.tap(); } else if (!h.rush) assert.ok(h.skip()); }
+    assert.equal(c.over, 'top'); assert.equal(signs, c.ev.length); assert.equal(turns, c.turns.filter(k => k.tap).length); assert.ok(h.time < 90, `${stops} stops in ${h.time.toFixed(0)} s`); assert.ok(Math.abs(c.result.top - o.top) < 0.01 && c.result.ended === 'top');
+    for (const now of [o.from, o.top, 23]) assert.ok(!/NaN|undefined/.test(bar(o, now) + leftText(o, now) + aheadText(o))); assert.match(leftText(o, 12.25), /^Sunset 4:\d\d PM, 4 h( \d+ min)? left$/); assert.match(leftText(o, 7), /Sunrise/); assert.match(leftText(o, 18), /has set/);
+  }
+  assert.ok(downHours(500, 2) > downHours(500, 0) && downHours(600) > downHours(300));
+});
+
+test('your own times: the clock speaks up once, and a late start is a risk the map showed', () => {
+  const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days;
+  const t = new RealTerrain(load('lines.json').find(l => l.id === 'licht-s'), new Uint16Array(bin('licht-s.u16')), read(days, '2024-12-03'), bin('licht-s.trees')), go = (leave, turn, yes = true) => { const c = new Climb(t, analyseUp(t, suggest(t)), 1, leave), o = outing(c); c.turnBy(turn); let asked = 0; for (let i = 0; i < 9999 && !c.over; i++) { c.walk(0.7, 0, true); if (c.ask) { if (c.ask.clock) { asked++; assert.ok(Math.abs(c.hour - turn) < 0.05); c.answer(yes); } else { c.ask.slides = false; c.answer(true); } } } return { c, o, asked, up: { ...c.result, day: o } }; };
+  const usual = go(7.5, 0), early = go(7.5, 13), late1 = go(13.5, 16), back = go(13.5, 16, false), dark = go(13.5, 0);
+  assert.equal(usual.asked + early.asked + dark.asked, 0); assert.equal(late1.asked, 1); assert.equal(back.c.over, 'turned'); assert.ok(late1.up.met.every(e => !e.clock), 'your own clock is not a sign from the snow'); assert.deepEqual(late1.up.met.length, dark.up.met.length);
+  assert.equal(clockCard(usual.up, 'road'), null, 'nothing to say about an ordinary day'); assert.equal(clockCard(early.up, 'road').title, 'On time'); assert.equal(clockCard(back.up, 'turned').good, true); assert.equal(clockCard(usual.up, 'turned'), null);
+  for (const q of [late1, dark]) { assert.equal(clockCard(q.up, 'road').good, false); assert.match(clockCard(q.up, 'road').text, /The map showed it coming/); for (const how of ['caught', 'buried']) assert.equal(clockCard(q.up, how), null, 'nothing about the clock then'); }
+  assert.ok(!planSay(usual.o).bad); assert.ok(planSay(dark.o).bad); assert.match(planSay(dark.o, 16).text, /headlamp.*won't make the top by 4:00 PM/); assert.match(planSay(usual.o, 0, true).text, /Leave the car about/);
+  { const c = new Climb(t, analyseUp(t, suggest(t)), 1, 13.5); c.turnBy(16); const at = c.ev.find(e => e.clock).at; c.changed('car', 28, 4); const q = c.ev.filter(e => e.clock); assert.ok(q.length === 1 && q[0].at < at, 'fumbling at the car brings your own time closer'); }
+  const track = analyseUp(t, suggest(t)); for (const l of LEAVE) for (const k of [0, ...TURNS]) assert.ok(!/NaN|undefined/.test(planSay(outing(new Climb(t, track, 1, l)), k).text));
 });
 
 test('which morning: a fair pair, judged before 7 AM and never on how the day went', () => {

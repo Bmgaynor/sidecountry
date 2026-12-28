@@ -17,7 +17,7 @@ import { IDLE, fresh, readPad } from './pad.js';
 import { Audio } from './audio.js';
 import { timber, weather, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
-import { dropTimes, nearestTime } from './corn.js';
+import { dropTimes, nearestTime, sunOn } from './corn.js';
 import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
 import { GOALS, award, count, done, earned, merge, parse as parseGoals, tally } from './goals.js';
@@ -36,6 +36,7 @@ import * as mornings from './morning.js';
 import { DARE, REFUSED, duel, hello, open as openDare, seal } from './dare.js';
 import { Hiker, PACES, START, signText } from './climb.js';
 import { Change, SAY, USUAL, picture as gearPicture } from './change.js';
+import { aheadText, bar, clockCard, late, leftText, outing } from './daylight.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -192,8 +193,10 @@ function brief() {
   $('mode').textContent = 'Back to Stevens Pass'; $('new').textContent = 'New mountain'; $('advice').textContent = `Slab is building on slopes that drop to your ${f.loadedSide}. Slopes that drop to your ${f.loadedSide === 'left' ? 'right' : 'left'} are scoured and safer.`;
   const b = store.get('best.' + place()); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
+// You drop in under the sun you climbed up to. Only the light: on corn days the hour was yours already, and links and replays don't change
+function arrive() { if (climb?.ended === 'top' && st.on && !rival && !sim.t.hour) { const h = climb.dropAt; sim.t.sun = sunOn(st.day, h, sim.t.azimuth); sim.t.lamp = h > climb.day.set - 0.4 || h < climb.day.rise + 0.4; } }
 function drop() {
-  audio.start(); undress(); sim = build(climb?.late && climb.plannedHour && sim?.t.corn ? climb.plannedHour + climb.late / 60 : st.hour); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); r.load(sim); sim.setGear(gear(look)); if (rival) guideEnd(); else if (guide) guide.step = 'ski'; pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
+  audio.start(); undress(); sim = build(climb?.late && climb.plannedHour && sim?.t.corn ? climb.plannedHour + climb.late / 60 : st.hour); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); arrive(); r.load(sim); sim.setGear(gear(look)); if (rival) guideEnd(); else if (guide) guide.step = 'ski'; pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
 }
 // The ride back up. A quick one gives your next run a head start
 function bump() { audio.start(); undress(); ghost = rival = pal = rec = saved = null; r.setGhost(null); r.makeSkier({ ...look, sled: true }); dressed = false; sim = new Sled(bumpHill(seed, kind)); r.load(sim); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to steer. Go around the trees.' : 'Arrow keys to steer. Go around the trees.', 'info', 3200); }
@@ -242,12 +245,12 @@ function judgeChat(how, entry) {
 }
 function closeMap(go) {
   if (state !== 'map' || map.climbing) return; if (map.idea) { if (go) return; map.idea = null; unsettle(); map.draw(); return; } if (go && askRobin()) { quick = go === 'quick'; return; }
-  if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); const done = (how, up) => { climb = up; if (how === 'top' && !guide && !rival && map.plan && map.backup) lastLook(up); else if (how === 'top') drop(); else endDay(how); }; if (go === 'quick') map.climb(done); else hikeUp(done); return; }
+  if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); const done = (how, up) => { climb = up; up.day ||= outing(map.lastClimb); if (how === 'top' && !guide && !rival && map.plan && map.backup) lastLook(up); else if (how === 'top') drop(); else endDay(how); }; if (go === 'quick') map.climb(done); else hikeUp(done); return; }
   climb = null; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) drop(); else setState(mapFrom); }
 // The climb in 3D. The same climb the map walks, seen from behind the skier or through their eyes. You can hand it to the map at any point
-let quick = false, hiker = null, hikeDone = null;
+let quick = false, hiker = null, hikeDone = null, day3 = null; const sunNow = c => sunOn(sim.t.dayInfo.day, c.hour, sim.t.azimuth);
 function hikeUp(done) {
-  undress(); r.setGhost(null); hikeDone = done; const c = map.newClimb(), h = hiker = new Hiker(c); h.first = store.get('climbView') === 'first'; h.pace = Math.max(0, Math.min(PACES.length - 1, +(store.get('climbPace') ?? 1) || 0)); map.pick = null; r.load(h); $('white').className = ''; $('hikeAsk').hidden = true; $('hikeAsk').dataset.kind = ''; setState('hike'); hikeHud(); changeOver('car', () => { $('hikeSay').textContent = START(sim.t, c); hikeSayFor = 5; h.going = true; $('hGo').focus({ preventScroll: true }); });
+  undress(); r.setGhost(null); hikeDone = done; const c = map.newClimb(), h = hiker = new Hiker(c); h.first = store.get('climbView') === 'first'; h.pace = Math.max(0, Math.min(PACES.length - 1, +(store.get('climbPace') ?? 1) || 0)); map.pick = null; day3 = outing(c); sim.t.lamp = c.from < day3.rise + 0.4 || day3.top > day3.set - 0.4; r.load(h); r.setSun(sunNow(c)); r.stream(true); $('white').className = ''; $('hikeAsk').hidden = true; $('hikeAsk').dataset.kind = ''; setState('hike'); hikeHud(); changeOver('car', () => { day3 = outing(c); h.shown = 0; $('hikeSay').textContent = START(sim.t, c); hikeSayFor = 5; h.going = true; $('hGo').focus({ preventScroll: true }); });
 }
 // Skins on at the car, skins off at the top. Fumbles cost minutes on the clock
 let over2 = null;
@@ -258,15 +261,15 @@ function showChange() {
 }
 function changeDone(skip) { const o = over2; if (!o) return; over2 = null; $('change').hidden = true; hiker.climb.changed(o.where, skip ? USUAL[o.where] : o.c.minutes, skip ? 0 : o.c.slips); hikeHud(); o.then(); }
 let hikeSayFor = 0;
-function hikeAsk(e, kind) { $('hikeAsk').hidden = false; $('hikeAsk').dataset.kind = kind; $('hikeAskText').textContent = kind === 'back' ? 'Turn around here and call it a day?' : e.text; $('hikeMade').hidden = kind === 'back'; $('hOn').textContent = kind === 'sign' && e.cross ? 'Cross it' : 'Keep going'; $('hBack').focus({ preventScroll: true }); hikeHud(); }
+function hikeAsk(e, kind) { $('hikeAsk').hidden = false; $('hikeAsk').dataset.kind = kind; $('hikeAskText').textContent = kind === 'back' ? 'Turn around here and call it a day?' : e.text; $('hikeMade').hidden = kind === 'back' || !!e.clock; $('hOn').textContent = kind === 'sign' && e.cross ? 'Cross it' : 'Keep going'; $('hBack').focus({ preventScroll: true }); hikeHud(); }
 function hikeAnswer(go) {
   const h = hiker, kind = $('hikeAsk').dataset.kind; if ($('hikeAsk').hidden) return; $('hikeAsk').hidden = true; $('hikeSay').textContent = ''; if (kind === 'sign') h.climb.answer(go); else if (!go) h.climb.back(); h.going = go; if (go) { $('hGo').focus({ preventScroll: true }); hikeHud(); }
 }
-function hikeMain() { const h = hiker; if (state !== 'hike' || over2 || !$('hikeAsk').hidden || h.climb.over) return; if (h.tap()) { audio.thump(150, 0.09, 0.3); hikeHud(); return; } h.going = !h.going; hikeHud(); }
+function hikeMain() { const h = hiker; if (state !== 'hike' || over2 || !$('hikeAsk').hidden || h.climb.over) return; if (h.tap()) { audio.thump(150, 0.09, 0.3); hikeHud(); return; } h.going = !h.going; h.rush = false; hikeHud(); }
 function hikeMap() { if (state !== 'hike' || over2 || hiker.climb.over) return; const c = hiker.climb; setState('map'); map.paint(); map.climb(hikeDone, c); }
 function hikeHud() {
   const h = hiker, c = h.climb, k = h.turning, busy = !$('hikeAsk').hidden || !!over2 || !!c.over || c.fate != null && !!h.ended, put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-  put('hikeTime', over2?.where === 'top' || c.over === 'top' ? clock(c.dropAt) : c.time); put('hikeFt', `${c.ft(h.who).toLocaleString()} ft`); $('hikeBar').firstElementChild.style.transform = `scaleX(${h.i / c.last})`; $('hikeActs').hidden = busy; put('hGo', k ? h.swing ? 'Bring the other' : 'Kick turn' : h.going ? 'Stop' : 'Walk'); $('hGo').disabled = !!k && h.swing?.taps > 1; put('hPace', `Pace: ${PACES[h.pace][0].toLowerCase()}`); $('hPace').hidden = !!k; $('hTurn').hidden = h.going && !k; put('hView', h.first ? 'From behind' : 'First person'); $('hView').setAttribute('aria-pressed', h.first); $('hMap').hidden = busy;
+  const hour = over2?.where === 'top' || c.over === 'top' ? c.dropAt : c.hour, now = Math.round(hour * 30) / 30; put('hikeTime', clock(hour)); put('hikeFt', `${c.ft(h.who).toLocaleString()} ft`); if (h.shown !== now) { h.shown = now; $('hikeBar').innerHTML = bar(day3, now); $('hikeLate').hidden = !late(day3); } put('hikeAhead', aheadText(day3)); put('hikeLeft', leftText(day3, hour)); $('hSkip').hidden = !!k || h.rush; $('hikeActs').hidden = busy; put('hGo', k ? h.swing ? 'Bring the other' : 'Kick turn' : h.going ? 'Stop' : 'Walk'); $('hGo').disabled = !!k && h.swing?.taps > 1; put('hPace', `Pace: ${PACES[h.pace][0].toLowerCase()}`); $('hPace').hidden = !!k; $('hTurn').hidden = h.going && !k; put('hView', h.first ? 'From behind' : 'First person'); $('hView').setAttribute('aria-pressed', h.first); $('hMap').hidden = busy;
 }
 function hikeTick(dt) {
   const h = hiker, turn = (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) - (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0); if (turn) hikeTurn(turn * dt * 1.5, 0); h.held = !!turn || h.drag; if ($('hikeAsk').hidden || h.climb.ask) h.update(dt); if (hikeSayFor > 0 && (hikeSayFor -= dt) <= 0) $('hikeSay').textContent = '';
@@ -275,8 +278,10 @@ function hikeTick(dt) {
     if (e.type === 'turn') { $('hikeSay').textContent = 'Kick turn. Tap to swing one ski round, then the other.'; hikeSayFor = 6; } if (e.type === 'kicked') { hikeSayFor = 0.01; r.crack(null); }
     if (e.type === 'over') { const how = e.how; if (how === 'top') { changeOver('top', () => hikeEnd('top')); return; } if (how !== 'caught') { hikeEnd(how); return; } audio.thump(40, 1.6, 1); r.shake = calm ? 0 : 1; $('white').className = 'on'; hikeHud(); setTimeout(() => { if (hiker === h && state === 'hike') hikeEnd(how); }, 1500); }
   }
-  hikeHud();
+  if (state === 'hike') r.setSun(sunNow(h.climb)); hikeHud();
 }
+// Skip to the next decision. With reduced motion it is a cut, not a rush
+function hikeSkip() { const h = hiker; if (state !== 'hike' || over2 || !$('hikeAsk').hidden || !h.skip()) return; $('hikeSay').textContent = ''; if (calm) { h.climb.walk(1e9, h.who); h.put(h.i); h.heading = h.climb.way(h.i); h.view = h.climb.way(h.i, 2, 6); r.first = true; r.setSun(sunNow(h.climb)); r.stream(true); } $('hGo').focus({ preventScroll: true }); hikeHud(); }
 function hikeEnd(how) { const c = hiker.climb, done = hikeDone; if (how === 'top' && map.plan && map.backup) { setState('map'); map.paint(); } else state = 'map'; done(how, c.result); $('white').className = ''; }
 function hikeTurn(yaw, tilt) { const l = hiker.look; l.yaw = Math.max(-2.9, Math.min(2.9, l.yaw + yaw)); l.tilt = Math.max(-0.6, Math.min(0.7, l.tilt + tilt)); }
 // Your own GPX track. It stays in this browser: not in backups, and never sent.
@@ -404,7 +409,7 @@ function askWait() { if (!duo && state === 'play' && pal?.ask()) { toast(`${NAME
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = true; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
+  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = true; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
   trip = { t, title: v.title, text: v.text, how, good: v.good, score: sim.score, time: sim.time, trail: how === 'road' || how === 'buried' ? [...sim.trail] : [], up: climb?.walked || [], mood: grim ? '' : how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral' };
@@ -415,6 +420,7 @@ function judge(how) {
   const said = then && how === 'road' ? better(then.metres, m) : ''; $('callThen').hidden = !said; $('callThen').textContent = said;
   // Keep the line only when there is something to learn from it
   if (v.good === false) { const up = climb?.walked || climb?.samples || [], hit = how === 'caught' ? up[up.length - 1] : sim.slid; Object.assign(entry, { hour: t.hour || 0, way: how === 'caught' ? [] : flat(sim.trail), up: flat(up), ...(how !== 'caught' && { m: Math.round(m) }), ...(hit && { slid: [Math.round(hit.x), Math.round(hit.z)] }) }); }
+  const own = climb?.day && !rival ? clockCard(climb, how) : null; $('ownTime').hidden = !own; if (own) { $('ownTime').dataset.good = own.good; $('ownTitle').textContent = own.title; $('ownText').textContent = own.text; entry.clock = own.title; }
   missed = canLook(entry) ? entry : null; $('oMap').textContent = missed ? 'Take a second look' : 'Plan a line'; if (t.old) entry.trip = t.old.day; judgeTop(how); judgeChat(how, entry); both(how, v, entry); if (then) again = v.good === false ? { ...entry, look: lookBack(t, entry) } : null;
   const all = old.filter(e => !mine(e)); all.push(entry); store.set('log', JSON.stringify(all.slice(-200)));
 }
@@ -533,7 +539,7 @@ function goalList() {
 function showLog() {
   const all = log().sort((a, b) => (a.day < b.day ? 1 : -1)), good = all.filter(e => e.good === true).length, bad = all.filter(e => e.good === false).length;
   $('seasonPic').hidden = !seasonText(all); $('logSum').textContent = all.length ? `${all.length} ${all.length === 1 ? 'day' : 'days'} out. ${good} good ${good === 1 ? 'call' : 'calls'}, ${bad} to learn from.` : 'No days yet. Plan one, or stay home and see what you missed.';
-  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (typeof e.robin === 'string') { const w = document.createElement('small'); w.textContent = e.robin.slice(0, 90); li.append(w); } if (typeof e.both === 'string') { const w = document.createElement('small'); w.textContent = `Two days in a row: ${e.both}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
+  $('logList').replaceChildren(...all.map(e => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.dataset.good = e.good; b.textContent = `${nice(e.day)}: ${e.title}`; s.textContent = `${st.lines.find(l => l.id === e.line)?.name || e.line}. ${{ road: 'Skied', home: 'Stayed home', turned: 'Turned around', caught: 'Caught', buried: 'Buried' }[e.how]}. Brief said ${e.brief}, turned out ${e.turned}.`; li.append(b, s); if (typeof e.was === 'string') { const w = document.createElement('small'); w.textContent = `Before that: ${e.was}.`; li.append(w); } if (typeof e.clock === 'string') { const w = document.createElement('small'); w.textContent = `${e.clock.slice(0, 60)}.`; li.append(w); } if (typeof e.robin === 'string') { const w = document.createElement('small'); w.textContent = e.robin.slice(0, 90); li.append(w); } if (typeof e.both === 'string') { const w = document.createElement('small'); w.textContent = `Two days in a row: ${e.both}.`; li.append(w); } if (canLook(e)) { const k = document.createElement('button'); k.type = 'button'; k.textContent = 'Second look'; k.setAttribute('aria-label', `Second look at ${nice(e.day)}`); k.onclick = () => secondLook(e, 'log'); li.append(k); } return li; }));
   const c = tallyCalls(calls()); $('calls').hidden = !c.n; if (c.n) { $('callSum').textContent = tallyText(c); $('callStrip').innerHTML = strip(c.steps); }
   goalList(); runList(); setState('log'); $('logBack').focus({ preventScroll: true }); $('season').scrollTop = 0;
 }
@@ -672,7 +678,7 @@ if (r) {
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); // The lens stays on until you tap it again, so both thumbs are free to turn. On pointerdown, because a second finger never makes a click
   $('bLens').addEventListener('pointerdown', e => { e.preventDefault(); lensLock = !lensLock; }); $('bLens').addEventListener('click', e => { if (!e.detail) lensLock = !lensLock; }); $('bLens').addEventListener('contextmenu', e => e.preventDefault());
-  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('seasonPic').onclick = reportSeason; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false); $('mapQuick').onclick = () => closeMap('quick'); $('hGo').onclick = hikeMain; $('hOn').onclick = () => hikeAnswer(true); $('hBack').onclick = () => hikeAnswer(false); $('hMap').onclick = hikeMap; $('changeGo').onclick = () => changeDone(false); $('changeSkip').onclick = () => changeDone(true); $('hTurn').onclick = () => { hiker.going = false; hikeAsk(null, 'back'); };
+  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('seasonPic').onclick = reportSeason; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false); $('mapQuick').onclick = () => closeMap('quick'); $('hGo').onclick = hikeMain; $('hSkip').onclick = hikeSkip; $('hOn').onclick = () => hikeAnswer(true); $('hBack').onclick = () => hikeAnswer(false); $('hMap').onclick = hikeMap; $('changeGo').onclick = () => changeDone(false); $('changeSkip').onclick = () => changeDone(true); $('hTurn').onclick = () => { hiker.going = false; hikeAsk(null, 'back'); };
   $('hPace').onclick = () => { hiker.pace = (hiker.pace + 1) % PACES.length; store.set('climbPace', hiker.pace); hikeHud(); }; $('hView').onclick = () => { hiker.first = !hiker.first; store.set('climbView', hiker.first ? 'first' : ''); hikeHud(); };
   { const el = $('hikeLook'); let at = null; el.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; hiker.drag = true; try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ } }); el.addEventListener('pointermove', e => { if (!at) return; hikeTurn((e.clientX - at[0]) * 0.005, (e.clientY - at[1]) * 0.003); at = [e.clientX, e.clientY]; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { at = null; if (hiker) hiker.drag = false; }); }
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };

@@ -66,7 +66,7 @@ export function events(t, up) {
     if (!(up.samples[i].exposed || up.samples[i].suspect)) { i++; continue; }
     let j = i, load = 0; while (j < up.samples.length && (up.samples[j].exposed || up.samples[j].suspect)) { load = Math.max(load, up.samples[j].overload, t.load(up.samples[j].x, up.samples[j].z)); j++; }
     if (j - i >= 3) out.push({ at: i, end: j, load, cross: true, sign: load > 0.6 ? 2 : load > 0.3 ? 1 : 0, slides: load > 0.6 && r() < (load - 0.35) * 0.9,
-      text: `A loaded slope hangs over the next ${Math.round((j - i) * 12 * FT / 10) * 10} ft. ${load > 0.6 ? 'Cracks shoot out from your ski tips.' : load > 0.3 ? 'The snow sounds hollow under your skis.' : 'The snow feels solid here.'}` });
+      text: `A loaded slope hangs over the next ${(Math.round((j - i) * 12 * FT / 10) * 10).toLocaleString('en-US')} ft. ${load > 0.6 ? 'Cracks shoot out from your ski tips.' : load > 0.3 ? 'The snow sounds hollow under your skis.' : 'The snow feels solid here.'}` });
     i = j + 8;
   }
   return out.sort((a, b) => a.at - b.at);
