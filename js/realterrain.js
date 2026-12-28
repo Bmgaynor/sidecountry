@@ -28,9 +28,9 @@ export class RealTerrain extends Terrain {
   // Cubic B-spline over the 5 m grid: smooth enough to ski, true to the shape of the hill
   raw(x, z) {
     const m = this.meta, gx = clamp((x + m.half) / m.step, 1, m.w - 3), gz = clamp((z + m.pre) / m.step, 1, m.h - 3), i = Math.floor(gx), j = Math.floor(gz);
-    const w = t => { const u = 1 - t; return [u * u * u / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * u * u * u - 6 * u * u + 4) / 6, t * t * t / 6]; };
-    const a = w(gx - i), b = w(gz - j); let y = 0;
-    for (let q = 0; q < 4; q++) { const row = (j - 1 + q) * m.w + i - 1; y += b[q] * (a[0] * this.grid[row] + a[1] * this.grid[row + 1] + a[2] * this.grid[row + 2] + a[3] * this.grid[row + 3]); }
+    // Written out, because this runs for every grid point of the hill and small arrays add up on a phone
+    const t = gx - i, u = 1 - t, a0 = u * u * u / 6, a1 = (3 * t * t * t - 6 * t * t + 4) / 6, a2 = (3 * u * u * u - 6 * u * u + 4) / 6, a3 = t * t * t / 6, s = gz - j, v = 1 - s, G = this.grid; let y = 0;
+    for (let q = 0; q < 4; q++) { const row = (j - 1 + q) * m.w + i - 1, b = q === 0 ? v * v * v / 6 : q === 1 ? (3 * s * s * s - 6 * s * s + 4) / 6 : q === 2 ? (3 * v * v * v - 6 * v * v + 4) / 6 : s * s * s / 6; y += b * (a0 * G[row] + a1 * G[row + 1] + a2 * G[row + 2] + a3 * G[row + 3]); }
     return y / 10;
   }
   // Trees in one 48 m tile

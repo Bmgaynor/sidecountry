@@ -720,3 +720,10 @@ test('leave word: the note says what the plan says, and the end of the day holds
     for (const how of ['caught', 'buried', 'home']) assert.equal(word.wordCard(n, how, back, on), null, 'nothing about the note then'); assert.equal(word.wordCard(null, 'road', back, on), null);
   }
 });
+
+test('the suggested track is direct, and a lucky low day is not called a careful plan', () => {
+  const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days;
+  // Lengths in metres. With costs rounded to 32 bits these came out at 2078, 3355 and 3098, wandering for no reason
+  for (const [id, most] of [['skyline', 1800], ['yodelin-back', 2750], ['licht-s', 2650]]) { const t = new RealTerrain(load('lines.json').find(l => l.id === id), new Uint16Array(bin(id + '.u16')), read(days, '2025-12-26'), bin(id + '.trees')), up = analyseUp(t, suggest(t)); assert.ok(up.done && up.length < most, `${id} ${up.length | 0} m`); }
+  const day = (level, name) => ({ reveal: { level, name } }); assert.doesNotMatch(verdict(day(1, 'Low'), 'road', 1463).text, /Only/); assert.match(verdict(day(1, 'Low'), 'road', 1463).text, /^You spent 4,800 ft/); assert.equal(verdict(day(1, 'Low'), 'road', 1463).good, true); assert.match(verdict(day(3, 'Considerable'), 'road', 100).text, /^Only 330 ft/);
+});

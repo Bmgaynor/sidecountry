@@ -200,8 +200,10 @@ export class PlanMap {
     a.samples.forEach((s, i) => { g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y(s), bw + 0.6, h - y(s)); if (s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
     $('lineSum').textContent = `${this.mode === 'alt' && this.alt.length > 1 ? 'Plan B. ' : ''}Steepest ${Math.round(a.max)}°. ${n(a.steep * FT)} ft on 30° or more, ${n(a.suspect * FT)} ft of it suspect. Drops ${n(a.drop)} ft.${a.complete || this.mode === 'alt' ? '' : ' Carry it to the bottom for the plan bonus.'}`;
   }
+  // The way up, worked out once for as long as nothing about it changes. A climb gets its own copy, because it writes on it
+  get upSaid() { const u = this.upMemo; if (u && u.t === this.t && u.pace === this.pace && u.key === JSON.stringify(this.ups)) return u.up; const up = analyseUp(this.t, this.ups, this.pace); this.upMemo = { t: this.t, pace: this.pace, key: JSON.stringify(this.ups), up }; return up; }
   upPanel() {
-    const n = v => Math.round(v).toLocaleString(), a = this.upInfo = analyseUp(this.t, this.ups, this.pace), c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
+    const n = v => Math.round(v).toLocaleString(), a = this.upSaid, c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
     c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const hs = a.samples.map(s => s.h), lo = Math.min(...hs), hi = Math.max(...hs), bw = w / hs.length;
     a.samples.forEach((s, i) => { const y = 4 + (hi - s.h) / Math.max(1, hi - lo) * (h - 16); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
     const all = Math.round(a.hours * 60) + USUAL.car + USUAL.top, H = Math.floor(all / 60), M = all % 60;
@@ -214,7 +216,7 @@ export class PlanMap {
   newClimb() { const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave); c.turnBy(this.turn); return (this.lastClimb = c); }
   // When you leave the car, and the time you'd turn around whatever happens. Kept until you change the day or the run
   times(on) {
-    $('times').hidden = !on; if (!on) return; const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
+    $('times').hidden = !on; if (!on) return; const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = new Climb(this.t, this.upSaid, 1, this.leave), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
     $('leaveBox').hidden = fixed; $('tLeave').value = this.leave; if ($('tTurn').dataset.key !== key) { $('tTurn').dataset.key = key; $('tTurn').replaceChildren(new Option('No set time', 0), ...fits.map(h => new Option(clock(h), h))); } $('tTurn').value = fits.includes(this.turn) ? this.turn : 0; if (!fits.includes(this.turn)) this.turn = 0; $('timeSay').textContent = v.text; $('timeSay').dataset.bad = v.bad;
     const n = this.note, ok = both && sameplan(n, this.t, o, this.pts, this.backup); $('wordGo').hidden = !both; $('wordGo').dataset.old = !!n && !ok; $('wordGo').textContent = !n ? 'Leave word at home' : ok ? `Word left: worry after ${clock(n.by)}` : 'Your plan changed. Update the note';
   }

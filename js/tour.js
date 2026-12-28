@@ -41,15 +41,16 @@ const pick = ({ exposed, load, x, z }) => ({ exposed, overload: load, hx: x, hz:
 export function suggest(t) {
   const G = 18, nx = Math.floor(t.half / G) * 2 + 1, nz = Math.ceil(t.length / G) + 1, ox = (nx - 1) / 2, id = (i, j) => j * nx + i;
   const H = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) H[id(i, j)] = t.height((i - ox) * G, j * G);
-  const D = new Float32Array(nx * nz).fill(1e9), P = new Int32Array(nx * nz).fill(-1), start = id(ox, nz - 1), goal = id(ox, 0), heap = [[0, start]]; D[start] = 0;
+  // Full precision: a cost rounded to 32 bits no longer matches the one in the queue, which skips good steps and repeats others
+  const D = new Float64Array(nx * nz).fill(1e9), P = new Int32Array(nx * nz).fill(-1), start = id(ox, nz - 1), goal = id(ox, 0), heap = [[0, start]]; D[start] = 0;
   const push = e => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[i], heap[c]] = [heap[c], heap[i]]; i = c; } } return r; };
-  const M = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2], [3, 1], [3, -1], [-3, 1], [-3, -1]];
+  const M = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2], [3, 1], [3, -1], [-3, 1], [-3, -1]].map(([a, b]) => [a, b, Math.hypot(a, b) * G]);
   while (heap.length) {
     const [d, u] = pop(); if (u === goal) break; if (d > D[u]) continue; const i = u % nx, j = (u - i) / nx;
-    for (const [a, b] of M) {
+    for (const [a, b, run] of M) {
       const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= nx || q >= nz) continue;
-      const v = id(p, q), run = Math.hypot(a, b) * G, dh = H[v] - H[u], gr = Math.abs(dh) / run, c = d + run + Math.max(0, dh) * 6 + run * 14 * Math.max(0, gr - 0.27) ** 1.2 * 6 + (dh < 0 ? -dh * 5 : 0);
+      const v = id(p, q), dh = H[v] - H[u], over = Math.abs(dh) / run - 0.27, c = d + run + Math.max(0, dh) * 6 + (over > 0 ? run * 84 * over ** 1.2 : 0) + (dh < 0 ? -dh * 5 : 0);
       if (c < D[v]) { D[v] = c; P[v] = u; push([c, v]); }
     }
   }
@@ -84,6 +85,6 @@ export function verdict(day, how, suspect = 0, slides = 0, fit = '') {
   }
   if (slides) return { good: false, title: 'Too close', text: `You set off a slide and skied out of it. The day was ${name}.` };
   if (risk > 130) return { good: false, title: 'You got away with it', text: `You spent ${ft.toLocaleString()} ft on or under suspect slopes, and it turned out ${name}. Clean runs like this one teach the wrong lesson.` };
-  return { good: true, title: 'Good plan', text: suspect > 20 ? `Only ${ft.toLocaleString()} ft of suspect slope, on a day that turned out ${name}.` : `You kept off suspect slopes. The day turned out ${name}.` + (fit === 'no' ? ' It was still a lot of terrain for the danger in the brief, with little room for a misread.' : '') };
+  return { good: true, title: 'Good plan', text: suspect > 150 && L < 3 ? `You spent ${ft.toLocaleString()} ft on or under suspect slopes, but the day turned out ${name} and there was little there to let go. On a loaded day that same line is a different story.` : suspect > 20 ? `Only ${ft.toLocaleString()} ft of suspect slope, on a day that turned out ${name}.` : `You kept off suspect slopes. The day turned out ${name}.` + (fit === 'no' ? ' It was still a lot of terrain for the danger in the brief, with little room for a misread.' : '') };
 }
 export const clock = h => { const m = Math.round(h * 60), a = Math.floor(m / 60) % 24; return `${a % 12 || 12}:${String(m % 60).padStart(2, '0')} ${a < 12 ? 'AM' : 'PM'}`; };

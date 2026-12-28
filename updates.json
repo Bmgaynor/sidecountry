@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T07:39:00Z",
+      "version": "0.58",
+      "title": "Quicker map, straighter tracks",
+      "done": [
+        "\"Suggest a track\" no longer freezes a phone. It's several times quicker on the slowest runs",
+        "The tracks it finds are more direct. A bug had them wandering up to a fifth farther than they needed to",
+        "Tapping out a line on the map responds faster",
+        "If you cross a lot of suspect slope on a day that turns out Low, the end screen now says so instead of calling it \"only\" 4,800 ft"
+      ]
+    },
+    {
       "time": "2026-12-28T06:56:00Z",
       "version": "0.57",
       "title": "Leave word at home",
