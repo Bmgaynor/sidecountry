@@ -19,6 +19,14 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T10:53:00Z",
+      "version": "0.63",
+      "title": "No more hiding behind boulders",
+      "done": [
+        "A boulder between you and the camera now goes see-through, like trees do, so you can see where you are after a crash"
+      ]
+    },
+    {
       "time": "2026-12-28T10:30:00Z",
       "version": "0.62",
       "title": "The wind leaves clues",

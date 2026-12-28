@@ -149,7 +149,12 @@ export class Renderer {
     for (let i = 0; i < bp.count; i++) { const a = bp.getX(i), b = bp.getY(i), c = bp.getZ(i), w = 0.86 + 0.2 * Math.sin(a * 5 + b * 3) * Math.cos(c * 4); bp.setXYZ(i, a * w, b * w, c * w); }
     for (let i = 0; i < bp.count; i += 3) { const c = new T.Color((bp.getY(i) + bp.getY(i + 1) + bp.getY(i + 2)) / 3 > 0.55 ? 0xf4f8ff : 0x4a4650); for (let k = 0; k < 3; k++) bc.push(c.r, c.g, c.b); }
     bg.setAttribute('color', new T.Float32BufferAttribute(bc, 3)); bg.computeVertexNormals();
-    this.rockMesh = new T.InstancedMesh(bg, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 600);
+    // A boulder right between the lens and the skier goes see-through too. Ones off to the side stay solid
+    const stone = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); stone.onBeforeCompile = s => {
+      s.uniforms.uReach = this.reach; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGone; uniform float uReach;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 mid = (viewMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; vGone = .8 * (1. - smoothstep(uReach - .4, uReach + .8, length(mid))) * (1. - smoothstep(.5, 1.3, abs(mid.x) - length(instanceMatrix[0].xyz)));');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGone;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > .001 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < vGone) discard;');
+    };
+    this.rockMesh = new T.InstancedMesh(bg, stone, 600);
     this.rockMesh.frustumCulled = false; this.scene.add(this.rockMesh);
     const sh = new T.CircleGeometry(1, 10); sh.rotateX(-Math.PI / 2);
     this.shadowMat = new T.MeshBasicMaterial({ color: 0x5f7fb8, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
