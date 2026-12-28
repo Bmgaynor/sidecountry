@@ -31,6 +31,7 @@ import { planText, signs, topText, weighUp } from './planb.js';
 import { seasonText } from './season.js';
 import { MOST, SIDES, TOP, add as addCall, afterText, callSaid, merge as mergeCalls, parse as parseCalls, record, strip, tally as tallyCalls, tallyText } from './call.js';
 import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from './tendays.js';
+import { DARE, REFUSED, duel, hello, open as openDare, seal } from './dare.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -44,12 +45,15 @@ const kindOf = k => (Object.hasOwn(KINDS, k || '') ? k : 'classic'); let kind = 
 // Stevens Pass is the game; a generated mountain is the practice hill
 const params = new URLSearchParams(location.search), st = { on: !query, lines: [], trees: {}, grids: {}, peaks: {}, days: {}, list: [], line: params.get('line') || 'skyline', day: params.get('day') || '', hour: +params.get('at') || 0 };
 const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// A morning a friend sent: the day, the run and their call, which stays covered until yours is in
+const code = location.hash.match(/^#call=(.+)$/)?.[1]; let dare = null, refused = ''; const daring = () => !!dare && st.on && st.day === dare.day;
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
   const [lines, runs, snow, nws, obs] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} })), get('data/obs-stevens.json').catch(() => ({ days: {} }))]);
   st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.peaks = Object.fromEntries(runs.mountains.map(m => [m.id, m.name])); st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
   st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
+  if (code) { dare = openDare(code, lines.map(l => l.id), st.list); if (dare) Object.assign(st, { on: true, line: dare.line, day: dare.day, hour: 0 }); }
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
   if (!st.list.includes(st.day)) st.day = sameDayLastYear(st.list, iso());
   trek = parseTrip(store.get('trek'), st.list); await st.fetch(st.line);
@@ -84,7 +88,7 @@ function racks() {
 }
 let pal = null;
 // Two days in a row: `trek` is the trip, kept in this browser. It is live only while its own next day is the one on screen
-let trek = null; const keepTrek = q => { trek = q; store.set('trek', q ? JSON.stringify(q) : ''); }, onTrek = () => !!trek && !guide && st.on && dayNow(trek) === st.day;
+let trek = null; const keepTrek = q => { trek = q; store.set('trek', q ? JSON.stringify(q) : ''); }, onTrek = () => !!trek && !guide && !daring() && st.on && dayNow(trek) === st.day;
 // The second morning still has some of the first day's slab in it, for as long as the trip is, and on a second look at it later
 function oldSlab() { const d = guide ? null : trek && trek.calls.length && !endedBadly(trek.calls[0].how) && trek.days[1] === st.day ? trek.days[0] : past()?.trip ? nextDay(st.list, past().trip) === st.day ? past().trip : null : null; return d ? leftover(dayOf(d)) : null; }
 const takeNotes = more => { if (onTrek() && !trek.calls.length && more.length) keepTrek({ ...trek, notes: jot(trek.notes, more) }); };
@@ -133,15 +137,26 @@ function when() {
 }
 // Call the danger yourself: the estimate stays covered until you've made your own call. Only on days you have not already seen through
 const calls = () => parseCalls(store.get('calls')); let guess = { day: '', level: 0, picks: [] };
-const plainDay = () => st.on && !guide && !onTrek() && !past(), waiting = () => plainDay() && store.get('call') === '1' && !sim.t.dayInfo.danger.mine && !(st.day in calls()) && !log().some(e => e.day === st.day);
+const plainDay = () => st.on && !guide && !onTrek() && !past(), waiting = () => plainDay() && (store.get('call') === '1' || daring()) && !sim.t.dayInfo.danger.mine && !(st.day in calls()) && !log().some(e => e.day === st.day);
 function showCall(b) {
-  const ask = waiting(), r = plainDay() && calls()[st.day], on = store.get('call') === '1'; body.classList.toggle('calling', ask); $('ask').hidden = !ask; $('said').hidden = !r || b.danger.mine; $('callOn').hidden = on || !plainDay() || !$('coach').hidden || b.danger.mine; $('callOff').hidden = !on;
+  const ask = waiting(), r = plainDay() && calls()[st.day], on = store.get('call') === '1'; body.classList.toggle('calling', ask); $('ask').hidden = !ask; $('said').hidden = !r || b.danger.mine; $('callOn').hidden = on || ask || !plainDay() || !$('coach').hidden || b.danger.mine; $('callOff').hidden = !on; $('callOn').textContent = r ? 'Call another morning' : 'Make your own call first'; $('callSend').hidden = !r?.p; showDare(ask);
   if (r) { const s = callSaid(b, r); $('saidTitle').textContent = s.title; $('saidText').textContent = s.text; $('saidSide').textContent = s.side; $('said').dataset.d = Math.sign(r.d); } if (!ask) return ask;
   if (guess.day !== st.day) guess = { day: st.day, level: 0, picks: [] };
   const btn = (text, on, click, label) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = text; e.setAttribute('aria-pressed', on); if (label) e.setAttribute('aria-label', label); e.onclick = click; return e; }, redo = (box, i) => { showCall(b); $(box).querySelectorAll('button')[i]?.focus({ preventScroll: true }); };
   $('levels').replaceChildren(...RATINGS.slice(0, TOP).map((n, i) => { const e = btn(n, guess.level === i + 1, () => { guess.level = i + 1; redo('levels', i); }); e.dataset.level = i + 1; return e; }));
   $('rose').replaceChildren(...SIDES.map((n, i) => { const e = btn(n, guess.picks.includes(i), () => { guess.picks = guess.picks.includes(i) ? guess.picks.filter(p => p !== i) : [...guess.picks, i].slice(-MOST); redo('rose', i); }, `${COMPASS[i]}-facing`); e.dataset.at = n; return e; }));
   $('callGo').disabled = !guess.level || !guess.picks.length; return ask;
+}
+// Their call shows only once yours is in, or when there was nothing left to cover
+function showDare(ask) {
+  const on = daring(), bad = !!code && !dare && (refused ||= st.day) === st.day; $('dare').hidden = !(on && ask) && !bad; if (on && ask) { const h = hello(dare); $('dareTitle').textContent = h.title; $('dareText').textContent = h.text; } else if (bad) { $('dareTitle').textContent = 'That link is broken'; $('dareText').textContent = REFUSED; }
+  $('duel').hidden = !on || ask; if (!on || ask) { $('duelCols').replaceChildren(); return; }
+  const v = duel(read(st.days, st.day, 0, st.nws[st.day], st.obs[st.day]), calls()[st.day] || null, dare); $('duelTitle').textContent = v.title; $('duelText').textContent = v.text;
+  $('duelCols').replaceChildren(...v.cols.map(c => { const d = document.createElement('div'), n = document.createElement('b'), l = document.createElement('span'), s = document.createElement('small'); n.textContent = c.name; l.textContent = c.level; l.dataset.level = RATINGS.indexOf(c.level) + 1; s.textContent = c.sides ? `${c.name === 'The game' ? 'Loaded' : 'Least trusted'}: ${c.sides}` : ''; d.append(n, l, s); return d; }));
+}
+async function sendDare(btn) {
+  const c = calls()[st.day], u = new URL(location.href), was = btn.textContent, say = t => { btn.textContent = t; setTimeout(() => { btn.textContent = was; }, 2000); }; if (!c?.p) return; u.search = ''; u.hash = 'call=' + seal({ day: st.day, line: st.line, level: c.l, p: c.p, name: store.get('who') });
+  try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text: DARE, url: u.href }); else { await navigator.clipboard.writeText(`${DARE} ${u.href}`); say('Copied. Paste it to a friend'); } } catch (e) { if (e?.name !== 'AbortError') say('Could not share'); }
 }
 function makeCall(skip) { store.set('calls', JSON.stringify(addCall(calls(), st.day, skip ? 0 : record(sim.t.dayInfo, guess.level, guess.picks)))); brief(); const e = skip ? $('day') : $('said'); if (!skip) e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'center' }); }
 // Turning it on moves you to a day you have not seen, because this one's answer is already on the screen
@@ -162,7 +177,7 @@ function brief() {
     $('advice').textContent = `Yesterday ran ${b.lo}° to ${b.hi}°. ${ask ? b.water >= 0.1 ? `${b.water.toFixed(1)} in. of water has landed in three days, as snow or rain.` : 'Next to no water has landed in three days.' : f.danger.level > 1 ? `Expect slab on steep ${f.faces}-facing slopes.` : `Mostly settled. Old slab may linger on ${f.faces}-facing slopes.`}`;
     showRun(b, ask);
     $('mode').textContent = 'Practice mountain'; $('new').textContent = 'Random day'; const cur = st.lines.find(l => l.id === st.line); $('note').textContent = `${cur.note}${cur.estimated ? ` Trees on ${Math.round((1 - cur.cover) * 100)}% of the map are estimated from a photo.` : ''}`;
-    const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', link()); return;
+    const best = store.get('best.' + place()); $('best').textContent = best ? `Your best here: ${(+best).toLocaleString()}` : ''; history.replaceState(null, '', daring() ? `${location.pathname}#call=${code}` : location.pathname + link()); return;
   }
   body.classList.remove('trek', 'calling'); $('ask').hidden = $('said').hidden = $('callOn').hidden = true; $('trek').hidden = $('days2').hidden = true; $('snow').textContent = $('note').textContent = $('look').textContent = ''; $('nws').hidden = $('obs').hidden = $('tend').hidden = true;
   $('day').textContent = seed === today() ? 'Practice mountain' : `Practice mountain ${seed}`;
@@ -515,7 +530,7 @@ async function goDaily() {
   st.on = true; st.line = q.line; st.day = q.day; st.hour = 0; rival = again = null; title(); $('title').scrollTop = 0; $('plan').focus({ preventScroll: true });
 }
 function showDaily() {
-  const all = dailies(), done = all[iso()], hide = !st.on || !!guide || onTrek() || !todays() || !$('coach').hidden; $('daily').hidden = hide; if (hide) return;
+  const all = dailies(), done = all[iso()], hide = !st.on || !!guide || waiting() && daring() || onTrek() || !todays() || !$('coach').hidden; $('daily').hidden = hide; if (hide) return;
   $('dailyText').textContent = dailySay(all, iso()); $('dailyGo').hidden = onDaily() || !!done; $('dailyShare').hidden = !shareSay(all, iso());
 }
 function judgeDaily(how, v) {
@@ -535,7 +550,7 @@ async function guideGo() {
 }
 function guideStop() { store.set('guide', 'no'); const s = state; guideEnd(); if (s === 'title' || s === 'map') title(); }
 function coach() {
-  const e = $('coach'), offer = !guide && state === 'title' && st.on && offered({ seen: store.get('guide'), played: log().length || runs().length, lines: st.lines, list: st.list });
+  const e = $('coach'), offer = !guide && !daring() && state === 'title' && st.on && offered({ seen: store.get('guide'), played: log().length || runs().length, lines: st.lines, list: st.list });
   if (guide && state === 'over') { guide.step = 'call'; store.set('guide', 'done'); } if (guide?.step === 'ski' && state === 'title') guide.step = 'draw';
   const on = offer || !!guide && (state === 'title' || state === 'map' && !map.you || state === 'over' && !!trip); e.hidden = !on; if (on && guide) body.dataset.guide = state === 'title' ? 'wind' : guide.step; else delete body.dataset.guide; body.toggleAttribute('data-ask', on && guide?.step === 'wind' && !guide.said); if (!on) return;
   const say = (title, text, mood, acts, skip = 'Skip the tour') => {
@@ -578,7 +593,7 @@ if (r) {
   });
   addEventListener('keyup', e => { held.delete(e.code); keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
   apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
-  addEventListener('hashchange', () => { if (location.hash.startsWith('#watch=')) location.reload(); });
+  addEventListener('hashchange', () => { if (/^#(watch|call)=/.test(location.hash)) location.reload(); });
   addEventListener('blur', () => { keys.clear(); held.clear(); pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   addEventListener('resize', () => { r.resize(); if (duo) r2.resize(); });
@@ -590,7 +605,7 @@ if (r) {
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
-  $('callOn').onclick = () => callMode(true); $('callOff').onclick = () => callMode(false); $('callGo').onclick = () => makeCall(false); $('callSkip').onclick = () => makeCall(true); $('dailyGo').onclick = goDaily; $('dailyShare').onclick = () => shareDaily($('dailyShare')); $('dayShare').onclick = () => shareDaily($('dayShare')); $('days2').onclick = $('onward').onclick = setOut; $('trekEnd').onclick = () => { keepTrek(null); title(); }; map.dug = (t, p) => { if (t.real) takeNotes([note(t, 'pit', p.x, p.z, p.broke ? p.n : null)]); if (onTrek()) showTrek(sim.t.dayInfo); };
+  $('callOn').onclick = () => callMode(true); $('callOff').onclick = () => callMode(false); $('callGo').onclick = () => makeCall(false); $('callSkip').onclick = () => makeCall(true); $('callSend').onclick = () => sendDare($('callSend')); $('dailyGo').onclick = goDaily; $('dailyShare').onclick = () => shareDaily($('dailyShare')); $('dayShare').onclick = () => shareDaily($('dayShare')); $('days2').onclick = $('onward').onclick = setOut; $('trekEnd').onclick = () => { keepTrek(null); title(); }; map.dug = (t, p) => { if (t.real) takeNotes([note(t, 'pit', p.x, p.z, p.broke ? p.n : null)]); if (onTrek()) showTrek(sim.t.dayInfo); };
   $('home').onclick = () => { if (st.on) endDay('home'); }; $('log').onclick = $('goalGo').onclick = showLog; $('logBack').onclick = title;
   $('bWait').onclick = askWait; $('dress').onclick = closet; $('dressed').onclick = title; $('shuffle').onclick = () => wear({ ...surprise(), pack: look.pack, ride: look.ride }); r.makeSkier(look); map.pace = gear(look).up;
   $('go').onclick = () => { climb = null; rival = null; drop(); }; $('new').onclick = () => { rival = null; newZone(); }; $('again').onclick = () => { if ($('final').hidden) title(); else { climb = null; drop(); } }; $('other').onclick = () => { rival = null; newZone(); }; $('resume').onclick = () => pause(false); $('quit').onclick = () => { rival = null; title(); }; $('bPause').onclick = () => pause(true);
@@ -602,7 +617,7 @@ if (r) {
   map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
   $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
-  $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
+  $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); u.hash = ''; const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });

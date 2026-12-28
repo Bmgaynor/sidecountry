@@ -8,7 +8,7 @@ const name = n => RATINGS[n - 1], list = a => (a.length < 2 ? a.join('') : `${a.
 export const step = (level, d) => (level < d.span[0] ? level - d.span[0] : level > d.span[1] ? level - d.span[1] : 0);
 export function side(picks, windFrom) { const l = loadedSides(windFrom); return picks.includes(l[1]) ? 'yes' : picks.some(p => l.includes(p)) ? 'near' : 'no'; }
 // What goes in the record: your level, how far off, and whether you had the side
-export const record = (b, level, picks) => ({ l: level, g: b.danger.level, d: step(level, b.danger), s: side(picks, b.windFrom) });
+export const record = (b, level, picks) => ({ l: level, g: b.danger.level, d: step(level, b.danger), s: side(picks, b.windFrom), p: picks.reduce((m, i) => m | 1 << i, 0) });
 const PUSH = {
   water: b => `the weight of ${b.water.toFixed(1)} in. of water in three days`, blown: b => `${b.obs.air[1]} mph up high with fresh snow to move`,
   rain: () => 'rain fell on the snow yesterday', warm: () => "rain is in today's forecast", due: b => `up to ${b.forecast.day[1]} in. of snow is forecast today`,
@@ -25,10 +25,12 @@ export function callSaid(b, r) {
 // The same call, looked back on at the end of the day
 export const afterText = (r, reveal) => `This morning you called it ${name(r.l)}. The game's estimate was ${name(r.g)}, and it turned out ${reveal.name}.`;
 const ok = r => r && Number.isInteger(r.l) && r.l >= 1 && r.l <= TOP && Number.isInteger(r.g) && r.g >= 1 && r.g <= 5 && Number.isInteger(r.d) && Math.abs(r.d) <= 4 && ['yes', 'near', 'no'].includes(r.s);
+// The sides you picked, one bit each. Calls made before these were kept have none
+const picked = p => { const n = Number.isInteger(p) && p > 0 && p < 256 ? SIDES.filter((_, i) => p >> i & 1).length : 0; return n > 0 && n <= MOST; };
 // { day: record }, oldest call first. A day whose answer you asked to see is kept as 0, so it is not asked again
 export function parse(s) {
   let o = null; try { o = JSON.parse(s); } catch { /* nothing yet */ } if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
-  return trim(Object.fromEntries(Object.entries(o).filter(([d, r]) => /^\d{4}-\d\d-\d\d$/.test(d) && (r === 0 || ok(r))).map(([d, r]) => [d, r && { l: r.l, g: r.g, d: r.d, s: r.s }])));
+  return trim(Object.fromEntries(Object.entries(o).filter(([d, r]) => /^\d{4}-\d\d-\d\d$/.test(d) && (r === 0 || ok(r))).map(([d, r]) => [d, r && { l: r.l, g: r.g, d: r.d, s: r.s, ...(picked(r.p) && { p: r.p }) }])));
 }
 const trim = o => Object.fromEntries(Object.entries(o).slice(-KEEP));
 // The first answer for a day is the one that counts

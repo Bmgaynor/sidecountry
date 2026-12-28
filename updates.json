@@ -39,6 +39,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-28T03:50:00Z",
+      "version": "0.49",
+      "title": "Send a friend the morning, not the answer",
+      "done": [
+        "After you call the danger yourself, tap \"Send this morning to a friend\"",
+        "They get the same real day and run, with the game's estimate and your call both covered",
+        "Once they've made their own call, both show side by side with the game's estimate",
+        "They can send it straight back, so you see theirs too",
+        "The message gives away nothing about the day or your call, and a broken link says so"
+      ]
+    },
+    {
       "time": "2026-12-28T02:58:00Z",
       "version": "0.48",
       "title": "How this snow got here",

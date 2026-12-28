@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
 import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from '../js/tendays.js';
+import { DARE, duel, hello, mask, open as openDare, seal } from '../js/dare.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
 import { spot, analyse, addPoint } from '../js/plan.js';
 import { Thaw, cornDay, dropTimes, evening, nearestTime, sun, sunOn, surface } from '../js/corn.js';
@@ -610,4 +611,14 @@ test('the ten days before: only what was on record that morning, and the days th
   const flat = { SNWD: 40, PREC: 10, TMAX: 34, TMIN: 28, TAVG: 31 }, days = f => Object.fromEntries(Array.from({ length: 11 }, (_, i) => [shift('2026-01-01', i), { ...flat, ...f(i) }])), kinds = f => daysThatMatter(tenDays(days(f), '2026-01-11')).map(n => n.kind);
   assert.deepEqual(kinds(() => ({})), []); assert.deepEqual(kinds(i => ({ PREC: i > 3 ? 11 : 10, ...(i === 3 && { TMAX: 40, TMIN: 33, TAVG: 36 }) })), ['crust']); assert.deepEqual(kinds(i => ({ SNWD: 1, PREC: i > 3 ? 11 : 10, ...(i === 3 && { TMAX: 40, TMIN: 33, TAVG: 36 }) })), [], 'no crust on bare ground');
   assert.deepEqual(kinds(i => (i > 2 && i < 8 ? { TMAX: 20, TMIN: 8, TAVG: 14 } : {})), ['cold']); assert.deepEqual(kinds(i => ({ SNWD: i > 5 ? 54 : 40 })), ['dump']); assert.doesNotMatch(chart(tenDays({}, '2026-01-11')), /NaN|Infinity|null/, 'missing readings leave gaps');
+});
+test('a morning sent to a friend: comes back whole, gives nothing away, and anything odd is refused', () => {
+  const D = json('snotel-791.json').days, list = playable(D, '2026-12-27'), lines = JSON.parse(readFileSync(new URL('../data/lines.json', import.meta.url))).map(l => l.id), d = { day: '2025-12-26', line: lines[1], level: 3, p: mask([1, 2]), name: 'Zoë' }, code = seal(d);
+  for (const line of lines) for (const day of [list[0], list[list.length - 1]]) { const q = { ...d, line, day }; assert.deepEqual(openDare(seal(q), lines, list), q); } assert.match(code, /^[\w-]+$/); assert.equal(openDare(seal({ ...d, name: undefined }), lines, list).name, ''); assert.equal(openDare(seal({ ...d, name: '<b>\u202eA very long name indeed' }), lines, list).name, 'bA very long name'.slice(0, 16));
+  for (let i = 0; i < code.length; i++) { const c = code.slice(0, i) + (code[i] === 'A' ? 'B' : 'A') + code.slice(i + 1), q = openDare(c, lines, list); assert.ok(q === null || i === code.length - 1, 'one changed letter'); assert.equal(openDare(code.slice(0, i), lines, list), null, 'cut short'); }
+  for (const x of [null, undefined, 7, '', 'x', '%%', 'A'.repeat(5000), seal({ ...d, level: 5 }), seal({ ...d, level: 0 }), seal({ ...d, p: 0 }), seal({ ...d, p: 255 }), seal({ ...d, line: 'nowhere' }), seal({ ...d, day: '2026-12-20' }), seal({ ...d, day: '2025-07-01' })]) assert.equal(openDare(x, lines, list), null);
+  assert.doesNotMatch(DARE, /20\d\d|high|low\b|moderate|considerable|north|south|east|west/i); const h = hello(d); assert.doesNotMatch(h.title + h.text, /considerable|NE/);
+  const b = read(D, d.day), mine = l => record(b, l, [0]); for (const l of [1, 2, 3, 4]) for (const t of [1, 2, 3, 4]) { const v = duel(b, mine(l), { ...d, level: t }); assert.equal(v.cols.length, 3); assert.equal(v.title, l === t ? 'You both said the same' : `You called it ${['', 'one step', 'two steps', 'three steps'][Math.abs(l - t)]} ${l > t ? 'higher' : 'lower'} than Zoë`); assert.doesNotMatch(JSON.stringify(v), /undefined|NaN/); }
+  const seen = duel(b, null, { ...d, name: '' }); assert.equal(seen.cols.length, 2); assert.match(seen.title, /Your friend's call/);
+  const r = record(b, 2, [0, 4]); assert.deepEqual(parseCalls(JSON.stringify({ '2026-01-02': r })), { '2026-01-02': r }); assert.equal(parseCalls(JSON.stringify({ '2026-01-02': { ...r, p: 999 } }))['2026-01-02'].p, undefined);
 });

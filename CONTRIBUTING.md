@@ -48,6 +48,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/days.js` | Turns a past day into a morning brief |
 | `map/`, `js/atlas.js`, `js/runs.js` | The big map, the 3D mountains, ratings and the aspect dial |
 | `how-to/`, `js/howto.js` | How to play, and Lump's snow school |
+| `js/call.js`, `js/dare.js` | Calling the danger yourself, and sending that morning to a friend |
+| `js/tendays.js` | The ten days before, in the morning brief |
 | `beacon/`, `js/beacon.js`, `js/field.js` | Beacon practice |
 | `js/lump.js`, `js/skier.js` | Lump the mountain, and what the skier wears |
 | `js/replay.js` | Recording a run, sharing it as a link, playing it back |

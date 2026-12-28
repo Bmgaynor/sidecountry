@@ -40,6 +40,7 @@
   <h1>Sidecountry</h1>
   <section id="coach" aria-label="A guided first day" hidden><span id="coachLump"></span><div role="status"><h3 id="coachTitle"></h3><p id="coachText"></p></div><div id="coachActs"></div></section>
   <section id="daily" aria-label="Today's day" hidden><div><h3>Today's day</h3><p id="dailyText"></p></div><button id="dailyGo" type="button">Take it on</button><button id="dailyShare" type="button">Share the call</button></section>
+  <section id="dare" class="card" aria-label="A morning from a friend" role="status" hidden><h3 id="dareTitle"></h3><p id="dareText"></p></section>
   <section id="trek" class="card" aria-label="Two days in a row" hidden><h3 id="trekHead"></h3><p id="trekText"></p><b id="trekSaw"></b><ul id="trekNotes"></ul><button id="trekPic" type="button" hidden>Trip report</button> <button id="trekEnd" type="button">End this trip</button></section>
   <section class="card" aria-label="Morning brief">
     <div class="row"><button id="dayPrev" type="button" aria-label="Day before">‹</button><strong id="day"></strong><button id="dayNext" type="button" aria-label="Day after">›</button></div>
@@ -57,7 +58,8 @@
       <b id="askLevel">How dangerous is it?</b><div id="levels" role="group" aria-labelledby="askLevel"></div>
       <b id="askSides">Which slopes do you trust least? Up to three</b><div id="rose" role="group" aria-labelledby="askSides"></div>
       <div class="acts"><button id="callGo" class="main" type="button" disabled>Lock it in</button><button id="callSkip" type="button">Just show me</button></div></div>
-    <div id="said" tabindex="-1" role="status" hidden><h3 id="saidTitle"></h3><p id="saidText"></p><p id="saidSide"></p><button id="callOff" type="button">Stop asking me</button></div>
+    <div id="said" tabindex="-1" role="status" hidden><h3 id="saidTitle"></h3><p id="saidText"></p><p id="saidSide"></p><button id="callSend" type="button">Send this morning to a friend</button><button id="callOff" type="button">Stop asking me</button></div>
+    <div id="duel" hidden><h3 id="duelTitle"></h3><p id="duelText"></p><div id="duelCols"></div><small>The estimate is the game's own, never a real rating.</small></div>
     <div class="mine"><label for="mine">Know that day's avalanche rating? Set it</label><select id="mine"><option value="0">Game estimate</option></select></div>
     <button id="callOn" type="button" hidden>Make your own call first</button>
   </section>
@@ -110,7 +112,7 @@
   <div id="calls" hidden><h3>Your danger calls</h3><p id="callSum"></p><div id="callStrip"></div><small>Measured against the game's own estimate, never a real rating.</small></div>
   <h3 id="daysHead">Your days</h3><ul id="logList"></ul>
   <h3>Your lines</h3><p id="runSum"></p><ul id="runList"></ul>
-  <div class="mine2"><label for="who">Name on lines you share</label><input id="who" maxlength="16" autocomplete="nickname" placeholder="Optional"></div>
+  <div class="mine2"><label for="who">Name on what you share</label><input id="who" maxlength="16" autocomplete="nickname" placeholder="Optional"></div>
   <div class="acts"><button id="logBack" class="main" type="button">Back</button><button id="backup" type="button">Save a backup</button><button id="restore" type="button">Load a backup</button><input id="file" type="file" accept="application/json,.json" hidden></div>
   <p id="keepNote">Everything here is saved in this browser only. Clearing site data erases it, and Safari may clear it if you stay away for a week or so. A backup file keeps it safe.</p></section>
 <section id="guest" class="panel" aria-label="A shared line"><h2 id="guestTitle"></h2><p id="guestText"></p><div class="acts"><button id="guestWatch" class="main" type="button">Watch it</button><button id="guestRace" type="button">Race it</button><button id="guestNo" type="button">Not now</button></div></section>
