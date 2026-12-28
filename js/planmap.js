@@ -13,6 +13,7 @@ import { compass } from './days.js';
 import { flagText, warns, weekday } from './weekend.js';
 import { addUp, analyseUp, clock, reached, suggest, upStart } from './tour.js';
 import { Climb } from './climb.js';
+import { USUAL } from './change.js';
 const $ = id => document.getElementById(id), INK = '#14202e';
 
 let BAND = BANDS.stock; export const setBands = alt => { BAND = alt ? BANDS.alt : BANDS.stock; };
@@ -191,8 +192,8 @@ export class PlanMap {
     const n = v => Math.round(v).toLocaleString(), a = this.upInfo = analyseUp(this.t, this.ups, this.pace), c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
     c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const hs = a.samples.map(s => s.h), lo = Math.min(...hs), hi = Math.max(...hs), bw = w / hs.length;
     a.samples.forEach((s, i) => { const y = 4 + (hi - s.h) / Math.max(1, hi - lo) * (h - 16); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
-    const H = Math.floor(a.hours), M = Math.round((a.hours - H) * 60);
-    $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft in about ${H} h ${M} min. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}`;
+    const all = Math.round(a.hours * 60) + USUAL.car + USUAL.top, H = Math.floor(all / 60), M = all % 60;
+    $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft in about ${H} h ${M} min, with the changeovers. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}`;
   }
   getPhoto(id) { this.pics ||= {}; if (!this.pics[id]) { const p = this.pics[id] = new Image(); p.src = `data/lines/${id}.jpg`; } return this.pics[id]; }
   // Robin's line beside yours, until you have settled on one

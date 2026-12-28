@@ -1,11 +1,6 @@
 {
   "upcoming": [
     {
-      "issue": 49,
-      "title": "Skins on, skins off",
-      "text": "Change over at the car and again at the top. Fumble it and the clock keeps running."
-    },
-    {
       "issue": 50,
       "title": "Watch the day go by",
       "text": "The sun moves as you climb. Fast forward between decisions, and keep an eye on the daylight left."
@@ -33,6 +28,18 @@
     "Whatever Bradley adds to the idea list"
   ],
   "updates": [
+    {
+      "time": "2026-12-28T05:18:00Z",
+      "version": "0.54",
+      "title": "Skins on, skins off",
+      "done": [
+        "Before the climb you change over at the car: skins, boots, bindings. At the top you change back",
+        "Tap the steps in an order that would work, and see why each one matters",
+        "A fumble costs a few minutes on the clock. On a corn day, that means softer snow when you drop in",
+        "Skip it any time for the usual number of minutes",
+        "The end screen shows when you dropped in and how long the changeovers took"
+      ]
+    },
     {
       "time": "2026-12-28T04:58:00Z",
       "version": "0.53",

@@ -1,6 +1,6 @@
 import { Sim, DT } from './sim.js';
 import { RealTerrain } from './realterrain.js';
-import { above, verdict } from './tour.js';
+import { above, clock, verdict } from './tour.js';
 import { KINDS, Terrain } from './terrain.js';
 import { analyse, spot } from './plan.js';
 import { safeSpots } from './safe.js';
@@ -35,6 +35,7 @@ import { layersIn } from './layers.js';
 import * as mornings from './morning.js';
 import { DARE, REFUSED, duel, hello, open as openDare, seal } from './dare.js';
 import { Hiker, PACES, START, signText } from './climb.js';
+import { Change, SAY, USUAL, picture as gearPicture } from './change.js';
 import { bestRun, checkTrack, nearest, parseGpx } from './gpx.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -62,7 +63,7 @@ async function loadStevens() {
   trek = parseTrip(store.get('trek'), st.list); await st.fetch(st.line);
 }
 const place = () => (st.on ? `${st.line}.${st.day}` : seed + (kind === 'classic' ? '' : '.' + kind));
-function build() { if (!st.on) return new Sim(seed, new Terrain(seed, kind)); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line], st.hour, oldSlab()); return new Sim(t.seed, t); }
+function build(hour = st.hour) { if (!st.on) return new Sim(seed, new Terrain(seed, kind)); const t = new RealTerrain(st.lines.find(l => l.id === st.line), st.grids[st.line], read(st.days, st.day, +store.get('rating.' + st.day) || 0, st.nws[st.day], st.obs[st.day]), st.trees[st.line], hour, oldSlab()); return new Sim(t.seed, t); }
 const dayOf = d => read(st.days, d, +store.get('rating.' + d) || 0, st.nws[d], st.obs[d]);
 const nice = d => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const at = () => (sim?.t.hour ? `&at=${+sim.t.hour.toFixed(1)}` : '');
@@ -192,7 +193,7 @@ function brief() {
   const b = store.get('best.' + place()); $('best').textContent = b ? `Your best here: ${(+b).toLocaleString()}` : '';
 }
 function drop() {
-  audio.start(); undress(); sim = build(); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); r.load(sim); sim.setGear(gear(look)); if (rival) guideEnd(); else if (guide) guide.step = 'ski'; pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
+  audio.start(); undress(); sim = build(climb?.late && climb.plannedHour && sim?.t.corn ? climb.plannedHour + climb.late / 60 : st.hour); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); r.load(sim); sim.setGear(gear(look)); if (rival) guideEnd(); else if (guide) guide.step = 'ski'; pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
 }
 // The ride back up. A quick one gives your next run a head start
 function bump() { audio.start(); undress(); ghost = rival = pal = rec = saved = null; r.setGhost(null); r.makeSkier({ ...look, sled: true }); dressed = false; sim = new Sled(bumpHill(seed, kind)); r.load(sim); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to steer. Go around the trees.' : 'Arrow keys to steer. Go around the trees.', 'info', 3200); }
@@ -246,25 +247,33 @@ function closeMap(go) {
 // The climb in 3D. The same climb the map walks, seen from behind the skier or through their eyes. You can hand it to the map at any point
 let quick = false, hiker = null, hikeDone = null;
 function hikeUp(done) {
-  undress(); r.setGhost(null); hikeDone = done; const c = map.newClimb(), h = hiker = new Hiker(c); h.first = store.get('climbView') === 'first'; h.pace = Math.max(0, Math.min(PACES.length - 1, +(store.get('climbPace') ?? 1) || 0)); map.pick = null; r.load(h); $('white').className = ''; $('hikeAsk').hidden = true; $('hikeAsk').dataset.kind = ''; setState('hike'); $('hikeSay').textContent = START(sim.t, c); hikeSayFor = 5; hikeHud(); $('hGo').focus({ preventScroll: true });
+  undress(); r.setGhost(null); hikeDone = done; const c = map.newClimb(), h = hiker = new Hiker(c); h.first = store.get('climbView') === 'first'; h.pace = Math.max(0, Math.min(PACES.length - 1, +(store.get('climbPace') ?? 1) || 0)); map.pick = null; r.load(h); $('white').className = ''; $('hikeAsk').hidden = true; $('hikeAsk').dataset.kind = ''; setState('hike'); hikeHud(); changeOver('car', () => { $('hikeSay').textContent = START(sim.t, c); hikeSayFor = 5; h.going = true; $('hGo').focus({ preventScroll: true }); });
 }
+// Skins on at the car, skins off at the top. Fumbles cost minutes on the clock
+let over2 = null;
+function changeOver(where, then) { const c = hiker.climb; hiker.going = false; over2 = { c: new Change(where, sim.t.seed + (where === 'top' ? 7 : 0)), then, where }; $('hikeSay').textContent = ''; $('changeTitle').textContent = SAY[where][0]; $('changeSay').textContent = SAY[where][1]; $('changeSkip').textContent = `Skip it, ${USUAL[where]} min`; delete $('change').dataset.ok; c.gear[where] = 0; $('change').hidden = false; showChange(); $('changeTiles').querySelector('button').focus({ preventScroll: true }); }
+function showChange() {
+  const { c, where } = over2; $('changePic').innerHTML = gearPicture(c); hiker.climb.gear[where] = c.minutes; $('changeTiles').hidden = c.finished; $('changeSkip').hidden = c.finished; $('changeGo').hidden = !c.finished; $('changeGo').textContent = where === 'car' ? 'Start walking' : 'Ready'; if (c.finished) $('changeSay').textContent = `${$('changeSay').textContent} ${c.said}`;
+  $('changeTiles').replaceChildren(...c.tiles.map(q => { const b = document.createElement('button'), on = c.done.includes(q.id); b.type = 'button'; b.dataset.step = q.id; b.textContent = q.name; b.disabled = on; b.onclick = () => { const a = c.press(q.id); if (!a) return; audio.thump(a.ok ? 190 : 70, a.ok ? 0.08 : 0.3, a.ok ? 0.35 : 0.6); if (!a.ok) navigator.vibrate?.(60); $('change').dataset.ok = a.ok; $('changeSay').textContent = a.text; showChange(); (c.finished ? $('changeGo') : $('changeTiles').querySelector(a.ok ? 'button:not(:disabled)' : `[data-step=${q.id}]`)).focus({ preventScroll: true }); }; return b; })); hikeHud();
+}
+function changeDone(skip) { const o = over2; if (!o) return; over2 = null; $('change').hidden = true; hiker.climb.changed(o.where, skip ? USUAL[o.where] : o.c.minutes, skip ? 0 : o.c.slips); hikeHud(); o.then(); }
 let hikeSayFor = 0;
 function hikeAsk(e, kind) { $('hikeAsk').hidden = false; $('hikeAsk').dataset.kind = kind; $('hikeAskText').textContent = kind === 'back' ? 'Turn around here and call it a day?' : e.text; $('hikeMade').hidden = kind === 'back'; $('hOn').textContent = kind === 'sign' && e.cross ? 'Cross it' : 'Keep going'; $('hBack').focus({ preventScroll: true }); hikeHud(); }
 function hikeAnswer(go) {
   const h = hiker, kind = $('hikeAsk').dataset.kind; if ($('hikeAsk').hidden) return; $('hikeAsk').hidden = true; $('hikeSay').textContent = ''; if (kind === 'sign') h.climb.answer(go); else if (!go) h.climb.back(); h.going = go; if (go) { $('hGo').focus({ preventScroll: true }); hikeHud(); }
 }
-function hikeMain() { const h = hiker; if (state !== 'hike' || !$('hikeAsk').hidden || h.climb.over) return; if (h.tap()) { audio.thump(150, 0.09, 0.3); hikeHud(); return; } h.going = !h.going; hikeHud(); }
-function hikeMap() { if (state !== 'hike' || hiker.climb.over) return; const c = hiker.climb; setState('map'); map.paint(); map.climb(hikeDone, c); }
+function hikeMain() { const h = hiker; if (state !== 'hike' || over2 || !$('hikeAsk').hidden || h.climb.over) return; if (h.tap()) { audio.thump(150, 0.09, 0.3); hikeHud(); return; } h.going = !h.going; hikeHud(); }
+function hikeMap() { if (state !== 'hike' || over2 || hiker.climb.over) return; const c = hiker.climb; setState('map'); map.paint(); map.climb(hikeDone, c); }
 function hikeHud() {
-  const h = hiker, c = h.climb, k = h.turning, busy = !$('hikeAsk').hidden || !!c.over || c.fate != null && !!h.ended, put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-  put('hikeTime', c.time); put('hikeFt', `${c.ft(h.who).toLocaleString()} ft`); $('hikeBar').firstElementChild.style.transform = `scaleX(${h.i / c.last})`; $('hikeActs').hidden = busy; put('hGo', k ? h.swing ? 'Bring the other' : 'Kick turn' : h.going ? 'Stop' : 'Walk'); $('hGo').disabled = !!k && h.swing?.taps > 1; put('hPace', `Pace: ${PACES[h.pace][0].toLowerCase()}`); $('hPace').hidden = !!k; $('hTurn').hidden = h.going && !k; put('hView', h.first ? 'From behind' : 'First person'); $('hView').setAttribute('aria-pressed', h.first); $('hMap').hidden = busy;
+  const h = hiker, c = h.climb, k = h.turning, busy = !$('hikeAsk').hidden || !!over2 || !!c.over || c.fate != null && !!h.ended, put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+  put('hikeTime', over2?.where === 'top' || c.over === 'top' ? clock(c.dropAt) : c.time); put('hikeFt', `${c.ft(h.who).toLocaleString()} ft`); $('hikeBar').firstElementChild.style.transform = `scaleX(${h.i / c.last})`; $('hikeActs').hidden = busy; put('hGo', k ? h.swing ? 'Bring the other' : 'Kick turn' : h.going ? 'Stop' : 'Walk'); $('hGo').disabled = !!k && h.swing?.taps > 1; put('hPace', `Pace: ${PACES[h.pace][0].toLowerCase()}`); $('hPace').hidden = !!k; $('hTurn').hidden = h.going && !k; put('hView', h.first ? 'From behind' : 'First person'); $('hView').setAttribute('aria-pressed', h.first); $('hMap').hidden = busy;
 }
 function hikeTick(dt) {
   const h = hiker, turn = (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) - (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0); if (turn) hikeTurn(turn * dt * 1.5, 0); h.held = !!turn || h.drag; if ($('hikeAsk').hidden || h.climb.ask) h.update(dt); if (hikeSayFor > 0 && (hikeSayFor -= dt) <= 0) $('hikeSay').textContent = '';
   for (const e of h.ev.splice(0)) {
     if (e.type === 'sign') { const s = signText(e.e); if (s === 'cracks') r.crack(h); if (s) { audio.thump(s === 'cracks' ? 52 : 74, s === 'cracks' ? 0.9 : 0.5, s === 'cracks' ? 1 : 0.6); r.shake = s === 'cracks' ? 0.6 : 0.25; navigator.vibrate?.(s === 'cracks' ? 120 : 50); } hikeAsk(e.e, 'sign'); }
     if (e.type === 'turn') { $('hikeSay').textContent = 'Kick turn. Tap to swing one ski round, then the other.'; hikeSayFor = 6; } if (e.type === 'kicked') { hikeSayFor = 0.01; r.crack(null); }
-    if (e.type === 'over') { const how = e.how; if (how !== 'caught') { hikeEnd(how); return; } audio.thump(40, 1.6, 1); r.shake = calm ? 0 : 1; $('white').className = 'on'; hikeHud(); setTimeout(() => { if (hiker === h && state === 'hike') hikeEnd(how); }, 1500); }
+    if (e.type === 'over') { const how = e.how; if (how === 'top') { changeOver('top', () => hikeEnd('top')); return; } if (how !== 'caught') { hikeEnd(how); return; } audio.thump(40, 1.6, 1); r.shake = calm ? 0 : 1; $('white').className = 'on'; hikeHud(); setTimeout(() => { if (hiker === h && state === 'hike') hikeEnd(how); }, 1500); }
   }
   hikeHud();
 }
@@ -355,7 +364,7 @@ function pads(dt) {
   const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
   if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
   if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', hike: $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
   else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'log' || state === 'closet' || state === 'pair') title(); else if (state === 'settings') setState(setFrom); }
 }
@@ -546,6 +555,7 @@ function over(how) {
   if (sim.treed) rows.push(['Storm trees', `+${sim.treed.toLocaleString()}`]);
   if (sim.spots.length) rows.push(['Safe spots', `${sim.spots.filter(q => q.done).length} of ${sim.spots.length}`]);
   if (pal?.solo) rows.push(['One at a time', `+${pal.solo * SOLO}`]);
+  if (climb?.gear) rows.push(['Dropped in', clock(climb.dropAt)], ['Changeovers', `${climb.gear.car + climb.gear.top} min`]);
   if (sim.marks) rows.push(['Held your line', `${Math.round(sim.held * 100)}%${sim.bonus?.plan ? ` +${sim.bonus.plan.toLocaleString()}` : ''}`]);
   $('stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
   setTimeout(ended, how === 'road' ? 500 : 1300);
@@ -648,7 +658,7 @@ if (r) {
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else closeMap(false); }
     else if (e.code === 'Escape' && state === 'pair') title();
     else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
-    if (state === 'hike') { if (code === 'KeyV') $('hView').click(); if (code === 'KeyM') hikeMap(); if (e.code === 'Escape' && hiker.going && $('hikeAsk').hidden) hikeMain(); else if (e.code === 'Escape' && $('hikeAsk').dataset.kind === 'back') hikeAnswer(true); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); hikeMain(); } return; }
+    if (state === 'hike') { if (over2) { const n = /^Digit([1-5])$/.exec(e.code); if (n) $('changeTiles').children[n[1] - 1]?.click(); return; } if (code === 'KeyV') $('hView').click(); if (code === 'KeyM') hikeMap(); if (e.code === 'Escape' && hiker.going && $('hikeAsk').hidden) hikeMain(); else if (e.code === 'Escape' && $('hikeAsk').dataset.kind === 'back') hikeAnswer(true); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); hikeMain(); } return; }
     if (code === 'KeyF') askWait();
     if (code === 'KeyM' && !map.hole) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
     if (code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
@@ -662,7 +672,7 @@ if (r) {
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); // The lens stays on until you tap it again, so both thumbs are free to turn. On pointerdown, because a second finger never makes a click
   $('bLens').addEventListener('pointerdown', e => { e.preventDefault(); lensLock = !lensLock; }); $('bLens').addEventListener('click', e => { if (!e.detail) lensLock = !lensLock; }); $('bLens').addEventListener('contextmenu', e => e.preventDefault());
-  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('seasonPic').onclick = reportSeason; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false); $('mapQuick').onclick = () => closeMap('quick'); $('hGo').onclick = hikeMain; $('hOn').onclick = () => hikeAnswer(true); $('hBack').onclick = () => hikeAnswer(false); $('hMap').onclick = hikeMap; $('hTurn').onclick = () => { hiker.going = false; hikeAsk(null, 'back'); };
+  for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('trip').onclick = report; $('seasonPic').onclick = reportSeason; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false); $('mapQuick').onclick = () => closeMap('quick'); $('hGo').onclick = hikeMain; $('hOn').onclick = () => hikeAnswer(true); $('hBack').onclick = () => hikeAnswer(false); $('hMap').onclick = hikeMap; $('changeGo').onclick = () => changeDone(false); $('changeSkip').onclick = () => changeDone(true); $('hTurn').onclick = () => { hiker.going = false; hikeAsk(null, 'back'); };
   $('hPace').onclick = () => { hiker.pace = (hiker.pace + 1) % PACES.length; store.set('climbPace', hiker.pace); hikeHud(); }; $('hView').onclick = () => { hiker.first = !hiker.first; store.set('climbView', hiker.first ? 'first' : ''); hikeHud(); };
   { const el = $('hikeLook'); let at = null; el.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; hiker.drag = true; try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ } }); el.addEventListener('pointermove', e => { if (!at) return; hikeTurn((e.clientX - at[0]) * 0.005, (e.clientY - at[1]) * 0.003); at = [e.clientX, e.clientY]; }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { at = null; if (hiker) hiker.drag = false; }); }
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };

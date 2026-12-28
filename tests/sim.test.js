@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { RealTerrain } from '../js/realterrain.js';
 import { playable, sameDayLastYear, read, parseForecast, dawn, dusk, shift } from '../js/days.js';
 import { GUESS, QUIET, chart, dayText, daysThatMatter, headline, tenDays } from '../js/tendays.js';
+import { Change, picture } from '../js/change.js';
 import { Climb, Hiker, MOST as MOST_TURNS } from '../js/climb.js';
 import { DARE, duel, hello, mask, open as openDare, seal } from '../js/dare.js';
 import { addUp, analyseUp, events, reached, suggest, upStart, verdict } from '../js/tour.js';
@@ -661,4 +662,11 @@ test('the climb: the map and the 3D view walk the same one, kick turns wait, and
     if (c.ev.some(e => e.cross)) { const q = new Climb(t, up(), 2); for (let i = 0; i < 9999 && !(q.ask?.cross); i++) { q.walk(1, 1, true); if (q.ask && !q.ask.cross) q.answer(true); } assert.ok(q.lead === q.skiers[1] && q.skiers[0].i === 0); q.answer(false); assert.equal(q.over, 'turned'); assert.ok(q.result.walked.length < q.S.length); q.walk(50); assert.equal(q.over, 'turned'); }
   }
   assert.ok(caught && taps > 10);
+});
+test('changing over: only a real mistake is a fumble, and its minutes move the clock and nothing else', () => {
+  const orders = a => (a.length < 2 ? [a] : a.flatMap((x, i) => orders([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]))), clean = (w, l) => orders(l).filter(o => { const c = new Change(w); o.forEach(k => c.press(k)); return !c.slips; }).map(o => o.join());
+  assert.deepEqual(clean('car', ['skins', 'walk', 'free']), ['skins,walk,free', 'walk,skins,free']); assert.equal(clean('top', ['off', 'pack', 'ski', 'lock']).length, 5); 
+  for (const w of ['car', 'top']) for (let seed = 0; seed < 20; seed++) { const c = new Change(w, seed); assert.equal(new Set(c.tiles.map(q => q.id)).size, c.todo.length + 1); for (let i = 0; i < 99 && !c.finished; i++) for (const q of c.tiles) { const a = c.press(q.id); if (a) assert.doesNotMatch(a.text + c.said + picture(c), /undefined|NaN/); } assert.ok(c.finished && c.slips); const m = c.minutes; assert.equal(c.press(c.tiles[0].id), null); assert.equal(c.minutes, m); }
+  const days = json('snotel-791.json').days, nws = json('nws-stevens.json').days, obs = json('obs-stevens.json').days, l = json('lines.json')[0], make = (day, hour) => new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id), hour), corn = playable(days, '2026-12-27').find(d => make(d, 0).corn);
+  for (const [day, hour] of [['2025-12-26', 0], [corn, 10]]) { const t = make(day, hour), up = analyseUp(t, suggest(t)), c = new Climb(t, up), start = c.dropAt, ev = JSON.stringify(c.ev); if (hour) assert.ok(Math.abs(start - 10) < 1e-9, 'the usual time gets you there on the hour you chose'); assert.equal(c.late, 0); c.changed('car', 14, 2); c.changed('top', 8); assert.equal(c.late, 4); assert.ok(Math.abs(c.dropAt - start - 4 / 60) < 1e-9); assert.equal(JSON.stringify(c.ev), ev); assert.equal(c.result.slips, 2); }
 });
