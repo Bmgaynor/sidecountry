@@ -45,11 +45,11 @@ export function endCard(q, how, name) {
 }
 // The other skier on the climb: in front when breaking trail, else just behind. Looks like a Hiker to everything that draws
 export class Mate {
-  constructor(hiker) { Object.assign(this, { h: hiker, hike: true, first: false, swing: null, step: 1.7, speed: 0, steer: 0, off: -0.04, side: 2, heading: hiker.heading }); this.place(); }
+  constructor(hiker, wide = 2) { Object.assign(this, { h: hiker, wide, hike: true, first: false, swing: null, step: 1.7, speed: 0, steer: 0, off: -0.04, side: wide, heading: hiker.heading }); this.place(); }
   // In front, Robin drifts toward the middle of your view, so a tall phone screen still shows who is leading
   place() { const { climb: c, t, i } = this.h, at = Math.max(0, i + this.off), p = c.at(at), a = this.h.view, f = Math.max(0, Math.min(1, this.off / 0.45)) * 0.55, me = this.h.p; p.x += (me.x + Math.sin(a) * 5.4 - p.x) * f; p.z += (me.z + Math.cos(a) * 5.4 - p.z) * f; p.x += Math.cos(a) * this.side; p.z -= Math.sin(a) * this.side; this.p = { x: p.x, y: 0, z: p.z }; this.h.aside(this.p); this.p.y = t.height(this.p.x, this.p.z); }
   update(dt) {
-    const h = this.h, c = h.climb, lead = c.leads?.front === 'pal', k = Math.min(1, dt * 1.1); this.off += ((lead ? 0.45 : -0.04) - this.off) * k; this.side += ((lead && this.off > 0.3 ? 0 : 2) - this.side) * k;
+    const h = this.h, c = h.climb, lead = c.leads?.front === 'pal', k = Math.min(1, dt * 1.1); this.off += ((lead ? 0.45 : -0.04) - this.off) * k; this.side += ((lead && this.off > 0.3 ? 0 : this.wide) - this.side) * k;
     const way = c.way(Math.max(0.25, h.i + this.off)), d = Math.atan2(Math.sin(way - this.heading), Math.cos(way - this.heading)); this.heading += d * Math.min(1, dt * (2.5 + h.rate * 0.3)); this.speed = h.speed; this.step += h.speed / 0.8 * dt * 6.283; this.place();
   }
 }

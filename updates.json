@@ -19,6 +19,27 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T21:25:00Z",
+      "version": "0.105",
+      "title": "Room for two on a phone",
+      "done": [
+        "On a phone, your partner stands closer, so the screen edge no longer cuts them off on the climb or when you stop",
+        "The plan map hides Undo until there is something to undo, so more of the tools fit"
+      ]
+    },
+    {
+      "time": "2026-12-29T21:24:00Z",
+      "version": "0.104",
+      "title": "Plan for a friend",
+      "done": [
+        "New on the plan map: bring a made-up friend instead of Robin, and make a plan that fits them",
+        "Walt is slower on the climb, Posy is new to skins, and Nell has to be home on time. A short card says what each one needs",
+        "The clock runs at their pace. The map keeps their needs beside what your plan says now",
+        "They climb and ski with you, in their own colors",
+        "The end of the day says whether the plan fit the person, or only you"
+      ]
+    },
+    {
       "time": "2026-12-29T19:38:00Z",
       "version": "0.103",
       "title": "A shorter end of the day",

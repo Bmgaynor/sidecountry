@@ -4,7 +4,7 @@ import { spot } from './plan.js';
 export const NAME = 'Robin', SOLO = 300, LOOK = { hat: 'pom', hatColor: 'yellow', jacket: 'purple', pants: 'black', pack: 'day', packColor: 'yellow', skis: 'white' };
 const GAP = 20, NEAR = 6;
 export class Partner {
-  constructor(sim) { this.sim = sim; this.t = sim.t; this.at = 0; this.v = 0; this.steer = 0; this.heading = 0; this.waiting = false; this.solo = 0; this.quiet = 5; this.look = 0; this.pull = 0; this.gap = GAP; this.short = 0; this.lost = false; this.path = [{ x: 5, z: 0, s: 0 }]; this.p = this.spotOn(5, 0); }
+  constructor(sim) { this.sim = sim; this.t = sim.t; this.at = 0; this.v = 0; this.steer = 0; this.heading = 0; this.waiting = false; this.solo = 0; this.quiet = 5; this.look = 0; this.pull = 0; this.gap = GAP; this.beside = 1.7; this.short = 0; this.lost = false; this.path = [{ x: 5, z: 0, s: 0 }]; this.p = this.spotOn(5, 0); }
   spotOn(x, z) { return { x, y: this.t.height(x, z), z }; }
   get far() { return Math.hypot(this.p.x - this.sim.p.x, this.p.z - this.sim.p.z); }
   // Close enough, and slow enough, to talk
@@ -29,7 +29,7 @@ export class Partner {
     const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, way = b === a ? this.heading : Math.atan2(b.x - a.x, b.z - a.z), turn = Math.atan2(Math.sin(way - this.heading), Math.cos(way - this.heading));
     this.pull += ((s.speed < 2.5 && this.far < 13 ? 1 : 0) - this.pull) * Math.min(1, dt * 2);   // stopped: glide up beside you, where you can see each other
     this.heading += turn * Math.min(1, dt * 4); this.steer += (Math.max(-1, Math.min(1, -turn * 2)) - this.steer) * Math.min(1, dt * 5); const k = this.pull, h = s.heading, X = x + Math.cos(this.heading) * side, Z = z - Math.sin(this.heading) * side;
-    this.p = this.spotOn(X + (s.p.x + Math.cos(h) * 1.7 + Math.sin(h) * 2.6 - X) * k, Z + (s.p.z - Math.sin(h) * 1.7 + Math.cos(h) * 2.6 - Z) * k);
+    this.p = this.spotOn(X + (s.p.x + Math.cos(h) * this.beside + Math.sin(h) * 2.6 - X) * k, Z + (s.p.z - Math.sin(h) * this.beside + Math.cos(h) * 2.6 - Z) * k);
   }
   // What Robin shouts, if anything. Quiet while waiting, and always quiet once something is moving.
   say(dt) {

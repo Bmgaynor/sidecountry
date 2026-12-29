@@ -1296,3 +1296,25 @@ test('names on the map keep off each other and off the dots', async () => {
   for (const dots of [[[356, 96], [350, 74], [346, 78]], [[200, 100], [212, 96], [206, 118]], [[8, 10], [14, 30], [40, 12]], [[380, 200], [382, 226], [300, 210]]]) { const out = names(dots.map(([x, y], i) => ({ s: ['You', 'Better', 'Start'][i], x, y })), 390); for (const [i, a] of out.entries()) { assert.ok(a.box[0] >= 0 && a.box[2] <= 390 && a.box[1] >= 0); for (const b of out.slice(i + 1)) assert.ok(!hit(a.box, b.box), JSON.stringify([dots, a, b])); } }
   assert.deepEqual(names([{ s: 'You', x: 100, y: 100 }], 390).map(n => [n.x, n.y, n.a]), [[116, 105, 'left']]);
 });
+
+test('planning for a friend: every run asks for a better plan than the lazy one, there is always one that fits, and the day is judged on the person', async () => {
+  const F = await import('../js/friend.js'), M = await import('../js/meet.js'), { route: way } = await import('../js/tour.js'), words = []; let missed = 0;
+  for (const l of lines) for (const day of ['2025-12-26', '2025-02-10', '2026-01-05']) {
+    const t = new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id)), snow = { inches: t.dayInfo.new24, crew: 1, old: null }; assert.ok(F.kinds(t).includes(F.first(t)));
+    for (const kind of F.kinds(t)) {
+      const f = F.make(t, kind, 1, snow), line = [{ x: 0, z: 22 }, { x: 0, z: t.length }], day2 = (pts, leave, turn, stops) => { const up = analyseUp(t, pts, f.pace, snow), c = new Climb(t, up, 1, leave); c.turnBy(turn); for (let i = 0; i < 9999 && !c.over; i++) { c.walk(1, 0, true); if (c.ask) { c.ask.slides = false; c.answer(true); } } assert.equal(c.over, 'top'); const o = outing(c); return { up: c.result, day: o, turn, passed: c.passed, line, stops, miles: l.walk || 0, how: 'road' }; };
+      assert.deepEqual(f, F.make(t, kind, 1, snow), 'the same friend every time'); assert.ok(f.wants.length === 2 && new Set(f.wants).size === 2, l.id);
+      const lazy = day2(suggest(t), 7.5, 0, []), last = f.by && Math.max(...TURNS.filter(h => h <= f.by - 0.1 - downHours(lazy.up.gain, l.walk || 0) - 0.1)), good = day2(f.track ? way(t, upStart(t), { x: 0, z: 6 }, null, 0.16) : suggest(t), t.hour ? 7.5 : 5, f.wants.includes('turn') ? last : 0, [1, 2, 3, 4].map(i => ({ x: 0, z: 22 + (t.length - 22) * i / 5 })));
+      const a = F.endCard(f, lazy, true), b = F.endCard(f, good, true); assert.ok(a.rows.some(r => !r.ok), `${l.id} ${day} ${kind}: the lazy plan misses something`); assert.ok(b.good === true && b.rows.every(r => r.ok), `${l.id} ${day} ${kind}: ${b.text} ${b.rows.map(r => r.text)}`); missed += a.rows.filter(r => !r.ok).length;
+      // A plan can fit the person and be wrong for the slope. Then it is never praised
+      assert.equal(F.endCard(f, good, false).good, null); assert.match(F.endCard(f, good, false).text, /slope/); assert.ok(a.good === null, 'red is for danger, not for a poor guess at a friend'); for (const how of ['caught', 'buried', 'home']) assert.equal(F.endCard(f, { ...good, how }, false), null); assert.equal(F.endCard(null, good, true), null);
+      const back = F.endCard(f, { ...good, how: 'turned', up: { ...good.up, top: 7 } }, true); assert.ok(!back.rows.some(r => r.k === 'gap')); if (f.wants.includes('turn')) { assert.equal(F.rows(f, { ...good, passed: true }).find(r => r.k === 'turn').ok, false); assert.equal(F.rows(f, { ...good, turn: 0 }).find(r => r.k === 'turn').ok, false); }
+      words.push(f.about, ...f.wants.flatMap(w => [F.need(f, w), F.reading(f, w, { ...good }), F.reading(f, w, { line: null, stops: [] }), F.reading(f, w, { covered: true, stops: [] })]), ...[a, b, back].flatMap(c => [c.title, c.text, ...c.rows.map(r => r.text)]));
+    }
+  }
+  for (const s of words) assert.doesNotMatch(s, /NaN|undefined|null|Infinity|\bsafe|\blazy|too slow/i, s); assert.ok(missed > 40);
+  // Pace moves the clock and nothing else
+  const t = slope('licht-s', '2025-12-26'), p = suggest(t), a = new Climb(t, analyseUp(t, p)), b = new Climb(t, analyseUp(t, p, 1.4)); assert.ok(b.total > a.total * 1.3); assert.deepEqual(a.ev, b.ev); assert.equal(a.up.exposed, b.up.exposed);
+  assert.equal(M.longest([{ x: 0, z: 0 }, { x: 0, z: 1000 }], []), 1000); assert.ok(Math.abs(M.longest([{ x: 0, z: 0 }, { x: 0, z: 1000 }], [{ x: 10, z: 400 }]) - 600) < 8);
+  const lone = slope('licht-s', '2026-04-25'); assert.ok(lone.hour && F.kinds(lone).join() === 'skins', 'on a corn day the hour is set, so nobody asks for an earlier start');
+});

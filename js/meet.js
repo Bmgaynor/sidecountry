@@ -12,6 +12,8 @@ export function fits(line, list) {
   if (!line || line.length < 2 || !list?.length) return []; const way = steps(line), end = way[way.length - 1].s;
   return list.slice(0, MAX).map(q => ({ q, ...beside(way, q.x, q.z) })).filter(o => o.d <= OFF && o.s >= EDGE && o.s <= end - EDGE).sort((a, b) => a.s - b.s).map(o => o.q);
 }
+// The longest stretch of the line with no stop on it, in metres
+export function longest(line, list) { if (!line || line.length < 2) return 0; const way = steps(line), at = [0, ...fits(line, list).map(q => beside(way, q.x, q.z).s), way[way.length - 1].s]; return at.slice(1).reduce((m, s, i) => Math.max(m, s - at[i]), 0); }
 // Why a tap can't be a stop, or nothing when it can
 export function refuse(line, list, x, z) {
   const way = steps(line), at = beside(way, x, z), have = fits(line, list); if (at.d > OFF) return 'Too far from your line to ski to. Tap closer to it.'; if (at.s < EDGE) return "That's nearly the top. Pick a place further down."; if (at.s > way[way.length - 1].s - EDGE) return "That's nearly the end of the run. Pick a place further up.";

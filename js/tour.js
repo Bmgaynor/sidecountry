@@ -40,8 +40,8 @@ const pick = ({ exposed, load, x, z }) => ({ exposed, overload: load, hx: x, hz:
 
 // A sensible-looking track that knows about effort and nothing about avalanches. Judging that is the player's job.
 export const suggest = t => route(t, upStart(t), { x: 0, z: 6 });
-// `extra` can make some ground cost more: metres of effort for each metre there, for a track that keeps off it
-export function route(t, from, to, extra = null) {
+// `extra` can make some ground cost more: metres of effort for each metre there, for a track that keeps off it. `limit` is how steep a step can be before it costs extra
+export function route(t, from, to, extra = null, limit = 0.27) {
   const G = 18, nx = Math.floor(t.half / G) * 2 + 1, nz = Math.ceil(t.length / G) + 1, ox = (nx - 1) / 2, id = (i, j) => j * nx + i;
   const H = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) H[id(i, j)] = t.height((i - ox) * G, j * G);
   // Full precision: a cost rounded to 32 bits no longer matches the one in the queue, which skips good steps and repeats others
@@ -53,7 +53,7 @@ export function route(t, from, to, extra = null) {
     const [d, u] = pop(); if (u === goal) break; if (d > D[u]) continue; const i = u % nx, j = (u - i) / nx;
     for (const [a, b, run] of M) {
       const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= nx || q >= nz) continue;
-      const v = id(p, q), dh = H[v] - H[u], over = Math.abs(dh) / run - 0.27, c = d + run + Math.max(0, dh) * 6 + (over > 0 ? run * 84 * over ** 1.2 : 0) + (dh < 0 ? -dh * 5 : 0) + (extra ? run * (extra((p - ox) * G, q * G) + (run > G * 1.9 ? extra((i + a / 2 - ox) * G, (j + b / 2) * G) : 0)) : 0);
+      const v = id(p, q), dh = H[v] - H[u], over = Math.abs(dh) / run - limit, c = d + run + Math.max(0, dh) * 6 + (over > 0 ? run * 84 * over ** 1.2 : 0) + (dh < 0 ? -dh * 5 : 0) + (extra ? run * (extra((p - ox) * G, q * G) + (run > G * 1.9 ? extra((i + a / 2 - ox) * G, (j + b / 2) * G) : 0)) : 0);
       if (c < D[v]) { D[v] = c; P[v] = u; push([c, v]); }
     }
   }
