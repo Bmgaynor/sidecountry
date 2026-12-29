@@ -4,7 +4,7 @@ export const STOCK_KEYS = Object.fromEntries(Object.entries(ACTIONS).map(([k, v]
 const CODE = /^(Key[A-Z]|Digit\d|Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Backspace|(Shift|Control|Alt)(Left|Right)|Numpad\w{1,8}|Comma|Period|Slash|Semicolon|Quote|Bracket(Left|Right)|Backslash|Minus|Equal|Backquote)$/;
 export function clean(o) {
   const keys = { ...STOCK_KEYS }; for (const k in ACTIONS) if (CODE.test(o?.keys?.[k])) keys[k] = o.keys[k]; const used = Object.values(keys);
-  return { alt: o?.alt === true, big: o?.big === true, time: o?.time === true, keys: new Set(used).size === used.length ? keys : { ...STOCK_KEYS } };
+  return { alt: o?.alt === true, big: o?.big === true, time: o?.time === true, real: o?.real === true, keys: new Set(used).size === used.length ? keys : { ...STOCK_KEYS } };
 }
 export const parse = s => { try { return clean(JSON.parse(s)); } catch { return clean(); } };
 // Give an action a new key. If another action had it, they trade.

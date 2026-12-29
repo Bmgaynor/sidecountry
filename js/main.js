@@ -605,7 +605,7 @@ function duoAsk() { $('duoTitle').textContent = 'Two players'; $('duoText').text
 function duoStart() {
   audio.start(); undress(); ghost = rival = pal = rec = saved = null; const c = $('view2'); c.hidden = false; if (!r2) { try { r2 = new Renderer(c); } catch { $('duoText').textContent = 'This device could not open a second view.'; c.hidden = true; return; } }
   body.classList.add('duo'); sim = build(); const two = new Sim(sim.t.seed, sim.t); sim.setGear(gear(look)); two.setGear(gear(SECOND)); sim.p.x += 2.5; two.p.x -= 2.5; for (const s of [sim, two]) { s.setSpots(safeSpots(sim.t)); s.p.y = sim.t.height(s.p.x, s.p.z); }
-  duo = { two }; r.share = r2.share = 0.5; r2.dpr = Math.min(r2.dpr, 1.5); r.dpr = Math.min(r.dpr, 1.5); r.resize(); r2.resize(); r2.alt.value = r.alt.value; r2.makeSkier(SECOND); r.load(sim); r2.load(two); r.setGhost(two, SECOND, true); r2.setGhost(sim, look, true); setState('play');
+  duo = { two }; r.share = r2.share = 0.5; r2.dpr = Math.min(r2.dpr, 1.5); r.dpr = Math.min(r.dpr, 1.5); r.resize(); r2.resize(); r2.alt.value = r.alt.value; r2.setReal(set.real); r2.makeSkier(SECOND); r.load(sim); r2.load(two); r.setGhost(two, SECOND, true); r2.setGhost(sim, look, true); setState('play');
 }
 function duoStop() { if (!duo) return; duo = null; body.classList.remove('duo'); $('view2').hidden = true; r.share = 1; r.dpr = Math.min(devicePixelRatio || 1, 2); r.resize(); r.setGhost(null); }
 let toast2T; function toast2(t, bad) { const e = $('toast2'); e.textContent = t; e.className = bad ? 'show bad' : 'show'; clearTimeout(toast2T); toast2T = setTimeout(() => e.classList.remove('show'), 1700); }
@@ -691,7 +691,7 @@ function weekMove(go) {
 }
 // Settings: colors, size and keys
 let set = parseSettings(store.get('settings')), setFrom = 'title', asking = null;
-function apply() { body.classList.toggle('alt', set.alt); body.classList.toggle('big', set.big); setBands(set.alt); if (r) r.alt.value = set.alt ? 1 : 0; $('oAlt').setAttribute('aria-checked', set.alt); $('oBig').setAttribute('aria-checked', set.big); $('oTime').setAttribute('aria-checked', set.time); map.guessing = set.time; const c = Object.entries(ACTIONS), k = q => keyName(set.keys[q]);
+function apply() { body.classList.toggle('alt', set.alt); body.classList.toggle('big', set.big); setBands(set.alt); if (r) { r.alt.value = set.alt ? 1 : 0; r.setReal(set.real); } if (r2) { r2.alt.value = set.alt ? 1 : 0; r2.setReal(set.real); } $('oAlt').setAttribute('aria-checked', set.alt); $('oBig').setAttribute('aria-checked', set.big); $('oTime').setAttribute('aria-checked', set.time); $('oReal').setAttribute('aria-checked', set.real); map.guessing = set.time; const c = Object.entries(ACTIONS), k = q => keyName(set.keys[q]);
   $('keyList').replaceChildren(...c.map(([a, [name]]) => { const b = document.createElement('button'), e = document.createElement('b'), s = document.createElement('span'); b.type = 'button'; b.dataset.act = a; s.textContent = name; e.textContent = asking === a ? 'Press a key' : k(a); b.className = asking === a ? 'wait' : ''; b.append(s, e); b.onclick = () => { asking = a; apply(); $('keyList').querySelector(`[data-act=${a}]`).focus(); }; return b; }));
   document.querySelector('.keyboard').replaceChildren(...[['left', ''], ['right', 'turn'], ['tuck', 'tuck'], ['brake', 'brake'], ['skid', 'skid'], ['pop', 'jump'], ['lens', 'slope lens'], ['map', 'map']].flatMap(([a, t]) => { const e = document.createElement('kbd'); e.textContent = { Left: '←', Right: '→', Up: '↑', Down: '↓', 'Left shift': 'Shift' }[k(a)] || k(a); return [e, ` ${t} `]; })); }
 function change(o) { set = { ...set, ...o }; store.set('settings', JSON.stringify(set)); apply(); }
@@ -1536,7 +1536,7 @@ if (r) {
     if (code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
   });
   addEventListener('keyup', e => { held.delete(e.code); keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
-  apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('oTime').onclick = () => change({ time: !set.time }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
+  apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('oTime').onclick = () => change({ time: !set.time }); $('oReal').onclick = () => change({ real: !set.real }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
   addEventListener('hashchange', () => { if (/^#(watch|call)=/.test(location.hash)) location.reload(); });
   const viewEl = $('view'), pinch = new Map(); let pinchGap = 0;
   viewEl.addEventListener('wheel', e => { if (state !== 'play' || !sim?.replay || !fly) return; e.preventDefault(); zoomFly(r.flyZoom * (1 + Math.max(-240, Math.min(240, e.deltaY)) * 0.0015)); }, { passive: false });
