@@ -860,7 +860,7 @@ async function restore(f) {
     store.set('calls', JSON.stringify(mergeCalls(calls(), parseCalls(o.data.calls)))); store.set('goals', JSON.stringify(merge(parseGoals(store.get('goals')), parseGoals(o.data.goals)))); store.set('runs', JSON.stringify([...mine, ...all.filter(q => !have.has(q.when))].sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 200))); store.set('log', JSON.stringify([...days, ...JSON.parse(o.data.log || '[]').filter(e => e?.day && !had.has(key(e)))].slice(-200))); look = parse(store.get('skier')); r.makeSkier(look); showLog(); $('runSum').textContent = 'Backup loaded.';
   } catch { $('runSum').textContent = 'That file is not a Sidecountry backup. Nothing was changed.'; }
 }
-function ended() { setState('over'); const on = !$('onward').hidden; $('again').classList.toggle('main', !on); $(on ? 'onward' : 'again').focus(); }
+function ended() { setState('over'); const on = !$('onward').hidden; $('again').classList.toggle('main', !on); $(on ? 'onward' : 'again').focus({ preventScroll: true }); $('over').scrollTop = 0; $('over').querySelector('.acts').scrollLeft = 0; }
 // Days that end without skiing down
 function endDay(how) {
   if (state === 'title') { climb = null; sim = build(); }

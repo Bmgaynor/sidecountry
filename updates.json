@@ -19,6 +19,16 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T19:22:00Z",
+      "version": "0.102",
+      "title": "The end of the day, the right way up",
+      "done": [
+        "Fixed: the end of a day opened scrolled to the bottom, so you could miss what the game thought of your plan",
+        "Now it opens on the call, then what the day did, then your score",
+        "Lap it, Plan a line and the rest stay in reach at the bottom of the screen. On a phone, slide them sideways for more"
+      ]
+    },
+    {
       "time": "2026-12-29T19:21:00Z",
       "version": "0.101",
       "title": "Three questions on the drive home",
