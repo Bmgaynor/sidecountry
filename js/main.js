@@ -58,6 +58,7 @@ import * as oldtrack from './oldtrack.js';
 import * as setskin from './setskin.js';
 import * as bearing from './bearing.js';
 import * as refix from './refix.js';
+import * as cursor from './cursor.js';
 import * as topcheck from './topcheck.js';
 import * as misses from './misses.js';
 import * as back from './lookback.js';
@@ -632,11 +633,17 @@ let toastT; function toast(text, kind = '', ms = 1500) { const e = $('toast'); e
 
 // A controller: stick to steer, left trigger brakes, right trigger tucks. In menus, A presses and the pad moves between buttons
 let pad = IDLE, padNap = 0;
+const PADKEYS = 'Stick moves the cursor. A taps, B takes the last point back, Y goes to the buttons.', MAPKEYS = 'Arrow keys move the cursor, Shift goes further. Enter taps, Backspace takes the last point back.';
 function pads(dt) {
   const was = pad; try { pad = readPad(navigator.getGamepads?.()); } catch { pad = IDLE; } const hit = fresh(pad, was); if (!pad.live) return; if (!was.live) body.classList.add('padded'); padNap = Math.max(0, padNap - dt);
   if (hit('start')) { if (state === 'play' || state === 'pause') pause(state === 'play'); } else if (state === 'play') { if (hit('map')) openMap(); return; }
   if (state === 'play') { padNap = 0.3; return; } if (padNap > 0) return;
   if (state === 'glass' && $('glEnd').hidden) { if (hit('a')) glassAt(); else if (hit('map')) glassZoom(); else if (hit('back')) glassDone(); if (hit('a') || hit('back')) padNap = 0.25; return; }   // the stick looks around, so it can't also walk the buttons
+  // On the map, Y goes between the buttons and a cursor
+  if (state === 'map' && map.canCursor) {
+    const on = document.activeElement === map.top; if (hit('map')) { if (on) $('mapEnd').getClientRects().length ? $('mapEnd').focus() : map.top.blur(); else { map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); } $('mapKeys').textContent = PADKEYS; padNap = 0.2; return; }
+    if (on) { $('mapKeys').textContent = PADKEYS; if (hit('a')) { map.tapCursor(); padNap = 0.2; } else if (hit('back')) { map.backCursor(); padNap = 0.2; } else if (pad.steer || pad.tilt) map.aimCursor(pad.steer * cursor.SPEED * dt, -pad.tilt * cursor.SPEED * dt); return; }
+  }
   const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', where: 'where', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', note: 'fieldnote', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
   else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'glass') glassLeave(); else if (state === 'log' || state === 'closet' || state === 'pair' || state === 'week' || state === 'views' || state === 'where' || state === 'drill') title(); else if (state === 'settings') setState(setFrom); else if (state === 'note') setState('over'); }
@@ -1060,6 +1067,7 @@ if (r) {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Slash', 'Quote', 'Backspace', 'Period'].includes(e.code) && state === 'play') e.preventDefault();
     if (e.repeat) return; keys.add(code); held.add(e.code); if (duo && e.code !== 'Escape' && code !== 'KeyP') return;
     if (state === 'settings') { setState(setFrom); return; }
+    if (state === 'map' && e.code.startsWith('Arrow')) { $('mapKeys').textContent = MAPKEYS; if (map.canCursor && !e.altKey && /^(BUTTON|BODY|A)$/.test(document.activeElement?.tagName)) { e.preventDefault(); map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); return; } }
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); }
     else if (e.code === 'Escape' && (state === 'pair' || state === 'week' || state === 'views' || state === 'where' || state === 'drill')) title();
     else if (e.code === 'Escape' && state === 'glass') { if ($('glEnd').hidden) glassDone(); else glassLeave(); }

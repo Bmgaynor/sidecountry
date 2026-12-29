@@ -17,6 +17,7 @@ import * as oldtrack from './oldtrack.js';
 import * as setskin from './setskin.js';
 import * as bearing from './bearing.js';
 import * as refix from './refix.js';
+import * as cursor from './cursor.js';
 import { STOP, TITLE, afterText, best, match, worth } from './standin.js';
 import { GUESS, NONE, brokeText, column, gaveWay, guessText, labels } from './layers.js';
 import { better, exposure, lookText } from './second.js';
@@ -46,7 +47,7 @@ export class PlanMap {
     $('stopUndo').onclick = () => { this.stop.pts.pop(); this.draw(); }; $('cloudGo').onclick = () => { this.cloud = this.cloudy ? null : this.seed; this.draw(); $(this.cloudy ? 'cloudList' : 'cloudGo').scrollIntoView({ block: 'nearest' }); }; $('mStop').onclick = () => this.setMode(this.mode === 'stop' ? 'look' : 'stop'); $('meetGo').onclick = () => this.betterMeet(); $('meetOut').onclick = () => { this.meets = this.meets.filter(q => q !== this.meetAt); this.meetAt = null; this.draw(); $('mStop').focus({ preventScroll: true }); }; $('meetOk').onclick = () => { this.meetAt = null; this.draw(); $('mStop').focus({ preventScroll: true }); };
     Object.assign($('longMin'), { min: howlong.LOW, max: howlong.HIGH, step: howlong.STEP, value: howlong.START }); const slide = (by = 0) => { const e = $('longMin'); if (by) e.value = +e.value + by; const t = howlong.span(+e.value); $('longNum').textContent = t; e.setAttribute('aria-valuetext', t); }; slide(); $('longMin').oninput = () => slide(); $('longLess').onclick = () => slide(-howlong.STEP); $('longMore').onclick = () => slide(howlong.STEP);
     const told = said => { this.guess = { seed: this.t.seed, said, was: howlong.total(this.upSaid) }; this.panel(); $('longSaid').hidden ? $('tLeave').focus({ preventScroll: true }) : $('longSaid').focus({ preventScroll: true }); $('times').scrollIntoView({ block: 'nearest' }); }; $('longGo').onclick = () => told(+$('longMin').value); $('longSkip').onclick = () => told(0);
-    $('mWind').onclick = () => this.openWhat(); $('whatDone').onclick = () => this.closeWhat(); this.wireDial($('whatDial')); this.wireBrush(this.top);
+    $('mWind').onclick = () => this.openWhat(); $('whatDone').onclick = () => this.closeWhat(); this.wireDial($('whatDial')); this.wireBrush(this.top); this.wireCursor(this.top);
     $('tintRub').onclick = () => { this.tint.rub = !this.tint.rub; this.tintPanel(); }; $('tintClear').onclick = () => { this.tint.cells.clear(); this.tint.rub = false; this.draw(); }; $('tintShade').onclick = () => { this.tint.shade = !this.tint.shade; this.tintPanel(); this.paint(); };
     $('mPhoto').onclick = () => { this.photo = !this.photo; $('mPhoto').setAttribute('aria-pressed', this.photo); this.paint(); };
     $('mUndo').onclick = () => { const a = this.drawing; if (a.length > 1) a.pop(); this.pick = null; this.draw(); };
@@ -62,7 +63,7 @@ export class PlanMap {
   open(t, you, past = null, blind = false) {
     this.blind = !!you && blind;
     if (this.t !== t) { if (this.seed !== t.seed) { this.guess = null; this.leave = SET_OFF; this.turn = 0; this.note = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
-    this.site = this.stop = this.what = this.fix = null; this.endTint(); this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you && !blind ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
+    this.site = this.stop = this.what = this.fix = null; this.endTint(); this.dropCursor(); this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you && !blind ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
     const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.${t.corn ? ` You drop in at ${clock(t.hour)}. East softens first, then south, then west.` : ''}${t.old ? ` ${weekday(t.old.day)}'s wind left some on ${compass(t.old.windFrom + 180)}-facing slopes too.` : ''}`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
     this.paint();
@@ -106,11 +107,37 @@ export class PlanMap {
   layText() { const { q, pts } = this.stop, n = pts.length; if (n < 2) return setskin.ASK.text; const a = pts[n - 2], b = pts[n - 1], rise = this.t.height(b.x, b.z) - this.t.height(a.x, a.z), deg = Math.round(Math.atan(rise / Math.hypot(b.x - a.x, b.z - a.z)) * 180 / Math.PI); return `That leg ${deg > 0 ? `climbs at about ${deg}°` : deg < 0 ? `drops at about ${-deg}°` : 'is flat'}. ${setskin.there(q, pts) ? 'You are at the top flag.' : 'Keep going to the top flag.'}`; }
   // Color in the wind side. One stretch of the run fills the map, with the wind on show and the slope color put away until you have painted
   openTint(t, q) {
-    this.open(t, null); this.tint = { q, cells: new Set(), said: null, rub: false, shade: false, ring: null }; const box = $('mapBox'); box.style.setProperty('--zoom', `${t.half * 200 / paint.WIDE}%`); box.classList.add('zoomed'); this.top.tabIndex = 0; $('mapWind').textContent = `Wind from the ${t.forecast().windFrom}.`; this.paint(); this.aimTint();
+    this.open(t, null); this.tint = { q, cells: new Set(), said: null, rub: false, shade: false, ring: null }; const box = $('mapBox'); box.style.setProperty('--zoom', `${t.half * 200 / paint.WIDE}%`); box.classList.add('zoomed'); $('mapWind').textContent = `Wind from the ${t.forecast().windFrom}.`; this.paint(); this.aimTint();
   }
   aimTint() { const { q } = this.tint, box = $('mapBox'); box.scrollLeft = (q.left + this.t.half) * this.k; box.scrollTop = Math.max(0, (q.from + q.to) / 2 * this.k - (box.clientHeight - this.lip) / 2); }
   get lip() { return innerWidth < 860 ? 18 : 0; }   // on a phone the panel's round corners sit over the foot of the map
-  endTint() { this.tint = null; const box = $('mapBox'); if (!box.classList.contains('zoomed')) return; box.classList.remove('zoomed', 'roam'); box.scrollLeft = 0; this.top.removeAttribute('tabindex'); }
+  // A cursor for the arrow keys and a controller. Enter or A taps, and Backspace takes the last point back
+  get canCursor() { return !!this.t && !!this.k && !this.tint && !this.what && !this.climbing && !this.hole && !this.noting; }
+  // The points in hand, and which way they go: down the map or up it
+  get hand() { const s = this.stop; return s ? s.lay ? { pts: s.pts, way: -1 } : null : this.you || this.site || this.idea ? null : this.mode === 'up' ? { pts: this.ups, way: -1 } : this.mode === 'draw' || this.mode === 'alt' ? { pts: this.drawing, way: 1 } : null; }
+  wireCursor(e) {
+    e.addEventListener('focus', () => { if (this.canCursor && e.matches(':focus-visible')) this.aimCursor(0, 0); }); e.addEventListener('blur', () => this.dropCursor()); e.addEventListener('pointerdown', () => this.dropCursor());
+    e.addEventListener('keydown', ev => {
+      if (!this.canCursor || ev.metaKey || ev.ctrlKey || ev.altKey) return; const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], n = ev.shiftKey ? cursor.LEAP : cursor.STEP;
+      if (d) this.aimCursor(d[0] * n, d[1] * n); else if (ev.key === 'Enter' || ev.key === ' ') { if (!ev.repeat) this.tapCursor(); } else if (ev.key === 'Backspace') this.backCursor(); else return; ev.preventDefault(); ev.stopPropagation();
+    });
+  }
+  dropCursor() { this.cur = null; clearTimeout(this.curSay); $('mapCur').hidden = $('mapKeys').hidden = true; }
+  aimCursor(dx, dz) {
+    const box = $('mapBox'), k = this.k, H = box.clientHeight - this.lip, s = this.stop; if (this.cur) this.cur = cursor.move(this.t, this.cur, dx, dz); else { const h = this.hand, mid = s?.q?.pts ? s.q.pts[Math.floor(s.q.pts.length / 2)] : this.fix?.all[0] || this.pick || { x: (box.scrollLeft + box.clientWidth / 2) / k - this.t.half, z: (box.scrollTop + H / 2) / k }; this.cur = cursor.begin(this.t, h?.pts.at(-1), h?.way || 0, mid); }
+    if (s?.lay && s.q) this.cur.x = Math.max(s.q.left + 4, Math.min(s.q.left + setskin.WIDE - 4, this.cur.x));
+    const c = $('mapCur'), x = (this.cur.x + this.t.half) * k, y = this.cur.z * k, M = Math.min(70, H / 4); c.hidden = $('mapKeys').hidden = false; c.style.transform = `translate(${x}px,${y}px)`; if (y < box.scrollTop + M) box.scrollTop = Math.max(0, y - M); else if (y > box.scrollTop + H - M) box.scrollTop = y - H + M; this.tellCursor();
+  }
+  // Read out once it stops moving
+  tellCursor(first = '') {
+    clearTimeout(this.curSay); this.curSay = setTimeout(() => { if (!this.cur) return; const p = this.cur, s = this.stop, near = this.fix?.all.find(q => Math.hypot(q.x - p.x, q.z - p.z) * this.k < 34), t = `${first}${cursor.read(this.t, p, { last: this.hand?.pts.at(-1), goal: s?.lay ? s.q?.b : null, spare: !!s?.lay, name: near?.name })}`; $('mapSay').textContent = $('mapSay').textContent === t ? `${t}\u00a0` : t; }, 260);
+  }
+  tapCursor() {
+    if (!this.cur) { this.aimCursor(0, 0); return; } const was = this.hand?.pts.length; this.tap(this.cur.x, this.cur.z); const h = this.hand, n = h?.pts.length; if (!h) return; if (n === was) return; const l = h.pts.at(-1); this.cur = { x: l.x, z: l.z }; this.aimCursor(0, 0);
+    const end = this.stop ? setskin.there(this.stop.q, h.pts) : h.way < 0 ? reached(h.pts) : l.z >= this.t.length - 1; this.tellCursor(`Point ${n - 1} is down.${end ? ` That's the ${h.way < 0 ? 'top' : 'bottom'}.` : ''} `);
+  }
+  backCursor() { const b = $(this.stop?.lay ? 'stopUndo' : 'mUndo'); if (b.disabled || !b.getClientRects().length) return; b.click(); this.tellCursor('Last point taken back. '); }
+  endTint() { this.tint = null; const box = $('mapBox'); if (!box.classList.contains('zoomed')) return; box.classList.remove('zoomed', 'roam'); box.scrollLeft = 0; }
   tintSaid(v) { Object.assign(this.tint, { said: v, ring: null, rub: false }); this.draw(); this.aimTint(); }   // the panel grew, so put the stretch back in the middle
   wireBrush(e) {
     let on = null, last = null, due = 0; const soon = () => { due ||= requestAnimationFrame(() => { due = 0; if (this.tint) this.draw(); }); }, live = () => this.tint?.q && !this.tint.said, at = ev => { const b = e.getBoundingClientRect(); return { x: (ev.clientX - b.left) / this.k - this.t.half, z: (ev.clientY - b.top) / this.k }; }, dab = p => { if (paint.stroke(this.tint.q, this.tint.cells, last || p, p, this.tint.rub)) soon(); last = p; };

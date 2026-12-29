@@ -90,10 +90,12 @@
 </main>
 
 <section id="map" aria-label="Map">
-  <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" aria-label="Topographic map. Tap to read a slope."></canvas></div>
+  <div id="mapBox"><canvas id="mapBase"></canvas><canvas id="mapTop" tabindex="0" role="application" aria-label="Topographic map. Arrow keys move a cursor, and Shift goes further. Enter taps. Backspace takes the last point back."></canvas><i id="mapCur" hidden></i></div>
+  <p id="mapKeys" hidden>Arrow keys move the cursor, Shift goes further. Enter taps, Backspace takes the last point back.</p>
   <div id="mapSide">
     <div class="mapTools"><div><button id="mLook" type="button" aria-pressed="true">Look</button><button id="mUp" type="button" aria-pressed="false">Way up</button><button id="mDraw" type="button" aria-pressed="false">Way down</button><button id="mAlt" type="button" aria-pressed="false" hidden>Plan B</button></div><div id="mActs"><button id="mStop" type="button" aria-pressed="false" hidden>Plan stops</button><button id="mAuto" type="button" hidden>Suggest a track</button><button id="mUndo" type="button">Undo</button><button id="mShade" type="button" aria-pressed="true">Slope color</button><button id="mPhoto" type="button" aria-pressed="false">Photo</button><button id="mGlass" type="button">Binoculars</button><button id="mWind" type="button">Turn the wind</button><button id="mPit" type="button">Dig a pit</button><button id="mGpx" type="button">Open GPX</button><input id="gpxFile" type="file" hidden></div></div>
     <div class="key"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><i>40 ft lines</i><i class="ring">Safe spot</i><svg id="north" viewBox="0 0 24 30" width="24" height="30" aria-label="North"><path d="M12 1l6 12h-4v8h-4v-8H6z" fill="currentColor"/><text x="12" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg></div>
+    <p id="mapSay" role="status"></p>
     <p id="mapWind"></p>
     <p id="spot" role="status"></p>
     <div id="past" hidden><h3 id="pastTitle"></h3><p id="pastText" role="status"></p><button id="pastGo" type="button">Plan a better line</button></div>

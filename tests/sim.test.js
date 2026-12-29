@@ -1105,3 +1105,9 @@ test('where am I: a few places that fit, new bearings from the one you pick, and
   assert.ok(n >= lines.length * 0.7 && many >= n * 0.7, `${many} of ${n} had more than one place`);
   assert.equal(R.said([], 'road'), null); assert.equal(R.said([{ back: true, mins: 20 }], 'buried'), null); const bad = R.said([{ right: true, off: 0 }, { right: false, off: 120 }], 'road'); assert.equal(bad.good, false); assert.match(bad.text, /right once\. The worst miss was 390 ft/); assert.match(R.said([{ right: true, off: 0 }], 'road').text, /had it right/); assert.match(R.said([{ back: true, mins: 25 }], 'road').text, /25 minutes/);
 });
+test('a cursor on the map stays on it, reads the lines, and never says what is suspect', async () => {
+  const C = await import('../js/cursor.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, l = load('lines.json')[0], t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(load('snotel-791.json').days, '2026-02-15'), bin(l.id + '.trees'));
+  const a = C.begin(t, { x: 0, z: 22 }, 1, null); assert.deepEqual(a, { x: 0, z: 52 }); assert.equal(C.begin(t, { x: 0, z: t.length }, -1, null).z, t.length - 30); let p = a; for (let i = 0; i < 400; i++) p = C.move(t, p, C.LEAP, C.LEAP); assert.ok(p.x < t.half && p.z === t.length);
+  let n = 0; for (let x = -t.half + 20; x < t.half; x += 40) for (let z = 20; z < t.length; z += 40) { const s = C.read(t, { x, z }, { last: { x: 0, z: 22 } }); assert.match(s, /^[\d,]+ ft\. \d+°, facing (north|south)?(east|west)?/); assert.doesNotMatch(s, /suspect|safe|loaded|NaN|undefined/); n++; } assert.ok(n > 50);
+  const spare = C.read(t, a, { spare: true, goal: { x: 0, z: 22 }, name: 'B' }); assert.match(spare, /^B\. .*to the top flag\.$/); assert.doesNotMatch(spare, /°/);
+});
