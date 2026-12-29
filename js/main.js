@@ -84,9 +84,11 @@ const iso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.
 const code = location.hash.match(/^#call=(.+)$/)?.[1]; let dare = null, refused = ''; const daring = () => !!dare && st.on && st.day === dare.day;
 async function loadStevens() {
   const get = async (u, k = 'json') => { const q = await fetch(u); if (!q.ok) throw new Error(u); return q[k](); };
+  // One download per run, however many ask for it. The run on the link starts right away, beside the snow records
+  const busy = {}; st.fetch = id => (st.grids[id] ? Promise.resolve() : busy[id] ||= Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]).then(([g, t]) => { st.trees[id] = t; st.grids[id] = new Uint16Array(g); }).finally(() => { delete busy[id]; }));
+  if (!code && /^[a-z-]{3,24}$/.test(st.line)) st.fetch(st.line).catch(() => { /* asked for again below, where a miss is handled */ });
   const [lines, runs, snow, nws, obs] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} })), get('data/obs-stevens.json').catch(() => ({ days: {} }))]);
   st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.peaks = Object.fromEntries(runs.mountains.map(m => [m.id, m.name])); st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
-  st.fetch = async id => { if (st.grids[id]) return; const [g, t] = await Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]); st.trees[id] = t; st.grids[id] = new Uint16Array(g); };
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (code) { dare = openDare(code, lines.map(l => l.id), st.list); if (dare) Object.assign(st, { on: true, line: dare.line, day: dare.day, hour: 0 }); }
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;

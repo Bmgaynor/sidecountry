@@ -19,6 +19,16 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T11:23:00Z",
+      "version": "0.92",
+      "title": "Maps for a phone on its side",
+      "done": [
+        "Turn your phone sideways on the plan map and the map fills one half, with the tools beside it. It used to be a thin strip",
+        "The drills that use the map get the same room",
+        "The game opens a little quicker on a slow connection, because it asks for everything at once"
+      ]
+    },
+    {
       "time": "2026-12-29T10:58:00Z",
       "version": "0.91",
       "title": "One run, three days",

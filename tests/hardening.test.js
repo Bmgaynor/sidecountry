@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { Terrain } from '../js/terrain.js';
 import { STOCK } from '../js/skier.js';
 import { walk } from '../js/plan.js';
@@ -373,3 +374,10 @@ test('parseGpx handles self-closing <name /> and <extensions>, and avoids ReDoS 
   assert.ok(elapsed < 500, `parseGpx took ${elapsed.toFixed(1)} ms on pathological inputs`);
 });
 
+
+test('the page asks for every script the game needs up front, and for nothing it does not', () => {
+  const at = f => new URL('../' + f, import.meta.url), seen = new Set(), todo = ['js/main.js'];
+  while (todo.length) { const f = todo.shift(); if (seen.has(f)) continue; seen.add(f); for (const m of readFileSync(at(f), 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"\n]*?from\s*['"](\.[^'"]+)['"]/g)) todo.push(new URL(m[1], 'http://x/' + f).pathname.slice(1)); }
+  const html = readFileSync(at('index.html'), 'utf8'), asked = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]); assert.deepEqual([...asked].sort(), [...seen].sort(), 'add new scripts to the modulepreload list in index.html');
+  const data = [...html.matchAll(/rel="preload" as="fetch" crossorigin href="([^"]+)"/g)].map(m => m[1]), main = readFileSync(at('js/main.js'), 'utf8'); assert.equal(data.length, 5); for (const f of data) assert.ok(existsSync(at(f)) && main.includes(`get('${f}')`), f);
+});

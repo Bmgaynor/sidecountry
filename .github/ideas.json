@@ -368,5 +368,15 @@
   "title": "One run, three kinds of day",
   "body": "Draw a line down the same run for three real past mornings: a storm day, a windy day after new snow, and a spring corn day. At the end, see the three lines on one map with what the map said about each, and whether your line changed when the snow did. Judged from the map and the wind side only, never on luck, and no line ever reads as safe. Builds on js/week.js and js/planmap.js.",
   "label": "idea"
+ },
+ {
+  "title": "Say it over the radio",
+  "body": "A short drill on talking to your partner. You are at a stop on a real run and can see something they can't: a drift lip, a cliff below, tracks coming in from the side. Pick what to say first from three or four short messages, then see what Robin would do with each one. Marked on whether the message says where, what and what to do, never on luck. The signs are made up and say so, and the end links to a real class. Builds on js/topcheck.js and js/glass.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Pack for the day",
+  "body": "Before you leave the car, choose what goes in the pack for that morning: skins, spare layers, headlamp, map and compass, repair kit, food and water. Each has a weight and a reason, and the brief says which matter today (cloud on the run, a late start, a cold wind). What you left behind can cost minutes on the clock and nothing else. Beacon, shovel and probe are always in, and nobody can take them out. Builds on js/change.js and js/daylight.js.",
+  "label": "idea"
  }
 ]
