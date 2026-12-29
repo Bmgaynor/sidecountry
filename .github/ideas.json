@@ -428,5 +428,15 @@
   "title": "Count heads",
   "body": "A new quick drill. You're at the stop you agreed on, and your partner isn't. You know when they dropped in, what the line is and what you last saw. Wait, call on the radio, move to where you can see, or start back up? Each round has a real run, a clock and one thing on the map that decides it. Usually it's a lost ski or a wrong turn. Nobody is ever hurt or buried, there are no jokes, and it ends on a link to a real class. Builds on js/radio.js and js/meet.js.",
   "label": "idea"
+ },
+ {
+  "title": "A morning talk of your own",
+  "body": "Bring the morning talk drill into a real day. After you've drawn your line, you can tell Robin the three things that matter about today, picked from true lines about that morning and your own plan. On the climb, Robin brings one of them back up when it counts. At the end, a card shows which of the three you met out there and what nobody mentioned. It never costs time or points, and says nothing when someone was caught or buried. Builds on js/briefing.js and js/drivehome.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Two doors on the start screen",
+  "body": "The start screen has grown long on a phone: today's day, the brief, six ways to play, sixteen drills. Split it into two tabs, Ski a day and Practice, with Plan a line still in reach at the bottom of the first. The one drill worth doing next stays visible on both. Nothing is removed, links from elsewhere open the right tab, and a first-time player only sees the first one until they've finished a day.",
+  "label": "idea"
  }
 ]

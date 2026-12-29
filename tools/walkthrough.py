@@ -622,6 +622,13 @@ async def main():
                 else: await pg.click('#mxLeave')
                 check(await pg.evaluate("__game.state==='title'&&!__game.bag") and 'out of 10' in await pg.inner_text('#mixGoBest'), 'and home')
             await pg.click('#mixGo'); await pg.wait_for_timeout(100); await pg.keyboard.press('Escape'); check(await pg.evaluate("__game.state==='title'&&!__game.bag"), 'Escape puts the bag down'); await pg.evaluate("ks=>{delete window.__bag;for(const k of Object.keys(localStorage))if(/\\.(misses|mixed)$/.test(k))localStorage.removeItem(k);for(const [k,v] of JSON.parse(ks))localStorage[k]=v}", keep); await pg.locator('#mixGo').scroll_into_view_if_needed(); await pg.screenshot(path=f'{OUT}/walk_{size}_mixgo.png')
+            # The drills fold up under their headings on a phone, and never on a computer
+            await pg.evaluate("window.__fold=true;__game.title()"); up = "[...document.querySelectorAll('#drills>:not(h4)')].filter(e=>e.getClientRects().length).length"; every = await pg.locator('#drills>:not(h4)').count(); n = await pg.evaluate(up); nxt = await pg.locator('#drills [data-next]').count()
+            if size == 'phone':
+                check(n == nxt and await pg.locator('#drills h4 button[aria-expanded=false]').count() == 3 and await fits(), f'three headings, {n} drill showing'); await pg.locator('#mixGo').scroll_into_view_if_needed(); await pg.screenshot(path=f'{OUT}/walk_{size}_folds.png'); b = pg.locator('#drills h4 button').nth(1); await b.click(); check(await pg.evaluate(up) >= 4 and await b.get_attribute('aria-expanded') == 'true', 'one tap opens a heading'); await pg.screenshot(path=f'{OUT}/walk_{size}_folds2.png')
+                await pg.click('#eyeGo'); await pg.keyboard.press('Escape'); check(await pg.is_visible('#eyeGo'), 'and it stays open when you come back'); await pg.locator('#drills h4 button').nth(1).click(); check(await pg.evaluate(up) == nxt, 'another puts it away')
+            else: check(n == every and not await pg.locator('#drills h4 button').count(), 'all of them out on a computer')
+            await pg.evaluate('window.__fold=false;__game.title()'); check(await pg.evaluate(up) == every and await pg.locator('#drills h4').first.inner_text() == 'Read the snow', 'and all of them again')
             # Say it over the radio: what you see from your stop, four ways to say it, and where each one sends Robin
             await pg.click('#radioGo')
             for i in range(5):
