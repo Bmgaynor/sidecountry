@@ -12,6 +12,8 @@ export const SKILLS = {
   shape: { name: 'Matching the shape of the ground', drill: 'where', tip: 'The shape of the ground is what gets past you most. Lines that bend uphill are a gully, downhill a ridge.' },
   signal: { name: 'Catching what matters in a forecast', drill: 'marks', tip: 'The lines that matter in a forecast slip past you most. Look for inches, wind speed, and a snow or freezing level that climbs.' },
   noise: { name: 'Skipping what does not', drill: 'marks', tip: 'You mark a lot in a forecast. Sky, fog and small amounts can stay blank.' },
+  word: { name: 'Saying where, what and what to do', drill: 'radio', tip: 'Your radio calls leave something out. Say where it is, what it is, and what to do about it.' },
+  theirs: { name: "Left and right from your partner's side", drill: 'radio', tip: 'Left and right get swapped on the radio. Your partner faces you, so say it from their side.' },
   height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
 };
 const extra = (v, k) => v.why[k] > v.all * 0.2;
@@ -23,6 +25,7 @@ export const DRILLS = {
   stops: { name: 'Where would you stop?', of: ['reach', 'sight'], missed: { reach: v => v.hit || v.over, sight: v => v.sight === 'no' || v.close === 'no' } },
   setskin: { name: 'Set a good skin track', of: ['reach', 'track'], missed: { reach: v => v.flags.under, track: v => v.flags.steep || v.flags.many || v.flags.late } },
   marks: { name: 'Mark up the forecast', of: ['signal', 'noise'], missed: { signal: v => v.hit < v.of * 0.75, noise: v => v.over > 1 } },
+  radio: { name: 'Say it over the radio', of: ['word', 'theirs'], missed: { word: v => v.points < 2 && !v.mirror, theirs: v => !!v.mirror } },
   views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
   where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },
 };

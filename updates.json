@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T13:00:00Z",
+      "version": "0.93",
+      "title": "Say it over the radio",
+      "done": [
+        "New drill: you've skied down first, and you can see something Robin can't. Pick what to say from four messages",
+        "A cliff, a drift lip, slide debris or two skiers cutting in, seen from a real spot on a real run",
+        "A good call says where, what and what to do. Robin faces you, so watch your left and right",
+        "Then tap any message to see on the map where it would have sent Robin",
+        "The season log now says if your radio calls leave things out or swap sides"
+      ]
+    },
+    {
       "time": "2026-12-29T11:23:00Z",
       "version": "0.92",
       "title": "Maps for a phone on its side",

@@ -6,7 +6,7 @@ const DEG = 180 / Math.PI, HALF = WIDE / 2 / DEG, AHEAD = 80, BEAR = [-32, -24, 
 const mix = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const deal = (runs, r = Math.random) => { let ids = []; return runs.length ? Array.from({ length: ROUNDS }, () => { if (!ids.length) ids = mix(runs, r); return ids.pop(); }) : null; };
 const on = (t, x, z, m = 0) => Math.abs(x) <= t.half - m && z >= m && z <= t.length - m, from = (v, bear, d) => ({ x: v.x + Math.sin(v.yaw + bear / DEG) * d, z: v.z + Math.cos(v.yaw + bear / DEG) * d });
-const near = (t, x, z, r) => { const T = v => Math.floor(v / 48); for (let i = T(x - r); i <= T(x + r); i++) for (let j = T(z - r); j <= T(z + r); j++) for (const k of t.tile(i, j)) if (Math.hypot(k.x - x, k.z - z) < r) return true; return false; };
+export const near = (t, x, z, r) => { const T = v => Math.floor(v / 48); for (let i = T(x - r); i <= T(x + r); i++) for (let j = T(z - r); j <= T(z + r); j++) for (const k of t.tile(i, j)) if (Math.hypot(k.x - x, k.z - z) < r) return true; return false; };
 // How far you can see along a bearing before a tree is in the way
 function reach(t, v, bear, far) { for (let d = 6; d < far; d += 4) { const p = from(v, bear, d); if (near(t, p.x, p.z, 1.6)) return d; } return far; }
 const seen = (t, v, x, z) => { const a = t.height(v.x, v.z) + EYE, b = t.height(x, z) + 1.5, d = Math.hypot(x - v.x, z - v.z); for (let s = 5; s < d - 4; s += 6) { const f = s / d; if (t.height(v.x + (x - v.x) * f, v.z + (z - v.z) * f) > a + (b - a) * f) return false; } return true; };
