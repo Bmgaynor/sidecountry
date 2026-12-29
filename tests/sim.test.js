@@ -1125,6 +1125,11 @@ test('a stranger\'s trip report: what was seen lately on your side counts, opini
   assert.match(S.endSay(Array(4).fill(v(1, 0, 0))).text, /somebody saw/); assert.match(S.endSay(Array(4).fill(v(3, 2, 0))).text, /opinion/); assert.match(S.endSay(Array(4).fill(v(3, 0, 2))).text, /how old/); assert.match(S.endSay([v(3, 0, 0)]).text, /^1 point out/);
   assert.deepEqual(S.add(S.parse('[3,9,"x",8]'), 4), [3, 8, 4]); assert.deepEqual(S.parse('{'), []); assert.match(S.tallyText([3, 7]), /Best of 2 sets: 7 out of 8/);
 });
+test('every drill has its button on the start screen, under a heading', async () => {
+  const M = await import('../js/misses.js'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), box = html.slice(html.indexOf('<div id="drills"'), html.indexOf('beacon/index.html"><b>')), keys = [...main.match(/drillKeys = \[(.+)\];/)[1].matchAll(/\['(\w+)', '(\w+)'/g)];
+  assert.deepEqual(keys.map(k => k[2]).sort(), Object.keys(M.DRILLS).sort()); assert.deepEqual(keys.map(k => k[1]).sort(), [...box.matchAll(/button id="(\w+)"/g)].map(m => m[1]).sort()); assert.ok(box.indexOf('<h4>') < box.indexOf('<button'));
+  const file = new RegExp(main.match(/const FILE = \/(.+)\/;/)[1]); for (const k of keys) assert.ok(file.test(k[2]), `${k[2]} comes back from a backup`);
+});
 test('turn around here: moments the map really shows, turning around always counts, and pushing on into trouble never does', async () => {
   const K = await import('../js/turnback.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, lines = load('lines.json'), got = {}; let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
   for (const d of ['2025-12-26', '2024-11-20']) for (const l of lines) {

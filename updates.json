@@ -19,6 +19,16 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T15:37:00Z",
+      "version": "0.97",
+      "title": "Drills, sorted",
+      "done": [
+        "The quick drills now sit under three headings: read the snow, read the map, and look after each other",
+        "The drill worth doing next is outlined, once you've answered a few questions",
+        "Turn around here? gets to each spot sooner"
+      ]
+    },
+    {
       "time": "2026-12-29T15:06:00Z",
       "version": "0.96",
       "title": "Turn around here?",
