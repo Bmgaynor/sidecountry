@@ -32,7 +32,7 @@ export function slackSay(note) {
 }
 // The hour you really got to the car. `c` is what the climb left behind
 export function backAt(c, how, falls = 0) {
-  const stops = (c.met?.length || 0) * STOP + falls * FALL, w = c.walked || []; let h = c.day.car; if (how === 'turned') h = c.top + (c.gear?.top || 0) / 60 + downHours(w.length ? Math.max(0, w[w.length - 1].h - w[0].h) : 0, c.miles || 0); return { stops, hour: upTo5(h + stops / 60) };
+  const stops = (c.met?.length || 0) * STOP + falls * FALL + (c.extra || 0), w = c.walked || []; let h = c.day.car; if (how === 'turned') h = c.top + (c.gear?.top || 0) / 60 + downHours(w.length ? Math.max(0, w[w.length - 1].h - w[0].h) : 0, c.miles || 0); return { stops, hour: upTo5(h + stops / 60) };
 }
 // How much of a run stayed close to a line
 export function share(trail, line) {

@@ -40,11 +40,15 @@ export const legWarn = q => (q.suspect > 20 ? `Crosses ${feet(q.suspect)} of sus
 export const ASK = 'It looks like cloud down on the run this morning. The game thins it out so you can see. Leave it thick, and you ski by compass and altimeter.';
 export const PLAN = 'Each leg is a compass bearing and the altitude where the next one starts. In the cloud there are no wands on your line, and the map cannot show where you are.';
 export const REAL = 'Game practice, not navigation training. In real life, a whiteout is a good reason to turn around.';
+export const altitude = (t, p) => elevation(t, p.x, p.z);
 export const turnText = q => `Now ${degrees(q.deg)}, ${point(q.deg)}`;
-// How close you stayed to each leg. Null when someone was caught or buried, or there is too little to go on
-export function judge(t, list, trail, how) {
-  if (how !== 'road' || !list?.length || trail.length < 8) return null; const nav = new Nav(t, list), got = list.map(() => ({ n: 0, d: 0, s: 0 }));
-  for (const p of trail) { nav.step(p, 0, 0); const o = offLeg(nav.leg, p), g = got[nav.at]; g.n++; g.d += o.d; g.s += o.d * o.side; }
+// How close you stayed to each leg. Null when someone was caught or buried, or there is too little to go on. `past` is the bearings you gave up on when you stopped to work out where you were, as { legs, from, to, next }: places in the trail
+export function judge(t, last, trail, how, past = []) {
+  if (how !== 'road' || !last?.length || trail.length < 8) return null; const list = [], got = [];
+  for (const o of [...past, { legs: last, from: past.at(-1)?.next || 0, to: trail.length }]) {
+    const nav = new Nav(t, o.legs), all = o.legs.map(() => ({ n: 0, d: 0, s: 0 })); for (const p of trail.slice(o.from, o.to)) { nav.step(p, 0, 0); const m = offLeg(nav.leg, p), g = all[nav.at]; g.n++; g.d += m.d; g.s += m.d * m.side; }
+    o.legs.forEach((q, i) => { if (o.legs === last || all[i].n >= 3) { list.push(q); got.push(all[i]); } });
+  }
   const rows = list.map((q, i) => { const g = got[i]; if (g.n < 3) return { n: i + 1, off: null, good: null, text: `${degrees(q.deg)}: over before you knew it` }; const off = g.d / g.n, side = Math.abs(g.s / g.n) > off * 0.5 ? g.s > 0 ? 'right' : 'left' : ''; return { n: i + 1, off, side, good: off <= HELD ? true : off <= CLOSE ? null : false, text: `${degrees(q.deg)}: ${feet(off)} off on average${side && off > HELD ? `, to the ${side}` : ''}` }; });
   const real = rows.filter(r => r.off != null); if (!real.length) return null; const held = real.filter(r => r.good).length, lost = real.filter(r => r.good === false), mean = real.reduce((s, r) => s + r.off, 0) / real.length, first = lost[0], good = !lost.length && mean <= HELD * 1.2 ? true : lost.length * 2 > real.length ? false : null;
   // Did the slope pull you off it? The fall line across the leg, on the side you drifted to

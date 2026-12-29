@@ -1,0 +1,43 @@
+// What the drills say: the reasons behind every answer in the drills, added up, and the one drill worth doing next. Pure.
+// From the player's own answers only, kept on this device. This is practice, never a measure of real skill, and the page must say so.
+export const KEEP = 40, ENOUGH = 5;   // answers kept for each drill, so old habits fade out, and answers before there is anything to say
+// What a drill can teach, the drill that works on it most directly, and what to try
+export const SKILLS = {
+  angle: { name: 'Judging how steep it is', drill: 'steep', tip: 'Steepness is what gets past you most.' },
+  wind: { name: 'Finding the loaded side', drill: 'drill', tip: 'The wind side is what gets past you most. Snow ends up on the side facing away from the wind.' },
+  reach: { name: 'Seeing what a slide could reach', drill: 'stops', tip: 'You often end up where a slide could run. Look above you and to both sides, not just under your feet.' },
+  sight: { name: 'Staying in sight, close enough to help', drill: 'stops', tip: 'You keep losing sight of your partner. Pick a spot that looks back up the line.' },
+  track: { name: 'A track that is easy to climb', drill: 'setskin', tip: 'Your skin tracks work too hard. Cross the lines on the map at a slant, in long legs.' },
+  way: { name: 'Telling up from down on a map', drill: 'views', tip: 'Up and down get mixed up on the map. Read the heights on two thick lines first.' },
+  shape: { name: 'Matching the shape of the ground', drill: 'where', tip: 'The shape of the ground is what gets past you most. Lines that bend uphill are a gully, downhill a ridge.' },
+  height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
+};
+const extra = (v, k) => v.why[k] > v.all * 0.2;
+// Each drill: what it is called, what one answer can show, and what went wrong in it
+export const DRILLS = {
+  drill: { name: 'Which way did it blow?', of: ['wind'], missed: { wind: v => v.wind === 'no' || v.load === 'no' } },
+  steep: { name: 'How steep is it?', of: ['angle'], missed: { angle: v => !v.right || Math.abs(v.off) > 7 } },
+  paint: { name: 'Color in the wind side', of: ['angle', 'wind'], missed: { angle: v => extra(v, 'gentle'), wind: v => v.part < 0.6 || extra(v, 'wind') } },
+  stops: { name: 'Where would you stop?', of: ['reach', 'sight'], missed: { reach: v => v.hit || v.over, sight: v => v.sight === 'no' || v.close === 'no' } },
+  setskin: { name: 'Set a good skin track', of: ['reach', 'track'], missed: { reach: v => v.flags.under, track: v => v.flags.steep || v.flags.many || v.flags.late } },
+  views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
+  where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },
+};
+// What one answer missed, from what the drill's own judge said about it
+export const reasons = (k, v) => DRILLS[k].of.filter(s => DRILLS[k].missed[s](v));
+// { drill: [[skills missed], ...] }, oldest first. It can come from a backup file, so anything odd is left out
+export function parse(s) {
+  let o = null; try { o = JSON.parse(s); } catch { /* nothing kept yet */ } const out = {};
+  for (const k of Object.keys(DRILLS)) { const a = o && typeof o === 'object' && Object.hasOwn(o, k) && Array.isArray(o[k]) ? o[k].filter(Array.isArray).slice(-KEEP).map(m => DRILLS[k].of.filter(q => m.includes(q))) : []; if (a.length) out[k] = a; } return out;
+}
+export const add = (all, k, v) => ({ ...all, [k]: [...(all[k] || []), reasons(k, v)].slice(-KEEP) });
+const times = (n, one) => `${n} ${n === 1 ? one : one + 's'}`;
+// Everything added up. Null before the first answer
+export function tally(all) {
+  const did = Object.keys(DRILLS).filter(k => all[k]?.length), n = did.reduce((s, k) => s + all[k].length, 0); if (!n) return null;
+  const skills = Object.entries(SKILLS).map(([k, s]) => { const a = did.filter(d => DRILLS[d].of.includes(k)).flatMap(d => all[d]), bad = a.filter(m => m.includes(k)).length; return { skill: k, name: s.name, n: a.length, got: a.length - bad, bad, rate: a.length ? bad / a.length : 0 }; }).filter(s => s.n).sort((a, b) => b.rate - a.rate || b.n - a.n);
+  const worst = n >= ENOUGH ? skills.find(s => s.bad >= 2 && s.rate >= 0.3) : null, fresh = Object.keys(DRILLS).find(k => !did.includes(k)), early = n < ENOUGH;
+  const next = early ? did[0] : worst ? SKILLS[worst.skill].drill : fresh || did.reduce((a, b) => (all[b].length < all[a].length ? b : a));
+  const tip = early ? `Answer ${times(ENOUGH - n, 'more question')} and the game will say what stands out.` : worst ? SKILLS[worst.skill].tip : fresh ? 'Nothing stands out so far. Try a drill you have not done yet.' : 'Nothing stands out. Go back to the one you have done least.';
+  return { n, skills, early, worst: worst?.skill || '', next, nextName: DRILLS[next].name, tip, text: `${times(n, 'answer')} in ${times(did.length, 'drill')}.` };
+}

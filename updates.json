@@ -19,6 +19,30 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T07:06:00Z",
+      "version": "0.86",
+      "title": "Where am I?",
+      "done": [
+        "Lost your line in the cloud? Stop and tap Where am I?",
+        "You get your altitude, how the slope feels and roughly which way you've come. The map marks up to four places that could fit",
+        "Pick one and your bearings start again from there. Pick wrong, and they start from the wrong place",
+        "Or go back up your own tracks to the last flag you saw, or the top. It costs time and the points you made since",
+        "The end of the day says whether you had it right"
+      ]
+    },
+    {
+      "time": "2026-12-29T07:05:00Z",
+      "version": "0.85",
+      "title": "What the drills say",
+      "done": [
+        "The season log now adds up why your drill answers went wrong, not just your best scores",
+        "It picks one drill to do next, and starts it with one tap. The start screen names it too",
+        "Only your recent answers count, so old habits fade",
+        "It stays on your device, and it's practice, not a measure of real skill",
+        "Fixed: loading a backup left out your scores from Set a good skin track"
+      ]
+    },
+    {
       "time": "2026-12-29T05:57:00Z",
       "version": "0.84",
       "title": "Set a good skin track",

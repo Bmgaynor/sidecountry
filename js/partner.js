@@ -13,6 +13,8 @@ export class Partner {
   // Planned stops: Robin holds at the top or beside you until you reach the next one
   hold() { this.waiting = true; this.pull = this.v = 0; this.from = { ...this.p }; }
   release() { if (Math.hypot(this.from.x - this.sim.p.x, this.from.z - this.sim.p.z) >= 60) this.solo++; this.waiting = false; this.rush = Math.max(19, Math.min(40, (this.path[this.path.length - 1].s - this.at) / 6)); }   // a long pitch goes quicker, so you aren't left standing
+  // You both went back up your track: start again from there
+  regroup(p, heading) { this.path = [{ x: p.x, z: p.z, s: 0 }]; this.at = this.v = this.steer = this.pull = this.rush = 0; this.heading = heading; if (!this.waiting) this.p = this.spotOn(p.x + Math.cos(heading) * 2.6, p.z - Math.sin(heading) * 2.6); }
   // You are out of the way: Robin's turn. True when you really skied that stretch one at a time.
   call() { if (!this.waiting) return false; const far = Math.hypot(this.from.x - this.sim.p.x, this.from.z - this.sim.p.z); if (far < 60) return false; this.waiting = false; this.solo++; return true; }
   step(dt) {
