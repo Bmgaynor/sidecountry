@@ -1,7 +1,7 @@
 // The rest of the day: the climb, what you notice on it, and how good the calls were. Pure.
 import { rng } from './terrain.js';
 import { spot, walk } from './plan.js';
-import { plan as breaking } from './trail.js';
+import { packed as onTrack, plan as breaking } from './trail.js';
 const FT = 3.2808;
 
 // Follow the fall line uphill from a point: is there a slope above that could reach you?
@@ -24,7 +24,7 @@ export function addUp(t, pts, x, z) {
 }
 export const reached = pts => pts.length > 1 && Math.hypot(pts[pts.length - 1].x, pts[pts.length - 1].z - 6) < 1;
 
-// pace: over 1 for a heavy setup, under 1 for a light one. snow: { inches, crew }, when there is trail to break (trail.js)
+// pace: over 1 for a heavy setup, under 1 for a light one. snow: { inches, crew, old }, when there is trail to break (trail.js), and the old skin track if there is one (oldtrack.js)
 export function analyseUp(t, pts, pace = 1, snow = null) {
   const s = walk(pts, 12).map(p => ({ ...spot(t, p.x, p.z), ...pick(above(t, p.x, p.z)), h: t.height(p.x, p.z) })); let len = 0, gain = 0, exposed = 0, grade = 0; const steep = [];
   for (let i = 1; i < s.length; i++) {
@@ -33,17 +33,18 @@ export function analyseUp(t, pts, pace = 1, snow = null) {
   }
   const miles = t.meta?.walk || 0;
   // The usual touring rule of thumb: 4 km an hour, plus an hour for every 400 m climbed. Kick turns on steep track cost extra.
-  const move = (len / 4000 + gain / 400 + steep.length * 12 / 900) * pace, trail = snow && breaking(move, len, snow.inches, snow.crew), hours = miles * 1.609 / 4 + move + (trail ? trail.extra : 0);
-  return { samples: s, length: len, gain, exposed, grade, tooSteep: steep.length * 12, steepAt: steep, trail, hours, done: reached(pts) };
+  const packed = snow?.old ? onTrack(s, snow.old) : null, easy = packed ? packed.filter(Boolean).length / packed.length * len : 0, move = (len / 4000 + gain / 400 + steep.length * 12 / 900) * pace, trail = snow && breaking(move, len, snow.inches, snow.crew, easy), hours = miles * 1.609 / 4 + move + (trail ? trail.extra : 0);
+  return { samples: s, length: len, gain, exposed, grade, tooSteep: steep.length * 12, steepAt: steep, trail, packed, hours, done: reached(pts) };
 }
 const pick = ({ exposed, load, x, z }) => ({ exposed, overload: load, hx: x, hz: z });
 
 // A sensible-looking track that knows about effort and nothing about avalanches. Judging that is the player's job.
-export function suggest(t) {
+export const suggest = t => route(t, upStart(t), { x: 0, z: 6 });
+export function route(t, from, to) {
   const G = 18, nx = Math.floor(t.half / G) * 2 + 1, nz = Math.ceil(t.length / G) + 1, ox = (nx - 1) / 2, id = (i, j) => j * nx + i;
   const H = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) H[id(i, j)] = t.height((i - ox) * G, j * G);
   // Full precision: a cost rounded to 32 bits no longer matches the one in the queue, which skips good steps and repeats others
-  const D = new Float64Array(nx * nz).fill(1e9), P = new Int32Array(nx * nz).fill(-1), start = id(ox, nz - 1), goal = id(ox, 0), heap = [[0, start]]; D[start] = 0;
+  const D = new Float64Array(nx * nz).fill(1e9), P = new Int32Array(nx * nz).fill(-1), cell = p => id(Math.round(p.x / G) + ox, p.z >= t.length ? nz - 1 : Math.round(p.z / G)), start = cell(from), goal = cell(to), heap = [[0, start]]; D[start] = 0;
   const push = e => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[i], heap[c]] = [heap[c], heap[i]]; i = c; } } return r; };
   const M = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2], [3, 1], [3, -1], [-3, 1], [-3, -1]].map(([a, b]) => [a, b, Math.hypot(a, b) * G]);
@@ -56,7 +57,7 @@ export function suggest(t) {
     }
   }
   const out = []; for (let u = goal; u >= 0; u = P[u]) out.push({ x: (u % nx - ox) * G, z: Math.floor(u / nx) * G });
-  out.reverse(); out[0] = upStart(t); out[out.length - 1] = { x: 0, z: 6 };
+  out.reverse(); out[0] = { ...from }; if (out.length > 1) out[out.length - 1] = { ...to };
   return out.filter((p, i, a) => { if (!i || i === a.length - 1) return true; const u = a[i - 1], v = a[i + 1]; return Math.abs((p.x - u.x) * (v.z - p.z) - (p.z - u.z) * (v.x - p.x)) > 1; });
 }
 

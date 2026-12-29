@@ -303,6 +303,13 @@ export class Renderer {
       pole.dispose(); flag.dispose();
       w.count = list.length; w.frustumCulled = false; list.forEach((q, i) => w.setMatrixAt(i, m.makeTranslation(q.x, this.t.height(q.x, q.z), q.z))); this.scene.add(w);
     }
+    if (this.old) { this.scene.remove(this.old); this.old.geometry.dispose(); this.old = null; }
+    if (sim.skin) {
+      // Somebody's skin track: two grooves pressed into the snow, all the way up
+      const t = this.t, P = [], idx = [], q = sim.skin; let n = 0; const S = []; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 1.5)); for (let j = 0; j < k; j++) S.push([a.x + (b.x - a.x) * j / k, a.z + (b.z - a.z) * j / k]); }
+      for (const off of [-0.24, 0.24]) S.forEach(([x, z], i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; for (const w of [off - 0.1, off + 0.1]) { const X = x + dz / l * w, Z = z - dx / l * w; P.push(X, t.height(X, Z) + 0.05, Z); } if (i) idx.push(n - 2, n - 1, n, n - 1, n + 1, n); n += 2; });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(idx); this.old = new T.Mesh(g, this.oldMat ??= new T.MeshBasicMaterial({ color: 0x7f99c8, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.old.frustumCulled = false; this.scene.add(this.old);
+    }
     if (this.rings) { this.scene.remove(this.rings); disposeGroup(this.rings); this.rings = null; }
     if (this.meetFlags) { this.scene.remove(this.meetFlags); disposeGroup(this.meetFlags); this.meetFlags = null; }
     if (sim.spots?.length) {

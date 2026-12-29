@@ -5,17 +5,24 @@ export const LEAST = 4, STINT = 400, SWAP = 1, STEP = 12, TIRED = 0.4;   // inch
 // New snow you'd sink into: all of yesterday's, and half of the two days before, which has settled. None on a corn day or after rain
 export const depth = (b, corn = false) => (corn || b.rain ? 0 : Math.max(0, b.new24) + Math.max(0, b.new72 - Math.max(0, b.new24)) * 0.5);
 export const slow = inches => (inches < LEAST ? 0 : Math.min(0.6, 0.1 + (inches - LEAST) * 0.035));
-// What the snow adds to a track, in hours, with sensible swaps or alone. `move` is the time on skins without it. Null when there is no trail to break
-export function plan(move, length, inches, crew = 1) {
-  const f = slow(inches); if (!f || !(length > 0)) return null; const pace = move * (1 + f) / length, over = Math.max(0, length - STINT);
-  return { inches: Math.round(inches), crew, pace, extra: move * f + (crew > 1 ? Math.floor(length / STINT) * SWAP / 60 : over * pace * TIRED) };
+// What the snow adds to a track, in hours, with sensible swaps or alone. `move` is the time on skins without it, `easy` the metres somebody already broke. Null when there is no trail to break
+export function plan(move, length, inches, crew = 1, easy = 0) {
+  const f = slow(inches), far = length - easy; if (!f || !(length > 0) || far < 60) return null; const pace = move * (1 + f) / length, over = Math.max(0, far - STINT);
+  return { inches: Math.round(inches), crew, pace, far, part: far < length - 1, extra: move * f * far / length + (crew > 1 ? Math.floor(far / STINT) * SWAP / 60 : over * pace * TIRED) };
 }
 const mins = h => { const m = Math.max(1, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
-export const planText = (p, name) => (p ? ` ${p.inches} in. of new snow adds about ${mins(p.extra)} of breaking trail${p.crew > 1 ? `, if you and ${name} swap leads` : ' on your own'}. That's the game's own estimate.` : '');
+export const planText = (p, name) => (p ? ` ${p.inches} in. of new snow adds about ${mins(p.extra)} of breaking trail${p.part ? ' off the old track' : ''}${p.crew > 1 ? `, if you and ${name} swap leads` : ' on your own'}. That's the game's own estimate.` : '');
 export const askText = p => (p ? ' You have to break trail.' : '');
+// An old skin track (oldtrack.js) is trail somebody already broke
+export const NEAR = 11;   // metres off it that still count as on it
+const dist = (p, a, b) => { const x = b.x - a.x, z = b.z - a.z, u = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z || 1))); return { d: Math.hypot(p.x - a.x - x * u, p.z - a.z - z * u), u }; };
+// Where along the track a spot is, as a point number and a bit, or null when it is not on it
+export function on(old, p, near = NEAR) { let best = null, least = near; for (let i = 1; i < old.length; i++) { const { d, u } = dist(p, old[i - 1], old[i]); if (d <= least) { least = d; best = i - 1 + u; } } return best; }
+// Which samples of a way up are on ground somebody already broke
+export const packed = (samples, old) => samples.map(p => on(old, p) != null);
 // Who is in front, and how long for. Clock time beyond the plan adds up in `late`, in hours
 export class Leads {
-  constructor(p, length) { this.p = p; this.late = 0; this.front = 'you'; this.stint = 0; this.turn = 0; this.swaps = 0; this.auto = false; this.by = { you: 0, pal: 0 }; this.slog = 0; this.even = Math.floor(length / STINT) * SWAP / 60 / length; }
+  constructor(p, length = p.far) { this.p = p; this.late = 0; this.front = 'you'; this.stint = 0; this.turn = 0; this.swaps = 0; this.auto = false; this.by = { you: 0, pal: 0 }; this.slog = 0; this.even = Math.floor(length / STINT) * SWAP / 60 / length; }
   get heavy() { return this.stint >= STINT; }
   get legs() { return this.heavy ? 'heavy' : this.stint > STINT * 0.6 ? 'tiring' : 'fresh'; }
   // Metres until whoever is in front gets heavy legs
@@ -23,6 +30,8 @@ export class Leads {
   walk(m) {
     while (m > 0) { const d = this.auto && !this.heavy ? Math.min(m, this.left) : m, tired = Math.min(d, Math.max(0, this.stint + d - STINT)); this.stint += d; this.by[this.front] += d; this.slog += tired; this.late += tired * this.p.pace * TIRED - d * this.even; m -= d; if (this.auto && this.heavy) this.swap(); }
   }
+  // On trail somebody already broke, legs come back as fast as they went
+  rest(m) { this.stint = Math.max(0, this.stint - m); }
   swap() { this.front = this.front === 'you' ? 'pal' : 'you'; this.stint = 0; this.turn++; this.swaps++; this.late += SWAP / 60; }
 }
 export const say = (q, name) => (q.front === 'you' ? `Your legs are heavy. ${name}: "Want me in front?"` : `${name} is slowing down. Your turn in front.`);

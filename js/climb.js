@@ -13,7 +13,7 @@ export class Climb {
   // `leave` is when you set off from the car. On corn days and for the last light, the hour you drop in decides it instead
   constructor(t, up, n = 1, leave = SET_OFF) {
     this.t = t; this.up = up; this.S = up.samples; this.last = this.S.length - 1; this.ev = events(t, up); this.ask = null; this.fate = null; this.over = '';
-    this.walkIn = (t.meta?.walk || 0) * 1.609 / 4; this.total = up.hours - this.walkIn; this.gear = { ...USUAL }; this.slips = 0; this.leave = leave; this.leads = up.trail?.crew > 1 ? new Leads(up.trail, up.length) : null;
+    this.walkIn = (t.meta?.walk || 0) * 1.609 / 4; this.total = up.hours - this.walkIn; this.gear = { ...USUAL }; this.slips = 0; this.leave = leave; this.leads = up.trail?.crew > 1 ? new Leads(up.trail) : null;
     this.zigs = zigzags(up); this.turns = kickTurns(this); this.skiers = Array.from({ length: n }, () => ({ i: 0, done: new Set() }));
   }
   // When the skis leave the ground at the bottom of the track. The plan allows the usual time to change over, and a fumble at the car pushes the whole day back
@@ -40,10 +40,12 @@ export class Climb {
   walk(ds, who = 0, skip = false) {
     const s = this.skiers[who]; if (this.ask || this.over) return; let to = Math.min(this.fate ?? this.last, s.i + ds), e = null;
     if (this.fate == null) e = this.ev.filter(q => !q.seen && q.at <= to).sort((a, b) => a.at - b.at)[0] || null; if (e) to = Math.max(s.i, e.at);
-    const k = !skip && this.turns.find(q => q.tap && !s.done.has(q) && q.at >= s.i && q.at <= to); if (k && k.at < (e ? e.at : Infinity)) { this.dig((k.at - s.i) * STEP, who); s.i = k.at; return; }
-    if (e) e.seen = true; this.dig((to - s.i) * STEP, who); s.i = to; if (e) { this.ask = e; return; } if (this.fate != null && to >= this.fate) this.over = 'caught'; else if (to >= this.last) this.over = 'top';
+    const k = !skip && this.turns.find(q => q.tap && !s.done.has(q) && q.at >= s.i && q.at <= to); if (k && k.at < (e ? e.at : Infinity)) { this.dig(s.i, k.at, who); s.i = k.at; return; }
+    if (e) e.seen = true; this.dig(s.i, to, who); s.i = to; if (e) { this.ask = e; return; } if (this.fate != null && to >= this.fate) this.over = 'caught'; else if (to >= this.last) this.over = 'top';
   }
-  dig(m, who) { if (!this.leads || who || !(m > 0)) return; const was = this.leads.late; this.leads.walk(m); if (Math.abs(this.leads.late - was) > 1e-9) this.retime(); }
+  // On ground somebody already broke: an old skin track (oldtrack.js)
+  get broken() { return !!this.up.packed?.[Math.round(this.lead.i)]; }
+  dig(a, b, who) { const L = this.leads, pack = this.up.packed; if (!L || who || !(b > a)) return; const was = L.late; if (!pack) L.walk((b - a) * STEP); else while (b - a > 1e-9) { const i = Math.floor(a + 1e-9), n = Math.min(b, i + 1); if (pack[Math.min(this.last, i + 1)]) L.rest((n - a) * STEP); else L.walk((n - a) * STEP); a = n; } if (Math.abs(this.leads.late - was) > 1e-9) this.retime(); }
   kicked(who = 0) { const k = this.turn(who); if (k) this.skiers[who].done.add(k); }
   // Your answer at a sign: go on, or head back down
   answer(go) { const e = this.ask; if (!e) return; this.ask = null; if (e.clock) this.passed = go; if (!go) this.over = 'turned'; else if (e.slides) this.fate = Math.min(this.last, (e.at + e.end) >> 1); }

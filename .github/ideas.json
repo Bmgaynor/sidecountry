@@ -328,5 +328,15 @@
   "title": "Follow an old skin track",
   "label": "idea",
   "body": "On some mornings someone has already been up. A skin track made up by the game shows on the plan map: follow it and there is little trail to break, but it goes where it goes, sometimes under a suspect slope. Draw your own and you break trail. The plan map gives the time for both, and nothing says the old track is a good idea, only that someone walked there. The end of the day says what following it meant. From the map, wind side and new snow only, and always labelled as made up."
+ },
+ {
+  "title": "White out: ski a bearing",
+  "label": "idea",
+  "body": "On days when cloud sits on the run, plan for not seeing it. On the plan map your line breaks into legs, each with a compass bearing and the altitude where the next one starts, worked out from lidar. On the way down a compass and an altimeter are on screen, and the cloud is thick enough that you need them. The end of the day says how close you stayed to each leg. Builds on js/weather.js and js/whereami.js. The words say a real whiteout is a reason to turn around, and the end links to a real class."
+ },
+ {
+  "title": "Set a good skin track",
+  "label": "idea",
+  "body": "A drill on five real slopes: draw the way up from one flag to another. The map then shows where your track was too steep to skin, how many kick turns it needs, and which parts sit on or under suspect slopes, next to a track that does better on all three. The clock counts too, so the longest way round is not the answer. From lidar and the wind side only, never from where the slab really is. A good mark never means safe, and the end links to a real class."
  }
 ]

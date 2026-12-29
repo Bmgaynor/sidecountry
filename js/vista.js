@@ -1,10 +1,11 @@
 // Pictures for "Which view is this map?": three stills of the real hill, and the piece of topo map. Drawn once a round. The choosing and marking is in whichview.js.
+// And for "Where are you on the map?" (whereami.js): the whole way round in one long picture, and a wide stretch of map.
 import * as T from '../vendor/three.min.js';
 import { clamp, smooth } from './terrain.js';
 import { FT, datum } from './plan.js';
 import { tree } from './scope.js';
 import { EYE, NAMES, SIZE, WIDE } from './whichview.js';
-const CELL = 5, FAR = 25, OUT = 450, INK = '#14202e', ROPE = '#f4c430', SUN = [-0.62, 0.58, 0.53], TREES = 14000;
+const CELL = 5, FAR = 25, OUT = 450, INK = '#14202e', ROPE = '#f4c430', SUN = [-0.62, 0.58, 0.53], TREES = 14000, R = 560, HIGH = 0.95, TURN = Math.PI * 2;
 // Grid lines: close together on the survey, wide apart past its edge
 const lines = (lo, hi) => { const a = []; for (let v = lo - OUT; v < lo; v += FAR) a.push(v); for (let v = lo; v < hi; v += CELL) a.push(v); for (let v = hi; v <= hi + OUT; v += FAR) a.push(v); return a; };
 export class Vista {
@@ -34,6 +35,15 @@ export class Vista {
     const up = Math.atan2(t.height(v.tell.x, v.tell.z) - y, v.tell.d) * 180 / Math.PI, room = cam.fov / 2 - 8, tip = clamp(clamp(v.pitch * 0.62, -24, 24), up - room, up + room); cam.position.set(v.x, y, v.z); this.dome.position.copy(cam.position); cam.rotation.set(tip * Math.PI / 180, v.yaw + Math.PI, 0); cam.updateMatrixWorld(); gl.render(this.scene, cam); c.getContext('2d').drawImage(gl.domElement, 0, 0, w, h); gl.setPixelRatio(ratio);
     const p = new T.Vector3(v.tell.x, t.height(v.tell.x, v.tell.z) + 1, v.tell.z).project(cam); return { c, at: { x: (p.x + 1) / 2, y: (1 - p.y) / 2 } };
   }
+  // Everything you can see from one spot, all the way round, on one long strip: R pixels a radian, with the eye level half way down. Six level pictures, bent to fit a column at a time
+  pano(v) {
+    const { gl, cam, t } = this, ratio = gl.getPixelRatio(), W = Math.round(R * Math.PI / 3), h = Math.round(R * HIGH * 2), fw = Math.ceil(R * Math.tan(Math.PI / 6) * 2), fh = Math.ceil(h / Math.cos(Math.PI / 6)), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W * 6; c.height = h;
+    gl.setPixelRatio(1); gl.setSize(fw, fh, false); cam.aspect = fw / fh; cam.fov = 2 * Math.atan(fh / fw * Math.tan(Math.PI / 6)) * 180 / Math.PI; cam.updateProjectionMatrix(); cam.position.set(v.x, t.height(v.x, v.z) + EYE, v.z); this.dome.position.copy(cam.position);
+    for (let f = 0; f < 6; f++) {
+      cam.rotation.set(0, Math.PI - (f + 0.5) * Math.PI / 3, 0); cam.updateMatrixWorld(); gl.render(this.scene, cam);
+      for (let x = 0; x < W; x += 3) { const n = Math.min(3, W - x), a = (x + n / 2) / W * Math.PI / 3 - Math.PI / 6, tall = h / Math.cos(a), wide = n / Math.cos(a) ** 2; g.drawImage(gl.domElement, Math.max(0, fw / 2 + Math.tan(a) * fw / 2 / Math.tan(Math.PI / 6) - wide / 2), (fh - tall) / 2, wide, tall, f * W + x, 0, n, h); }
+    } gl.setPixelRatio(ratio); return c;
+  }
   free() { this.scene.traverse(k => { k.geometry?.dispose(); k.material?.dispose(); if (k.isInstancedMesh) k.dispose(); }); }
 }
 const word = (g, s, x, y, size, a = 'center') => { g.font = `800 ${size}px "Barlow Condensed",sans-serif`; g.textAlign = a; g.lineJoin = 'round'; g.lineWidth = size * 0.34; g.strokeStyle = '#f3f7ff'; g.strokeText(s, x, y); g.fillStyle = INK; g.fillText(s, x, y); };
@@ -43,11 +53,11 @@ function mark(g, x, y, kind, w, h, s) {
 }
 // The picture on its button. `tell` rings what gives it away
 export function drawView(c, shot, v, tell) { const w = c.width = shot.c.width, h = c.height = shot.c.height, g = c.getContext('2d'); g.drawImage(shot.c, 0, 0); if (tell) mark(g, shot.at.x * w, shot.at.y * h, v.tell.kind, w, h, w / (w > 800 ? 640 : 370)); }
-// The piece of topo map, up the hill at the top like the plan map, 40 ft between lines
-export function drawPatch(c, t, q, tell) {
-  const v = q.views[q.right], o = q.patch, w = c.clientWidth || 300, d = Math.min(devicePixelRatio || 1, 2), k = w / SIZE, S = 4, n = Math.round(SIZE / S), g = c.getContext('2d'), D = datum(t), step = 40 / FT, H = [], X = x => (x - o.x) * k, Z = z => (z - o.z) * k; c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round';
-  g.fillStyle = '#eef3fc'; g.fillRect(0, 0, w, w); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H.push(t.height(o.x + i * S, o.z + j * S)); const thin = new Path2D(), bold = new Path2D(), tags = new Map(), px = S * k;
-  for (let i = -1; i <= SIZE / 48 + 1; i++) for (let j = -1; j <= SIZE / 48 + 1; j++) for (const e of t.tile(Math.floor(o.x / 48) + i, Math.floor(o.z / 48) + j)) { g.fillStyle = '#2f5a5066'; g.beginPath(); g.arc(X(e.x), Z(e.z), (1 + e.h * 0.06) * k, 0, 7); g.fill(); }
+// Trees and 40 ft lines for a square of ground, w pixels wide. Gives back where the thick lines run, by height
+function topo(g, t, o, size, w) {
+  const S = size > 500 ? 5 : 4, n = Math.round(size / S), k = w / size, D = datum(t), step = 40 / FT, H = [], small = size > 500, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, thin = new Path2D(), bold = new Path2D(), tags = new Map(), px = S * k; g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#eef3fc'; g.fillRect(0, 0, w, w); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H.push(t.height(o.x + i * S, o.z + j * S)); g.fillStyle = small ? '#2f5a504d' : '#2f5a5066';
+  for (let i = -1; i <= size / 48 + 1; i++) for (let j = -1; j <= size / 48 + 1; j++) for (const e of t.tile(Math.floor(o.x / 48) + i, Math.floor(o.z / 48) + j)) { g.beginPath(); g.arc(X(e.x), Z(e.z), (1 + e.h * 0.06) * k, 0, 7); g.fill(); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const at = j * (n + 1) + i, a = H[at], b = H[at + 1], e = H[at + n + 1], f = H[at + n + 2], lo = Math.ceil((Math.min(a, b, e, f) - D.h) / step), hi = Math.floor((Math.max(a, b, e, f) - D.h) / step);
     for (let m = lo; m <= hi; m++) {
@@ -55,11 +65,40 @@ export function drawPatch(c, t, q, tell) {
       const path = m % 5 ? thin : bold; for (let s = 0; s + 1 < P.length; s += 2) { path.moveTo(...P[s]); path.lineTo(...P[s + 1]); } if (m % 5 === 0 && P.length) { const ft = Math.round(D.ft + m * 40); if (!tags.has(ft)) tags.set(ft, []); tags.get(ft).push(P[0]); }
     }
   }
-  g.strokeStyle = '#4b3c33'; g.globalAlpha = 0.6; g.lineWidth = 1; g.stroke(thin); g.globalAlpha = 0.9; g.lineWidth = 2; g.stroke(bold); g.globalAlpha = 1;
+  g.strokeStyle = '#4b3c33'; g.globalAlpha = 0.6; g.lineWidth = small ? 0.8 : 1; g.stroke(thin); g.globalAlpha = 0.9; g.lineWidth = small ? 1.7 : 2; g.stroke(bold); g.globalAlpha = 1; return tags;
+}
+// A height on each thick line, near `at` across the map, wherever ok() says there is room, and clear of each other
+function heights(g, tags, w, at, ok) {
+  const put = []; for (const [ft, P] of [...tags].sort((p, q) => p[0] - q[0])) { const free = P.filter(([u, s]) => u > 24 && u < w - 24 && s > 16 && s < w - 12 && ok(u, s) && put.every(q => Math.hypot(q[0] - u, q[1] - s) > 44)); if (!free.length) continue; const p = free.reduce((b, e) => (Math.abs(e[0] - at) < Math.abs(b[0] - at) ? e : b)); put.push(p); word(g, ft.toLocaleString('en-US'), p[0], p[1] + 5, 14); }
+}
+// A dot and an arrow: somebody standing there, looking that way
+function stand(g, x, z, a, col, s = 1) {
+  g.save(); g.translate(x, z); g.scale(s, s); g.rotate(a); for (const [c, l] of [['#fff', 11], [INK, 6]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(0, 0); g.lineTo(44, 0); g.stroke(); } g.beginPath(); g.moveTo(64, 0); g.lineTo(42, -13); g.lineTo(42, 13); g.closePath(); g.fillStyle = INK; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill();
+  g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fillStyle = col; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.restore();
+}
+// The piece of topo map, up the hill at the top like the plan map, 40 ft between lines
+export function drawPatch(c, t, q, tell) {
+  const v = q.views[q.right], o = q.patch, w = c.clientWidth || 300, d = Math.min(devicePixelRatio || 1, 2), k = w / SIZE, g = c.getContext('2d'), X = x => (x - o.x) * k, Z = z => (z - o.z) * k; c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round';
+  const tags = topo(g, t, o, SIZE, w);
   // The way you look, as a wedge, then the arrow and the dot
   const x = X(v.x), z = Z(v.z), sx = Math.sin(v.yaw), sz = Math.cos(v.yaw), a = Math.atan2(sz, sx), half = WIDE / 360 * Math.PI, L = 175 * k; g.beginPath(); g.moveTo(x, z); g.arc(x, z, L, a - half, a + half); g.closePath(); g.fillStyle = '#f4c43038'; g.fill(); g.strokeStyle = '#8a6a06'; g.lineWidth = 1.6; g.setLineDash([5, 5]); g.stroke(); g.setLineDash([]);
   // A height on each thick line, clear of the dot, the arrow and each other
-  const put = []; for (const [ft, P] of [...tags].sort((p, q2) => p[0] - q2[0])) { const free = P.filter(([u, s]) => u > 24 && u < w - 24 && s > 16 && s < w - 12 && Math.hypot(u - x, s - z) > 40 && Math.hypot(u - x - sx * 45, s - z - sz * 45) > 38 && !(tell && Math.hypot(u - X(v.tell.x), s - Z(v.tell.z)) < 58) && put.every(q2 => Math.hypot(q2[0] - u, q2[1] - s) > 44)); if (!free.length) continue; const p = free.reduce((b, e) => (Math.abs(e[0] - w * 0.2) < Math.abs(b[0] - w * 0.2) ? e : b)); put.push(p); word(g, ft.toLocaleString('en-US'), p[0], p[1] + 5, 14); }
-  g.save(); g.translate(x, z); g.rotate(a); for (const [col, l] of [['#fff', 11], [INK, 6]]) { g.strokeStyle = col; g.lineWidth = l; g.beginPath(); g.moveTo(0, 0); g.lineTo(44, 0); g.stroke(); } g.beginPath(); g.moveTo(64, 0); g.lineTo(42, -13); g.lineTo(42, 13); g.closePath(); g.fillStyle = INK; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore();
-  g.beginPath(); g.arc(x, z, 9, 0, 7); g.fillStyle = '#d8432a'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); if (tell) mark(g, X(v.tell.x), Z(v.tell.z), v.tell.kind, w, w, 0.95);
+  heights(g, tags, w, w * 0.2, (u, s) => Math.hypot(u - x, s - z) > 40 && Math.hypot(u - x - sx * 45, s - z - sz * 45) > 38 && !(tell && Math.hypot(u - X(v.tell.x), s - Z(v.tell.z)) < 58));
+  stand(g, x, z, a, '#d8432a'); if (tell) mark(g, X(v.tell.x), Z(v.tell.z), v.tell.kind, w, w, 0.95);
+}
+// The view out of the strip, turned to face `yaw` and tipped part of the way with the ground, like the stills. `tell` is { tell, pitch } to ring
+export function drawAround(c, strip, yaw, pitch, wide, tell) {
+  const d = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth || 360, h = c.clientHeight || 220, g = c.getContext('2d'), k = w / (wide * Math.PI / 180), z = k / R, len = TURN * k, eye = h / 2 + Math.tan(pitch * Math.PI / 180) * k; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0);
+  const wrap = a => ((a % TURN) + TURN) % TURN, left = wrap(-yaw) * k - w / 2, top = eye - strip.height / 2 * z; g.fillStyle = '#c3d3ea'; g.fillRect(0, 0, w, h); for (const n of [-1, 0, 1]) { const x = n * len - left; if (x < w && x + len > 0) g.drawImage(strip, x, top, len, strip.height * z); }
+  if (tell) { const off = Math.atan2(Math.sin(yaw - tell.yaw), Math.cos(yaw - tell.yaw)), x = w / 2 + off * k, y = eye - tell.rise * k; if (x > -10 && x < w + 10) mark(g, x, y, tell.kind, w, h, 1); }
+}
+// The wide stretch of map, once a round. drawSelf() lays the marks on a copy of it
+export function drawStretch(t, o, size, w) {
+  const d = Math.min(devicePixelRatio || 1, 2), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0); heights(g, topo(g, t, o, size, w), w, w * 0.16, () => true); c.wide = w; return c;
+}
+// `mine` is the player's dot and arrow, `real` where they were and which way they looked, with the line between
+export function drawSelf(c, base, o, size, mine, real, tell) {
+  const w = base.wide, g = c.getContext('2d'), d = base.width / w, k = w / size, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, a = yaw => Math.atan2(Math.cos(yaw), Math.sin(yaw)); c.width = c.height = base.width; g.drawImage(base, 0, 0); g.setTransform(d, 0, 0, d, 0, 0);
+  if (mine && real) { g.setLineDash([3, 7]); g.lineCap = 'round'; for (const [col, l] of [['#fff', 7], [INK, 3]]) { g.strokeStyle = col; g.lineWidth = l; g.beginPath(); g.moveTo(X(mine.x), Z(mine.z)); g.lineTo(X(real.x), Z(real.z)); g.stroke(); } g.setLineDash([]); }
+  if (tell) mark(g, X(tell.x), Z(tell.z), tell.kind, w, w, 0.85); if (mine) stand(g, X(mine.x), Z(mine.z), a(mine.yaw), ROPE, 0.8); if (real) stand(g, X(real.x), Z(real.z), a(real.yaw), '#d8432a', 0.8);
 }

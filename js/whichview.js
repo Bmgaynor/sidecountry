@@ -26,7 +26,7 @@ export function lie(t, v) { const y = t.height(v.x, v.z); return [30, 60, 100, 1
 export const gap = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length);
 const pitch = l => (l[7] + l[12]) / 2;   // straight ahead, 60 to 100 m out
 // Somewhere to stand with open snow in front and something to recognize
-function look(t, r) {
+export function look(t, r) {
   const v = { x: (r() * 2 - 1) * (t.half - 60), z: 50 + r() * (t.length - 100), yaw: r() * Math.PI * 2 }, end = from(v, 0, 150); if (!on(t, end.x, end.z, 10) || t.slopeOf(t.grad(v.x, v.z)) > 40 || near(t, v.x, v.z, 8)) return null;
   if (BEAR.filter(b => reach(t, v, b, 60) < 60).length > 3) return null; const tell = telltale(t, v); if (!tell) return null; const l = lie(t, v); return { ...v, tell, lie: l, pitch: pitch(l), ft: elevation(t, v.x, v.z) };
 }
@@ -43,10 +43,10 @@ export function find(t, r = Math.random, tries = 5000) {
     }
   } return null;
 }
-const SIGNS = { gully: 'bend uphill', ridge: 'bulge downhill', bench: 'spread apart, with tight lines above and below' }, WAY = p => (p > 6 ? 'up' : p < -6 ? 'down' : '');
+export const SIGNS = { gully: 'bend uphill', ridge: 'bulge downhill', bench: 'spread apart, with tight lines above and below' }, WAY = p => (p > 6 ? 'up' : p < -6 ? 'down' : '');
 export const side = b => (b > 10 ? 'on your left' : b < -10 ? 'on your right' : 'straight ahead');
 export const NAMES = { gully: 'Gully', ridge: 'Ridge', bench: 'Bench' };
-const feet = m => (Math.round(m * FT / 50) * 50).toLocaleString('en-US');
+export const feet = m => (Math.round(m * FT / 50) * 50).toLocaleString('en-US');
 export function judge(q, i) {
   const a = q.views[q.right], b = q.views[i], good = i === q.right, { tell } = a, up = WAY(a.pitch), was = WAY(b.pitch), clue = `There's a ${tell.kind} ${side(tell.bear)}, about ${feet(tell.d)} ft out. On the map the lines there ${SIGNS[tell.kind]}.`;
   if (good) return { good, picked: i, title: 'That\'s the view', text: clue }; const way = up && was && up !== was;

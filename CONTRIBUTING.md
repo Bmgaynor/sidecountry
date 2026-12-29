@@ -47,6 +47,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/planmap.js`, `js/plan.js`, `js/tour.js` | The topo map, the climb, and judging the call |
 | `js/climb.js` | The climb: the clock, kick turns, signs and choices, on the map or in 3D |
 | `js/howlong.js` | Guessing how long the climb will take |
+| `js/trail.js`, `js/oldtrack.js` | Breaking trail, swapping leads, and the old skin track somebody left |
 | `js/word.js` | The note you leave at home |
 | `js/days.js` | Turns a past day into a morning brief |
 | `map/`, `js/atlas.js`, `js/runs.js` | The big map, the 3D mountains, ratings and the aspect dial |
@@ -56,11 +57,11 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/week.js`, `js/fieldnote.js`, `js/habits.js` | One run, one week, the field note at the end of a day, and what your notes add up to |
 | `js/windsign.js`, `js/whichway.js` | The marks wind leaves in the snow, and the drill on reading them |
 | `js/steep.js` | The drill on judging slope angle by eye |
+| `js/whichview.js`, `js/whereami.js` | The two drills on matching a map to a view, with pictures from `js/vista.js` |
 | `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |
 | `js/lookback.js` | Looking back up at your tracks from the bottom |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
 | `js/paint.js` | The drill on coloring in the wind side |
-| `js/whichview.js`, `js/vista.js` | The drill on matching a map to a view, and the pictures for it |
 | `js/trail.js` | Breaking trail in new snow, and swapping leads with Robin |
 | `js/meet.js` | Planning where you and Robin stop, and Robin holding back until you do |
 | `js/whatif.js` | Turning the wind on the plan map |

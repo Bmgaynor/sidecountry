@@ -19,6 +19,31 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T03:10:00Z",
+      "version": "0.81",
+      "title": "An old skin track",
+      "done": [
+        "On some mornings with trail to break, someone has already been up. Their track shows on the plan map, and in the snow in 3D",
+        "Tap Follow it, or tap along it for part of the way, and there's no trail to break there",
+        "Draw your own and you break it yourself. The map gives the time for both",
+        "Nothing tells you if it's a good way up. It only says someone walked there",
+        "The end of the day says what following it meant, or leaving it",
+        "The track is made up by the game"
+      ]
+    },
+    {
+      "time": "2026-12-29T03:09:00Z",
+      "version": "0.80",
+      "title": "Where are you on the map?",
+      "done": [
+        "New drill on the start screen: stand somewhere on a real run, look all the way round, and find yourself on a bare topo map",
+        "Tap the map for your dot, then drag from it to point the arrow the way you're looking",
+        "Your altitude is given, so there is always somewhere to start",
+        "Then the map shows the real spot, how far off you were, and the ridge, gully or bench that would have told you",
+        "Five spots, one point for the place and one for the direction, and your best score is kept"
+      ]
+    },
+    {
       "time": "2026-12-29T01:34:00Z",
       "version": "0.79",
       "title": "Break trail and swap leads",
