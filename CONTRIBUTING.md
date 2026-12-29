@@ -68,6 +68,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/refix.js` | Stopping in the cloud to work out where you are |
 | `js/threedays.js` | One run drawn for a storm, a windy day and a corn day |
 | `js/markup.js` | The drill on finding the lines that matter in a real forecast |
+| `js/turnback.js` | The drill on turning around part way up |
+| `js/stranger.js` | The drill on reading other people's trip reports |
 | `js/radio.js` | The drill on telling your partner what they can't see |
 | `js/misses.js` | What the drills say you tend to miss, and which one to do next |
 | `js/paint.js` | The drill on coloring in the wind side |

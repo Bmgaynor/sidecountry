@@ -388,5 +388,15 @@
   "title": "Turn around here?",
   "body": "Five moments part way up a real run on past mornings. Each shows where you are on the track, the clock against your own turnaround time, what you've met so far and what is still above. Go on, take the gentler way, or head down, and say which one thing decided it. Judged only on what was in front of you, never on luck, and turning around is never the wrong answer without a reason given. The signs are made up and say so, no choice reads as safe, and the end links to a real class. Builds on js/climb.js, js/planb.js and js/daylight.js.",
   "label": "idea"
+ },
+ {
+  "title": "What changed overnight?",
+  "body": "Two real mornings in a row on one run, side by side. Yesterday you had a plan that fit. Tap what is different today (new snow, a wind that swung round, a freeze that never came, a later start) and say whether the old plan still stands, needs a change, or stays in the drawer. Then see which change mattered to that run and why: a wind swing matters only if it loads your side. Judged on the two briefs and the map, never on how either day turned out. No plan reads as safe, and the end links to a real class. Builds on js/week.js, js/whatif.js and js/tendays.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Talk in the car",
+  "body": "Four people, one plan, five minutes before you leave the car. Each says one line about a real past morning: one is excited, one is quiet, one saw something yesterday, one has to be home by three. Pick who to ask and what to ask them, then settle on a plan everyone has said yes to out loud. The worry worth hearing is often the one said quietest. Judged on whether you found it and used it, never on luck. The people are made up and say so, nobody is mocked for speaking up, and the end links to a real class. Builds on js/talk.js, js/topcheck.js and js/meet.js.",
+  "label": "idea"
  }
 ]

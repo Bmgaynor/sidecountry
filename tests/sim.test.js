@@ -1108,6 +1108,39 @@ test('mark up the forecast: the text to the letter, a fair spread of days, and r
   const q = sets[0], j = M.judge(q, new Set()); assert.equal(j.title, 'Nothing marked'); assert.ok(M.notes(q, new Set()).every(n => n.how === 'missed')); assert.equal(M.endSay(Array(5).fill(M.judge(q, new Set(q.all.map((l, i) => (l.say === 'yes' ? i : -1)))))).sum, 10); assert.match(M.endSay(Array(5).fill(j)).text, /look for/);
   assert.deepEqual(M.parse('[3,11,"x",10]'), [3, 10]); assert.deepEqual(M.parse('{'), []); assert.match(M.tallyText([3, 9]), /Best of 2 sets: 9 out of 10/);
 });
+test('a stranger\'s trip report: what was seen lately on your side counts, opinions and other sides do not, and it all fits the snow record', async () => {
+  const S = await import('../js/stranger.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, o = load('obs-stevens.json'), obs = o.days || o, runs = load('map/runs.json').runs, list = playable(days, '2026-12-29'), kept = {}, brief = d => (list.includes(d) ? kept[d] ||= read(days, d, 0, nws[d], obs[d]) : null); let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647, kinds = {}, where = [0, 0, 0]; let fair = 0, nugget = 0;
+  const shift = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10), make = (id, d) => S.round({ id, ...runs[id] }, brief(d), k => brief(shift(d, -k)), r);
+  for (const id in runs) {
+    let here = 0; for (const d of list) {
+      const at = n, q = make(id, d); if (!q) continue; here++; fair++; const { k, reveal, ...b } = brief(d); n = at; assert.deepEqual(S.round({ id, ...runs[id] }, b, i => { const e = brief(shift(d, -i)); return e && { ...e, k: 0, reveal: null }; }, r).all, q.all, 'how the day turned out makes no difference');
+      assert.equal(q.reports.length, 3); assert.equal(new Set(q.reports.map(p => p.who)).size, 3); assert.equal(new Set(q.all.map(l => l.text)).size, q.all.length, 'no line twice'); where[q.reports.findIndex(p => p.what === 'good')]++; const off = q.reports.find(p => !['good', 'talk'].includes(p.what)); kinds[off.what] = (kinds[off.what] || 0) + 1; nugget += q.reports.find(p => p.what === 'talk').lines.some(l => l.say === 'yes');
+      assert.ok(q.all.filter(l => l.say === 'yes').length >= 2 && q.all.filter(l => l.say === 'no').length >= 4); assert.equal(S.judge(q, new Set(q.all.map(l => l.at))).points, 0, 'marking everything never pays'); assert.equal(S.judge(q, new Set()).points, 0); assert.equal(S.judge(q, new Set(q.all.filter(l => l.say === 'yes').map(l => l.at))).points, 2);
+      for (const p of q.reports) { const c = S.checks(p, runs[id]); assert.doesNotMatch(S.header(p), /undefined|NaN/); if (p.what === 'good') assert.ok(c.every(v => v.ok)); if (p === off) assert.equal(c.filter(v => !v.ok).length, 1, 'one thing is wrong with it'); if (p.what === 'old') assert.ok(p.since >= S.BURIED && p.n > 2); for (const l of p.lines) { assert.doesNotMatch(l.text + l.why, /\bsafe|undefined|NaN|null/); if (l.say === 'yes') assert.ok(c[1].ok && c[2].ok && p.n, 'dated, and on your side'); } }
+      assert.doesNotMatch(S.facts(runs[id], brief(d)).join(' '), /undefined|NaN|null/);
+    } assert.ok(here >= 20, `${id}: ${here}`);
+  }
+  assert.ok(where.every(v => v > fair / 5) && nugget > fair / 5 && nugget < fair * 0.7); for (const k of ['far', 'low', 'old']) assert.ok(kinds[k] > 60, `${k} ${kinds[k]}`);
+  const set = S.deal(Object.keys(runs), list, make, r); assert.equal(set.length, S.ROUNDS); assert.equal(new Set(set.map(q => q.run.id)).size, S.ROUNDS); const v = (hit, talk, match) => ({ points: 1, of: 3, hit, talk, match, over: talk + match });
+  assert.match(S.endSay(Array(4).fill(v(1, 0, 0))).text, /somebody saw/); assert.match(S.endSay(Array(4).fill(v(3, 2, 0))).text, /opinion/); assert.match(S.endSay(Array(4).fill(v(3, 0, 2))).text, /how old/); assert.match(S.endSay([v(3, 0, 0)]).text, /^1 point out/);
+  assert.deepEqual(S.add(S.parse('[3,9,"x",8]'), 4), [3, 8, 4]); assert.deepEqual(S.parse('{'), []); assert.match(S.tallyText([3, 7]), /Best of 2 sets: 7 out of 8/);
+});
+test('turn around here: moments the map really shows, turning around always counts, and pushing on into trouble never does', async () => {
+  const K = await import('../js/turnback.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, lines = load('lines.json'), got = {}; let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+  for (const d of ['2025-12-26', '2024-11-20']) for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), { ...read(days, d, 0, nws[d]), k: 0 }, bin(l.id + '.trees'));
+    for (const kind of Object.keys(K.KINDS)) {
+      const at = n, q = K.find(t, kind, r); if (!q) continue; (got[kind] ||= new Set()).add(l.id); if (got[kind].size === 1) { const real = t.load; t.load = () => 1; const end = n; n = at; assert.deepEqual(K.find(t, kind, r), q, 'where the slab is makes no difference'); t.load = real; n = end; }
+      for (const p of [q.here, ...q.ahead.pts, ...q.gentle.pts]) assert.ok(p.x >= q.patch.x && p.x <= q.patch.x + q.size && p.z >= q.patch.z && p.z <= q.patch.z + q.size, 'all of it is on the map'); assert.deepEqual(q.ahead.pts[0], q.here); assert.ok(q.now < q.turn && q.gentle.exposed <= q.ahead.exposed);
+      const first = Math.min(q.ahead.top, q.gentle.top), last = Math.max(q.ahead.top, q.gentle.top); if (kind === 'clock') assert.ok(first > q.turn + 0.25); else assert.ok(last < q.turn - 0.3); if (kind === 'way' || kind === 'stuck') assert.ok(q.ahead.exposed >= 80); else assert.ok(q.ahead.exposed <= 24 && !q.sign); assert.equal(q.gentle.exposed >= 80, kind === 'stuck');
+      for (const [, s] of K.facts(t, q)) assert.doesNotMatch(s, /undefined|NaN|null|suspect|\bsafe/); assert.equal(K.judge(q, q.best, q.why[0]).points, 2);
+      for (const go of Object.keys(K.CHOICES)) for (const [why] of q.reasons) { const v = K.judge(q, go, why); assert.doesNotMatch(v.title + v.text, /undefined|NaN|null|\bsafe/); if (go === 'down') assert.ok(v.points >= 1 && v.text.length > 30); if (go === 'on' && kind !== 'fine') assert.equal(v.points, 0); if (v.bait) assert.ok(v.points < 2); }
+    }
+  }
+  for (const k of Object.keys(K.KINDS)) assert.ok(got[k]?.size >= 2, `${k}: ${got[k]?.size}`); for (let i = 0; i < 20; i++) { const d = K.deal(r); assert.equal(d.length, K.ROUNDS); assert.equal(new Set(d).size, 4); }
+  const v = o => ({ points: 0, push: false, kind: 'fine', go: 'down', bait: false, reason: false, ...o }); assert.match(K.endSay(Array(5).fill(v({ push: true, kind: 'clock', go: 'on' }))).text, /if you keep it/); assert.match(K.endSay(Array(5).fill(v({ push: true, kind: 'way', go: 'on' }))).text, /hangs over/); assert.equal(K.endSay(Array(5).fill(v({ points: 2, reason: true }))).good, true);
+  assert.deepEqual(K.add(K.parse('[3,11,"x",10]'), 4), [3, 10, 4]); assert.deepEqual(K.parse('{'), []); assert.match(K.tallyText([3, 9]), /Best of 2 sets: 9 out of 10/);
+});
 test('say it over the radio: seen from your stop and not from above, sides from Robin, and words that are marked fairly', async () => {
   const R = await import('../js/radio.js'), P = await import('../js/plan.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, lines = load('lines.json'); let n = 5, runs = 0, asked = 0; const r = () => (n = n * 16807 % 2147483647) / 2147483647, kinds = {}, spots = [0, 0, 0, 0], sum = {}, sides = {};
   for (const l of lines) {

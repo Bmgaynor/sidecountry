@@ -3,7 +3,9 @@
 // And for "Where are you on the map?" (whereami.js): the whole way round in one long picture, and a wide stretch of map.
 import * as T from '../vendor/three.min.js';
 import { clamp, smooth } from './terrain.js';
-import { FT, datum } from './plan.js';
+import { FT, band, datum } from './plan.js';
+import { slopes, squares } from './turnback.js';
+import { BANDS } from './settings.js';
 import { Scope, tree } from './scope.js';
 import { EYE, NAMES as SHAPES, SIZE, WIDE } from './whichview.js';
 import { NAMES as THINGS, SIZE as SPAN } from './radio.js';
@@ -112,6 +114,19 @@ export function drawSelf(c, base, o, size, mine, real, tell) {
   const w = base.wide, g = c.getContext('2d'), d = base.width / w, k = w / size, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, a = yaw => Math.atan2(Math.cos(yaw), Math.sin(yaw)); c.width = c.height = base.width; g.drawImage(base, 0, 0); g.setTransform(d, 0, 0, d, 0, 0);
   if (mine && real) { g.setLineDash([3, 7]); g.lineCap = 'round'; for (const [col, l] of [['#fff', 7], [INK, 3]]) { g.strokeStyle = col; g.lineWidth = l; g.beginPath(); g.moveTo(X(mine.x), Z(mine.z)); g.lineTo(X(real.x), Z(real.z)); g.stroke(); } g.setLineDash([]); }
   if (tell) mark(g, X(tell.x), Z(tell.z), tell.kind, w, w, 0.85); if (mine) stand(g, X(mine.x), Z(mine.z), a(mine.yaw), ROPE, 0.8); if (real) stand(g, X(real.x), Z(real.z), a(real.yaw), '#d8432a', 0.8);
+}
+// Turn around here? The track behind you, the two ways on, and how steep it is. `said` adds stripes on what the map calls suspect. The ground is drawn once a round and kept in `q.base`
+let hatch = null; const striped = g => hatch ||= (() => { const c = document.createElement('canvas'), h = c.getContext('2d'); c.width = c.height = 14; h.strokeStyle = INK; h.lineWidth = 3; for (const o of [-14, 0, 14]) { h.beginPath(); h.moveTo(o - 2, 16); h.lineTo(o + 16, -2); h.stroke(); } return g.createPattern(c, 'repeat'); })();
+export function drawTurn(c, t, q, said, alt = false) {
+  const w = Math.round(c.clientWidth || 340), d = Math.min(devicePixelRatio || 1, 2), k = w / q.size, g = c.getContext('2d'), o = q.patch, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, s = clamp(w / 380, 0.8, 1.15), px = Math.round(w * d), col = alt ? BANDS.alt : BANDS.stock;
+  const tiles = (g, list, f) => { for (const p of list) { const l = Math.round(X(p.x - 5) * d) / d, u = Math.round(Z(p.z - 5) * d) / d; g.fillStyle = f(p); g.fillRect(l, u, Math.round(X(p.x + 5) * d) / d - l, Math.round(Z(p.z + 5) * d) / d - u); } };
+  if (q.base?.width !== px || q.base.alt !== alt) { const b = q.base = document.createElement('canvas'), h = b.getContext('2d'); b.width = b.height = px; b.alt = alt; h.setTransform(d, 0, 0, d, 0, 0); const tags = topo(h, t, o, q.size, w), all = [...q.ahead.pts, ...q.gentle.pts]; h.globalAlpha = 0.5; h.globalCompositeOperation = 'multiply'; tiles(h, slopes(t, q), p => col[band(p.v)]); h.globalAlpha = 1; h.globalCompositeOperation = 'source-over'; heights(h, tags, w, w * 0.12, (u, v) => all.every(p => Math.hypot(u - X(p.x), v - Z(p.z)) > 26) && Math.hypot(u - X(q.here.x), v - Z(q.here.z) - 26 * s) > 48 && Math.hypot(u - X(all.at(-1).x) - 30 * s, v - Z(all.at(-1).z)) > 48 && !(u > w - 74 * s && v > w - 76 * s)); }
+  c.width = c.height = px; g.drawImage(q.base, 0, 0); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round'; if (said) { g.globalAlpha = 0.85; tiles(g, q.bad ||= squares(t, q), () => striped(g)); g.globalAlpha = 1; }
+  const line = (pts, c2, dash = []) => { for (const [color, l] of [[INK, 8], [c2, 4.5]]) { g.setLineDash(color === INK ? [] : dash); g.strokeStyle = color; g.lineWidth = l * s; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p.x), Z(p.z))); g.stroke(); } g.setLineDash([]); };
+  line(q.past, '#fff'); line(q.gentle.pts, '#6fb0ff'); line(q.ahead.pts, ROPE); const top = q.ahead.pts.at(-1), x = X(top.x), z = Z(top.z); g.fillStyle = '#d8432a'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(x, z); g.lineTo(x, z - 24 * s); g.lineTo(x + 17 * s, z - 17 * s); g.lineTo(x, z - 10 * s); g.fill(); g.stroke(); word(g, 'Top', x + (x > w - 60 ? -10 : 22) * s, z + 2, 17 * s, x > w - 60 ? 'right' : 'left');
+  const me = q.here; g.beginPath(); g.arc(X(me.x), Z(me.z), 9 * s, 0, 7); g.fillStyle = '#d8432a'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); word(g, 'You', clamp(X(me.x), 24, w - 24), clamp(Z(me.z) + 28 * s, 20, w - 6), 20 * s);
+  // Which way the wind blew, when somebody measured or forecast it
+  if (t.dayInfo.windBy !== 'guess') { const L = Math.hypot(t.wind.x, t.wind.z), cx = w - 34 * s, cy = w - 38 * s; g.save(); g.fillStyle = '#ffffffe8'; g.beginPath(); g.arc(cx, cy, 27 * s, 0, 7); g.fill(); g.translate(cx, cy - 5 * s); g.rotate(Math.atan2(t.wind.z / L, t.wind.x / L)); g.strokeStyle = g.fillStyle = INK; g.lineWidth = 4 * s; g.beginPath(); g.moveTo(-15 * s, 0); g.lineTo(6 * s, 0); g.stroke(); g.beginPath(); g.moveTo(17 * s, 0); g.lineTo(4 * s, -8 * s); g.lineTo(4 * s, 8 * s); g.fill(); g.restore(); g.font = `700 ${13 * s}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.fillStyle = INK; g.fillText('Wind', cx, cy + 20 * s); }
 }
 // For the radio: you, Robin facing you, the thing you can see, and where Robin goes with what you said
 export function drawRadio(c, t, q, ways = []) {

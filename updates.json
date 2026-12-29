@@ -19,6 +19,30 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T15:06:00Z",
+      "version": "0.96",
+      "title": "Turn around here?",
+      "done": [
+        "New drill: five moments part way up a real run. Go on, go gentler or head down, and say which one thing decided it",
+        "The map shows your track, a gentler way, the wind and the ground over 30°. Beside it: the clock, your own turnaround time and what you've met",
+        "Heading down always earns a point. A close top is never a reason",
+        "After your answer, the map stripes the slopes it would call suspect",
+        "The season log now says if you tend to go past your own time"
+      ]
+    },
+    {
+      "time": "2026-12-29T15:05:00Z",
+      "version": "0.95",
+      "title": "Read a stranger's trip report",
+      "done": [
+        "New drill: a real run, a real morning and three short trip reports. Tap the lines that tell you something about the snow on your run",
+        "Check how old a report is, which side of the mountain it was on, and how high",
+        "Look for what somebody saw or heard. \"Totally stable\" is an opinion",
+        "Sometimes the most useful line is hiding in the bragging",
+        "The writers are made up, and labelled that way. The run, the date and the snow record are real"
+      ]
+    },
+    {
       "time": "2026-12-29T14:05:00Z",
       "version": "0.94",
       "title": "Pack for the day",
