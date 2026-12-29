@@ -408,5 +408,15 @@
   "title": "Three questions on the drive home",
   "body": "After a real day in the log, a one-minute talk with Robin on the way home: when were we closest to trouble, what surprised us, and what would we do again? Tap from moments that really happened in your day: a sign you met, a stop you skipped, the clock running late, a suspect stretch you crossed. Next time you open the same run, your own answer is the first thing on the plan map. Not offered when someone was caught or buried. A day that went well never reads as proof the plan was good. Builds on js/fieldnote.js, js/habits.js and js/second.js.",
   "label": "idea"
+ },
+ {
+  "title": "Plan for someone else",
+  "body": "Same run, same morning, but you're planning for a made-up friend: slower on the climb, new to skins, or due home by three. Before you draw, you get a short card about them. The plan has to fit their pace, not yours: a gentler way up, an earlier turnaround, closer stops. At the end the day is judged on whether the plan fit the person, never on luck. The friend is labelled made up, never hurt, and never mocked for being slow. Builds on js/daylight.js, js/meet.js and js/carpark.js.",
+  "label": "idea"
+ },
+ {
+  "title": "A shorter end of the day",
+  "body": "The end screen can now hold more than ten cards: stops, clock, pack, trail, field note and more. Open it with the call, the day and the one card worth reading today, picked from what went wrong or right, and fold the rest under one button with a count. Nothing is lost, and the season log still keeps it all. Quicker to read on a phone. The rule for a day when someone was caught or buried stays as it is.",
+  "label": "idea"
  }
 ]
