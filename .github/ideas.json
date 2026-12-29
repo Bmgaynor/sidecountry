@@ -418,5 +418,15 @@
   "title": "A shorter end of the day",
   "body": "The end screen can now hold more than ten cards: stops, clock, pack, trail, field note and more. Open it with the call, the day and the one card worth reading today, picked from what went wrong or right, and fold the rest under one button with a count. Nothing is lost, and the season log still keeps it all. Quicker to read on a phone. The rule for a day when someone was caught or buried stays as it is.",
   "label": "idea"
+ },
+ {
+  "title": "Give the morning talk",
+  "body": "A new quick drill. You've read the brief on a real past morning, and the group is standing at the car. Pick the three things they need to hear for this run, and put the one that decides the day first. The other lines are all true, but they don't change anything here: snow on a side the run doesn't face, wind that never got up. Marked on what matters for this run, never on how the day turned out. Builds on js/overnight.js and js/carpark.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Count heads",
+  "body": "A new quick drill. You're at the stop you agreed on, and your partner isn't. You know when they dropped in, what the line is and what you last saw. Wait, call on the radio, move to where you can see, or start back up? Each round has a real run, a clock and one thing on the map that decides it. Usually it's a lost ski or a wrong turn. Nobody is ever hurt or buried, there are no jokes, and it ends on a link to a real class. Builds on js/radio.js and js/meet.js.",
+  "label": "idea"
  }
 ]
