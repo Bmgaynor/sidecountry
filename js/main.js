@@ -55,6 +55,8 @@ import { endCard as longCard, tend } from './howlong.js';
 import * as eyes from './glass.js';
 import * as trail from './trail.js';
 import * as oldtrack from './oldtrack.js';
+import * as setskin from './setskin.js';
+import * as bearing from './bearing.js';
 import * as topcheck from './topcheck.js';
 import * as back from './lookback.js';
 import { Scope } from './scope.js';
@@ -97,7 +99,7 @@ const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock
 const keys = new Set(), touch = { l: false, r: false, pop: false, skid: false };
 audio.mute(store.get('mute') === '1');
 
-function setState(s) { state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
+function setState(s) { state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.classList.toggle('whiteout', !!sim?.nav); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
 // The wardrobe
 let look = parse(store.get('skier'));
 function wear(o) { look = o; store.set('skier', JSON.stringify(o)); r.makeSkier(o); racks(); }
@@ -193,7 +195,7 @@ function callMode(on) {
   title(); $('title').scrollTop = 0; $('levels').querySelector('button')?.focus({ preventScroll: true });
 }
 // Your best on each drill, on its button
-function showDrills() { for (const [id, key, m] of [['blowGo', 'drill', way], ['eyeGo', 'steep', steep], ['tintsGo', 'paint', tinting], ['stopsGo', 'stops', stops], ['viewsGo', 'views', which], ['whereGo', 'where', me]]) { const t = m.tallyText(m.parse(store.get(key))).match(/: (.+? out of \d+)/); $(id + 'Best').textContent = t ? `Best: ${t[1]}` : ''; } }
+function showDrills() { for (const [id, key, m] of [['blowGo', 'drill', way], ['eyeGo', 'steep', steep], ['tintsGo', 'paint', tinting], ['stopsGo', 'stops', stops], ['laysGo', 'setskin', setskin], ['viewsGo', 'views', which], ['whereGo', 'where', me]]) { const t = m.tallyText(m.parse(store.get(key))).match(/: (.+? out of \d+)/); $(id + 'Best').textContent = t ? `Best: ${t[1]}` : ''; } }
 function brief() {
   showDrills();
   const f = sim.t.forecast();
@@ -221,7 +223,7 @@ function brief() {
 function lightAt(t, h) { if (!h || !t.real || t.hour) return; const { day } = t.dayInfo; t.lit = h; t.sun = sunOn(day, h, t.azimuth); t.lamp = h > sunset(day) - 0.4 || h < sunrise(day) + 0.4; }
 function arrive() { if (rival) lightAt(sim.t, rival.lit); else if (climb?.ended === 'top' && st.on) lightAt(sim.t, climb.dropAt); }
 function drop() {
-  audio.start(); undress(); sim = build(climb?.late && climb.plannedHour && sim?.t.corn ? climb.plannedHour + climb.late / 60 : st.hour); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); const stops = !rival && map.seed === sim.t.seed && sim.t.real ? meet.fits(map.plan, map.meets) : []; if (stops.length) sim.meets = new meet.Relay(stops); arrive(); r.load(sim); sim.setGear(gear(look)); if (rival) guideEnd(); else if (guide) guide.step = 'ski'; pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
+  audio.start(); undress(); sim = build(climb?.late && climb.plannedHour && sim?.t.corn ? climb.plannedHour + climb.late / 60 : st.hour); rec = new Recorder(); saved = null; ghost = rival ? new Replay(sim.t, rival) : null; r.setGhost(ghost, rival?.look); if (map.plan && map.seed === sim.t.seed) sim.setPlan(map.plan); sim.setSpots(safeSpots(sim.t)); const stops = !rival && map.seed === sim.t.seed && sim.t.real ? meet.fits(map.plan, map.meets) : []; if (stops.length) sim.meets = new meet.Relay(stops); if (!rival && !guide && map.seed === sim.t.seed && map.bearings?.length) { sim.nav = new bearing.Nav(sim.t, map.bearings); needleTape(); } arrive(); r.load(sim); sim.setGear(gear(look)); if (rival) guideEnd(); else if (guide) guide.step = 'ski'; pal = !rival && store.get('partner') !== '0' ? new Partner(sim) : null; if (pal) r.setGhost(pal, LOOK, true); lensLock = false; setState('play'); toast(sim.nav ? 'Turn until the yellow arrow meets the red line.' : coarse ? 'Hold a side to turn. Link your turns.' : 'Arrow keys to turn. Link your turns.', 'info', 3200);
   const c = ready?.go && pal && !rival ? ready : null; ready = c; if (c) c.go = false;
   if (sim.meets) sim.meets.start(pal); if (c) c.check.start(pal, sim.meets);
   if (c?.check.stops && !c.check.has('first')) toast(`${NAME}: "Oh, are we going?"`, 'info', 3200); else if (sim.meets) { toast(pal ? `${NAME}: "I'll watch from here. Stop at the blue flag."` : 'Your stops are the blue flags.', 'info', 3200); } else if (st.on && !rival && map.meets.length && map.seed === sim.t.seed) toast('Your planned stops were for another line.', 'info', 3200);
@@ -240,7 +242,7 @@ const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
   if (duo || sim.sled || !['title', 'play', 'pause', 'over'].includes(state) || state === 'title' && waiting()) return;
   mapFrom = state === 'play' ? 'pause' : state; if (mapFrom !== 'pause') unsettle(); setState('map'); map.flags = sim.t.old && trek ? trek.notes : []; const old = past()?.look || null;
-  map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail } : null, old); $('mapEnd').focus({ preventScroll: true });
+  map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail, ...(sim.nav && { ft: sim.nav.ft, leg: sim.nav.at, legs: sim.nav.legs }) } : null, old, !!sim.nav); $('mapEnd').focus({ preventScroll: true });
 }
 // Second look: a day from the log that went badly, opened on the map with the line you took
 let again = null, missed = null; const past = () => (st.on && again?.line === st.line && again.day === st.day ? again : null);
@@ -404,25 +406,34 @@ function openStops() {
   const now = todays()?.day, more = st.list.filter(d => d !== now && windyDay(d)), set = stops.deal(st.lines.map(l => l.id), more); if (!set) return;
   audio.start(); undress(); r.setGhost(null); mapFrom = 'title'; map.flags = []; waits = { set, at: -1, says: [], days: more }; setState('map'); $('mapSide').scrollTop = 0; stopNext();
 }
+// Set a good skin track: the same five rounds on the same card, but you draw the way up
+function openLays() {
+  const now = todays()?.day, more = st.list.filter(d => d !== now && windyDay(d)), set = setskin.deal(st.lines.map(l => l.id), more); if (!set) return;
+  audio.start(); undress(); r.setGhost(null); mapFrom = 'title'; map.flags = []; waits = { lay: true, set, at: -1, says: [], days: more }; setState('map'); $('mapSide').scrollTop = 0; stopNext();
+}
+function layOn(q, s) {
+  const v = setskin.judge(map.t, s.q, s.pts), last = q.says.push(v) === q.set.length; s.next = last ? 'How did I do?' : 'Next slope'; s.note = [`${nice(q.set[q.at].day)}. Striped: suspect. On your track, red is on or under it, yellow is too steep to skin.${v.better ? ' Blue is another way.' : ''} From the map and the wind side only, so it can be wrong.`];
+  if (last) store.set('setskin', JSON.stringify(setskin.keep(setskin.parse(store.get('setskin')), setskin.endSay(q.says).sum))); map.stopSaid(v); $('stop').scrollIntoView({ block: 'nearest' }); $('stopGo').focus({ preventScroll: true });
+}
 async function stopNext() {
   const q = waits, i = ++q.at, head = () => `Slope ${i + 1} of ${q.set.length}: ${st.lines.find(l => l.id === q.set[i].line).name}`; map.stop = { head: head() }; map.draw();
   let t = null, p = null;
   for (let n = 0; n < stops.TRIES && !p; n++) {
     if (n) q.set[i] = stops.swap(q.set, i, n, st.lines.map(l => l.id), q.days);
     const { line, day } = q.set[i]; try { await st.fetch(line); } catch { if (waits === q) { q.at--; map.stop = { head: head(), lost: true }; map.draw(); } return; } await new Promise(f => setTimeout(f, 30)); if (waits !== q || state !== 'map') return;
-    t = new RealTerrain(st.lines.find(l => l.id === line), st.grids[line], plainRead(day), st.trees[line]); p = stops.find(t);
+    t = new RealTerrain(st.lines.find(l => l.id === line), st.grids[line], plainRead(day), st.trees[line]); p = (q.lay ? setskin : stops).find(t);
   }
   if (!p) { q.at--; map.stop = { head: head(), lost: true }; map.draw(); return; }
   store.set('calls', JSON.stringify(addCall(calls(), q.set[i].day, 0)));   // the wind is on show here, so the game never asks for your own call on this one
-  map.openStop(t, p); map.stop.head = head(); map.stopPanel(); $('stopHead').scrollIntoView({ block: 'nearest' });
+  if (q.lay) map.openLay(t, p); else map.openStop(t, p); map.stop.head = head(); map.stopPanel(); $('stopHead').scrollIntoView({ block: 'nearest' });
 }
 function stopOn() {
-  const q = waits, s = map.stop; if (!q) return; if (s.end) { openStops(); return; } if (s.lost) { stopNext(); return; } if (!s.said) {
+  const q = waits, s = map.stop; if (!q) return; if (s.end) { if (q.lay) openLays(); else openStops(); return; } if (s.lost) { stopNext(); return; } if (!s.said && q.lay) { if (s.q && setskin.there(s.q, s.pts)) layOn(q, s); return; } if (!s.said) {
     if (!s.at) return; const v = stops.judge(map.t, s.q, s.at.x, s.at.z), last = q.says.push(v) === q.set.length; s.next = last ? 'How did I do?' : 'Next slope'; s.note = [`${nice(q.set[q.at].day)}. Hatched: where a slide on that slope could run. ${v.seen.every(Boolean) ? '' : 'Dark parts of the line are out of your sight. '}From the map and the wind side only, so it can be wrong.`];
     if (last) store.set('stops', JSON.stringify(stops.add(stops.parse(store.get('stops')), stops.endSay(q.says).sum))); map.stopSaid(v); $('stop').scrollIntoView({ block: 'nearest' }); $('stopGo').focus({ preventScroll: true }); return;
   }
   if (q.says.length < q.set.length) { stopNext(); return; }
-  const a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; Object.assign(s, { head: 'Five slopes, done', end: stops.endSay(q.says), next: 'Five more', note: [`${stops.tallyText(stops.parse(store.get('stops')))} Game practice, not avalanche training. Learn to move as a group in `, a, '.'] }); map.draw(); $('stopGo').focus({ preventScroll: true });
+  const a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; Object.assign(s, { head: 'Five slopes, done', end: (q.lay ? setskin : stops).endSay(q.says), next: 'Five more', note: q.lay ? [`${setskin.tallyText(setskin.parse(store.get('setskin')))} Game practice, not avalanche training. Learn to choose a way up in `, a, '.'] : [`${stops.tallyText(stops.parse(store.get('stops')))} Game practice, not avalanche training. Learn to move as a group in `, a, '.'] }); map.draw(); $('stopGo').focus({ preventScroll: true });
 }
 // Color in the wind side: five stretches of topo map, a finger for a brush, then the map's own stripes over it
 let tints = null;
@@ -655,7 +666,7 @@ function askWait() { if (!duo && state === 'play' && !sim.meets?.holding && pal?
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = $('longEnd').hidden = $('oldEnd').hidden = $('trailEnd').hidden = $('meetEnd').hidden = $('checkEnd').hidden = $('backUp').hidden = $('wordEnd').hidden = $('noteCard').hidden = true; field = null; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
+  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = $('longEnd').hidden = $('oldEnd').hidden = $('trailEnd').hidden = $('meetEnd').hidden = $('cloudEnd').hidden = $('checkEnd').hidden = $('backUp').hidden = $('wordEnd').hidden = $('noteCard').hidden = true; field = null; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
   trip = { t, title: v.title, text: v.text, how, good: v.good, score: sim.score, time: sim.time, trail: how === 'road' || how === 'buried' ? [...sim.trail] : [], up: climb?.walked || [], mood: grim ? '' : how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral' };
@@ -669,6 +680,7 @@ function judge(how) {
   if (v.good === false) { const up = climb?.walked || climb?.samples || [], hit = how === 'caught' ? up[up.length - 1] : sim.slid; Object.assign(entry, { hour: t.hour || 0, way: how === 'caught' ? [] : flat(sim.trail), up: flat(up), ...(how !== 'caught' && { m: Math.round(m) }), ...(hit && { slid: [Math.round(hit.x), Math.round(hit.z)] }) }); }
   const back = climb?.word && !rival ? backAt(climb, how, how === 'road' ? sim.crashes : 0) : null, told = back && wordCard(climb.word, how, back, sim.trail); if (told) { climb.day.back = back.hour; entry.word = told.title; $('wordEnd').hidden = false; $('wordEnd').dataset.good = told.good; $('wordTitle').textContent = told.title; $('wordText').textContent = told.text; $('wordTell').textContent = TELL; $('wordTell').disabled = false; }
   const kept = sim.meets && meet.said(sim.meets, how, sim.meets.list.map(q => meet.check(t, sim.plan, sim.meets.list, q)), pal ? NAME : ''); $('meetEnd').hidden = !kept; if (kept) { $('meetEnd').dataset.good = kept.good; $('meetTitle').textContent = kept.title; $('meetSaid').textContent = kept.text; }
+  const blind = sim.nav && bearing.judge(t, sim.nav.legs, sim.trail, how); $('cloudEnd').hidden = !blind; if (blind) { $('cloudEnd').dataset.good = blind.good; $('cloudTitle').textContent = blind.title; $('cloudSaid').textContent = blind.text; $('cloudRows').replaceChildren(...blind.rows.map(w => { const li = made('li', w.text); li.dataset.ok = w.good; return li; })); }
   const talked = ready && !ready.go && pal ? topcheck.said(ready.check, how, { lost: pal.lost, asked: !!sim.meets?.asked }, NAME) : null; $('checkEnd').hidden = !talked; if (talked) { $('checkEnd').dataset.good = talked.good; $('checkTitle').textContent = talked.title; $('checkText').textContent = talked.text; }
   const own = climb?.day && !rival ? clockCard(climb, how) : null; $('ownTime').hidden = !own; if (own) { $('ownTime').dataset.good = own.good; $('ownTitle').textContent = own.title; $('ownText').textContent = own.text; entry.clock = own.title; }
   const someone = rival || guide ? null : oldtrack.endCard(climb, how); $('oldEnd').hidden = !someone; if (someone) { $('oldEnd').dataset.good = someone.good; $('oldEndTitle').textContent = someone.title; $('oldEndText').textContent = someone.text; }
@@ -845,11 +857,11 @@ function over(how) {
 }
 function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
-  $('speed').textContent = Math.round(sim.speed * 2.237);
+  $('speed').textContent = Math.round(sim.speed * 2.237); if (sim.nav) needle();
   if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = sim.sled ? `${sim.time.toFixed(1)} s` : '';
   if (sim.speed > 15.5 && !sim.replay && !sim.sled && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : 'Too fast? Press X to skid.', 'info', 3000); }
-  const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: sim.sled ? sim.p.x : 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), own = !gate && sim.meets?.next, to = own && Math.hypot(own.x - sim.p.x, own.z - sim.p.z) < 160 ? own : q, far = to ? Math.hypot(to.x - sim.p.x, to.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < 160);
-  if (far < 160) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(to.x - sim.p.x, to.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = to === own ? far < meet.RADIUS ? 'Stop here' : `Your stop ${Math.round(far * 3.28)} ft` : sim.sled ? `Top ${Math.round(far * 3.28)} ft` : gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
+  const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: sim.sled ? sim.p.x : 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), own = !gate && sim.meets?.next, sight = sim.nav ? bearing.NEAR : 160, to = own && Math.hypot(own.x - sim.p.x, own.z - sim.p.z) < sight ? own : q, far = to ? Math.hypot(to.x - sim.p.x, to.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < sight);
+  if (far < sight) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(to.x - sim.p.x, to.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = to === own ? far < meet.RADIUS ? 'Stop here' : `Your stop ${Math.round(far * 3.28)} ft` : sim.sled ? `Top ${Math.round(far * 3.28)} ft` : gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
   $('bWait').hidden = !pal?.canAsk || !!sim.meets?.holding;
   $('drop').style.transform = `translateY(${Math.max(0, Math.min(1, sim.p.z / sim.t.length)) * 100}%)`;
   $('stress').style.opacity = sim.stress > 0.06 ? 1 : 0; $('stressBar').style.transform = `scaleX(${sim.stress})`; $('stress').classList.toggle('hot', sim.stress > 0.42);
@@ -858,6 +870,14 @@ function hud() {
   // Arrow points where the wind is blowing, relative to the view
   const a = Math.atan2(sim.t.wind.x, sim.t.wind.z) - r.camYaw; $('windArrow').style.transform = `rotate(${-a}rad)`;
   body.classList.toggle('lens', lensOn()); $('bLens').classList.toggle('on', lensLock); $('bLens').setAttribute('aria-pressed', lensLock);
+}
+// In the cloud: a strip of compass with the leg's bearing marked on it, and the altimeter
+const TAPE = 1.7;
+function needleTape() { if (!$('ndTape').childElementCount) $('ndTape').innerHTML = `<svg width="${1080 * TAPE}" height="34" viewBox="0 0 ${1080 * TAPE} 34">${Array.from({ length: 72 }, (_, i) => { const d = i * 15, x = d * TAPE, name = d % 45 ? '' : bearing.point(d); return `<path d="M${x} 34v${name ? -7 : -11}" stroke="#14202e" stroke-width="${name ? 3 : 2}"/>${name ? `<text x="${x}" y="22" text-anchor="middle" font-size="19" font-weight="800" fill="#14202e">${name}</text>` : ''}`; }).join('')}</svg>`; }
+function needle() {
+  const v = sim.nav, q = v.leg; if (!q || v.deg == null) return;
+  const half = $('ndTape').parentNode.clientWidth / 2, off = bearing.apart(q.deg, v.deg) * TAPE, edge = half - 12; $('ndTape').style.transform = `translateX(${(half - (v.deg + 360) * TAPE).toFixed(1)}px)`; $('ndMark').style.transform = `translateX(${Math.max(-edge, Math.min(edge, off)).toFixed(1)}px)`; $('ndMark').dataset.on = Math.abs(off) < 12 * TAPE;
+  const ft = `${(Math.round(v.ft / 10) * 10).toLocaleString('en-US')} ft`, say = `Leg ${v.at + 1}: ${bearing.degrees(q.deg)} ${v.at === v.legs.length - 1 ? 'to the bottom' : `until ${q.ft.toLocaleString('en-US')} ft`}`; if ($('ndFt').textContent !== ft) $('ndFt').textContent = ft; if ($('ndSay').textContent !== say) $('ndSay').textContent = say;
 }
 // Two reminders on the way down, once each, and never over a warning
 function nudge() {
@@ -947,7 +967,7 @@ function tick(dt, forced) {
   if (state === 'hike') { hikeTick(dt); audio.update(hiker, state === 'hike'); r.frame(dt, { calm, paused: state !== 'hike' }); return; }
   if (state === 'drill') { drillTick(dt); return; } if (state === 'glass') { glassTick(dt); return; } if (state === 'views' || state === 'where') return;
   const inp = forced || input();
-  if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (sim.meets) relay(Math.min(0.1, dt)); if (pal && !sim.over) { const d = Math.min(0.1, dt); const lost = pal.lost; pal.step(d); if (pal.lost && !lost) toast(`${NAME}: "Where did you want me to stop?"`, 'info', 2600); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
+  if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (sim.nav?.step(sim.p, sim.heading, Math.min(0.1, dt)) && !sim.over) { toast(bearing.turnText(sim.nav.leg), 'info', 2600); audio.blip(620); navigator.vibrate?.(30); } if (sim.meets) relay(Math.min(0.1, dt)); if (pal && !sim.over) { const d = Math.min(0.1, dt); const lost = pal.lost; pal.step(d); if (pal.lost && !lost) toast(`${NAME}: "Where did you want me to stop?"`, 'info', 2600); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
   // The plan map covers the whole screen: get the ground ready behind it and draw nothing
   if (state === 'map') { r.stream(false); return; } if (!forced && STILL.test(state) && ++nap % 3) { rest += dt; return; } dt = Math.min(0.1, dt + rest); rest = 0;
@@ -1044,7 +1064,7 @@ if (r) {
   $('mGlass').onclick = $('glassGo').onclick = openGlass; $('glAsk').onclick = () => glassAt(); $('glZoom').onclick = glassZoom; $('glDone').onclick = glassDone; $('backGo').onclick = openBack; $('glPic').onclick = backPicture; $('glBack').onclick = glassLeave; $('glAgain').onclick = () => { $('glEnd').hidden = true; glassText('Take another look.'); $('glAsk').focus({ preventScroll: true }); };
   $('tintsGo').onclick = openTint; $('tintGo').onclick = tintOn; $('tintLeave').onclick = title;
   $('viewsGo').onclick = openViews; $('vwNext').onclick = viewOn; $('vwLeave').onclick = title; whereSetup();
-  $('stopsGo').onclick = openStops; $('stopGo').onclick = stopOn; $('stopLeave').onclick = title;
+  $('stopsGo').onclick = openStops; $('laysGo').onclick = openLays; $('stopGo').onclick = stopOn; $('stopLeave').onclick = title;
   $('eyeGo').onclick = openEye; $('eyDeg').oninput = () => eyeDeg(); $('eyLess').onclick = () => eyeDeg(-1); $('eyMore').onclick = () => eyeDeg(1); $('eyYes').onclick = () => eyeSay(true); $('eyNo').onclick = () => eyeSay(false);
   $('blowGo').onclick = openDrill; $('drGo').onclick = drillPoint; $('drRead').onclick = () => drillRead(); $('drNext').onclick = drillOn; $('drAgain').onclick = drillBack; $('drLeave').onclick = $('drQuit').onclick = title; $('drRose').replaceChildren(...SIDES.map((n, i) => { const e = made('button', n); e.type = 'button'; e.dataset.at = n; e.setAttribute('aria-label', `${COMPASS[i]}-facing`); e.onclick = () => drillSide(i); return e; }));
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };

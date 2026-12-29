@@ -21,6 +21,7 @@
   <div class="windbox"><svg id="windArrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><span>wind</span></div>
   <div class="descent"><div id="drop"><i></i></div></div>
   <div id="stress"><span>Slab stress</span><div><i id="stressBar"></i></div></div>
+  <div id="needle"><div><i id="ndTape"></i><i id="ndMark"></i></div><p><b id="ndFt"></b><span id="ndSay"></span></p></div>
   <div id="safe"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><span></span></div>
   <div id="chase"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor"/></svg><span></span></div>
   <div class="legend"><span class="a27">27°</span><span class="a30">30°</span><span class="a35">35°</span><span class="a45">45°+</span><span class="slab">Wind slab</span></div>
@@ -78,6 +79,7 @@
     <button id="eyeGo" type="button"><b>How steep is it?</b><span>Guess the angle of a real slope by eye.</span><small id="eyeGoBest"></small></button>
     <button id="tintsGo" type="button"><b>Color in the wind side</b><span>Paint what the wind loaded on the map.</span><small id="tintsGoBest"></small></button>
     <button id="stopsGo" type="button"><b>Where would you stop?</b><span>Pick the place to wait for your partner.</span><small id="stopsGoBest"></small></button>
+    <button id="laysGo" type="button"><b>Set a good skin track</b><span>Draw a way up between two flags.</span><small id="laysGoBest"></small></button>
     <button id="viewsGo" type="button"><b>Which view is this map?</b><span>One piece of map, three real views.</span><small id="viewsGoBest"></small></button>
     <button id="whereGo" type="button"><b>Where are you?</b><span>Look around, then find yourself on the map.</span><small id="whereGoBest"></small></button>
     <a href="beacon/index.html"><b>Beacon practice</b><span>Find the practice beacon in the bag.</span></a></div></section>
@@ -102,7 +104,7 @@
     <div id="meet" role="group" aria-labelledby="meetHead" hidden><small id="meetAt"></small><h3 id="meetHead"></h3><p id="meetText" role="status"></p><ul id="meetList" aria-label="What the map says about this stop"></ul><small>From the map and the wind side only, so it can be wrong.</small>
       <div class="acts"><button id="meetGo" type="button">Move it somewhere better</button><button id="meetOut" type="button">Take it out</button><button id="meetOk" class="main" type="button">Keep it</button></div></div>
     <div id="stop" role="group" aria-labelledby="stopHead" hidden><small id="stopAt"></small><h3 id="stopHead"></h3><p id="stopText" role="status"></p><ul id="stopList" aria-label="What the map says about your spot"></ul><small id="stopNote"></small>
-      <div class="acts"><button id="stopGo" class="main" type="button">Stop here</button><button id="stopLeave" type="button">Leave</button></div></div>
+      <div class="acts"><button id="stopGo" class="main" type="button">Stop here</button><button id="stopUndo" type="button" hidden>Undo</button><button id="stopLeave" type="button">Leave</button></div></div>
     <div id="tint" role="group" aria-labelledby="tintHead" hidden><small id="tintAt"></small><h3 id="tintHead"></h3><p id="tintText" role="status"></p><ul id="tintList" aria-label="Your paint against the map"></ul><small id="tintNote"></small>
       <div class="acts"><button id="tintGo" class="main" type="button">Check it</button><button id="tintRub" type="button" aria-pressed="false">Rub out</button><button id="tintClear" type="button">Start over</button><button id="tintShade" type="button" aria-pressed="false">Slope color</button><button id="tintLeave" type="button">Leave</button></div></div>
     <div id="talk" role="dialog" aria-labelledby="talkHead" aria-describedby="talkText" hidden><span id="talkFace"></span><div><h3 id="talkHead">Robin has an idea</h3><p id="talkText" role="status"></p></div><div class="acts"><button id="talkOver" class="main" type="button">Talk it over</button><button id="talkYes" type="button">Take Robin's line</button><button id="talkNo" type="button">Keep our line</button></div></div>
@@ -110,6 +112,7 @@
     <div id="top" role="alertdialog" aria-labelledby="topText" hidden><p id="topText"></p><div class="acts"><button id="topA" type="button">Ski plan A</button><button id="topB" type="button">Ski plan B</button><button id="topDown" type="button">Go back down</button></div></div>
     <div id="choice" role="alertdialog" aria-labelledby="choiceText" hidden><p id="choiceText"></p><small>Made up by the game from that day's snow.</small><div class="acts"><button id="goOn" type="button">Keep going</button><button id="goBack" class="main" type="button">Turn around</button></div></div>
     <div id="oldBox" role="group" aria-labelledby="oldHead" hidden><h3 id="oldHead">An old skin track</h3><p id="oldText" role="status"></p> <small id="oldNote"></small><button id="oldGo" type="button">Follow it</button></div>
+    <div id="cloudBox" role="group" aria-labelledby="cloudHead" hidden><h3 id="cloudHead">Cloud on the run</h3><p id="cloudText" role="status"></p><ol id="cloudList" hidden></ol><small id="cloudNote" hidden>From lidar and your line. Bearings are from true north; a real compass needs setting for that first.</small><button id="cloudGo" type="button"></button></div>
     <div id="lineBox" hidden><canvas id="profile" aria-hidden="true"></canvas><p id="lineSum"></p><p id="lineBelow"></p></div>
     <div id="times" hidden>
       <div id="long" role="group" aria-labelledby="longHead" hidden><h3 id="longHead">How long will the climb take?</h3><p id="longAsk"></p><output id="longNum" for="longMin"></output><div class="slide"><button id="longLess" type="button" aria-label="Ten minutes less">−</button><input id="longMin" type="range" aria-label="Your guess"><button id="longMore" type="button" aria-label="Ten minutes more">+</button></div><div class="acts"><button id="longGo" class="main" type="button">Lock it in</button><button id="longSkip" type="button">Just show me</button></div></div>
@@ -164,6 +167,7 @@
   <div id="trailEnd" hidden><small>Breaking trail</small><h3 id="trailEndTitle"></h3><p id="trailEndText"></p></div>
   <div id="longEnd" hidden><small>Your time guess</small><h3 id="longEndTitle"></h3><p id="longEndText"></p></div>
   <div id="meetEnd" hidden><small>Your planned stops</small><h3 id="meetTitle"></h3><p id="meetSaid"></p></div>
+  <div id="cloudEnd" hidden><small>In the cloud</small><h3 id="cloudTitle"></h3><p id="cloudSaid"></p><ul id="cloudRows"></ul><p><a href="https://nwac.us/avalanche-awareness-classes/" target="_blank" rel="noopener">Learn to find your way in a real class</a></p></div>
   <div id="checkEnd" hidden><small>Talk before you drop</small><h3 id="checkTitle"></h3><p id="checkText"></p></div>
   <div id="wordEnd" hidden><small>The note you left</small><h3 id="wordTitle"></h3><p id="wordText"></p><button id="wordTell" type="button"></button></div>
   <div id="who2" hidden><small>You and Robin</small><h3 id="who2Title"></h3><p id="who2Text"></p><small class="made">Robin and the talk are made up. The terrain and the day are real.</small></div>

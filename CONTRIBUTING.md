@@ -61,6 +61,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |
 | `js/lookback.js` | Looking back up at your tracks from the bottom |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
+| `js/setskin.js` | The drill on setting a skin track between two flags |
+| `js/bearing.js` | Skiing by compass and altimeter when cloud is down on the run |
 | `js/paint.js` | The drill on coloring in the wind side |
 | `js/trail.js` | Breaking trail in new snow, and swapping leads with Robin |
 | `js/meet.js` | Planning where you and Robin stop, and Robin holding back until you do |

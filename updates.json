@@ -19,6 +19,32 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T05:57:00Z",
+      "version": "0.84",
+      "title": "Set a good skin track",
+      "done": [
+        "New drill on the start screen: two flags on a real slope and that morning's wind. Tap your way up between them",
+        "Each leg says how steeply it climbs while you draw",
+        "Then the map shows where it was too steep to skin, how many kick turns it needs, and what ran on or under a suspect slope",
+        "If there's a better way up, it's drawn beside yours in blue. The clock counts, so the longest way round isn't the answer",
+        "Five slopes, two points each, and your best score is kept",
+        "Fixed: on a phone, a good score in Where would you stop? hid the buttons on your plan map until you reloaded"
+      ]
+    },
+    {
+      "time": "2026-12-29T05:56:00Z",
+      "version": "0.83",
+      "title": "White out: ski a bearing",
+      "done": [
+        "On mornings with cloud down on the run, tap Plan bearings on the plan map. Your line becomes a few legs, each with a compass bearing and the altitude where the next one starts",
+        "On the way down the cloud is thick, with a compass and an altimeter on screen",
+        "No wands to follow, and the map can't show where you are",
+        "The end of the day says how close you stayed to each leg, and whether the slope pulled you off it",
+        "It's up to you: leave it alone and the cloud is as thin as before",
+        "In real life, a whiteout is a good reason to turn around"
+      ]
+    },
+    {
       "time": "2026-12-29T03:49:00Z",
       "version": "0.82",
       "title": "A lighter plan map",

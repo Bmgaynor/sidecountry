@@ -1033,3 +1033,45 @@ test('an old skin track: less trail to break, no word on whether it is a good id
   assert.ok(some >= 2 && some < n, `${some} of ${n} runs have one that morning`); assert.ok(worse && better, `sometimes the worse way, sometimes the better: ${worse}, ${better}`);
   const t = make(lines.find(l => l.id === 'heather'), '2026-01-07'), old = O.laid(t, true), mid = O.between(old, old[2], old[8]); assert.ok(mid.length >= 4 && mid.every(p => old.includes(p))); assert.deepEqual(O.between(old, old[8], old[2]), []); assert.deepEqual(O.between(null, old[8], old[2]), []);
 });
+test('white out: legs you can follow by compass and altimeter, and holding the bearing beats following the slope', async () => {
+  const B = await import('../js/bearing.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, lines = load('lines.json');
+  const make = l => new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, '2026-03-19', 0, nws['2026-03-19']), bin(l.id + '.trees')); let wins = 0, n = 0;
+  const all = playable(days, '2026-06-01'), white = all.filter(d => B.socked(weather(read(days, d, 0, nws[d])))); assert.ok(white.length > all.length * 0.15 && white.length < all.length * 0.5, `${white.length} of ${all.length} mornings`); assert.equal(B.socked({ fog: 0, fall: 0.2 }), false);
+  assert.equal(B.degrees(358), '000°'); assert.equal(B.degrees(-90), '270°'); assert.equal(B.apart(10, 350), 20); assert.equal(B.point(225), 'SW');
+  for (const l of lines) {
+    const t = make(l); t.load = () => 0; n++; const w = Math.min(75, t.half * 0.28), line = [{ x: 0, z: 22 }]; for (let i = 1; i <= 5; i++) line.push({ x: i === 5 ? 0 : (i % 2 ? w : -w), z: 22 + (t.length - 22) * i / 5 });
+    const L = B.legs(t, line); assert.ok(L.length >= 2 && L.length <= B.MOST, `${l.id}: ${L.length} legs`); assert.deepEqual(L[0].from, line[0]); assert.ok(L[L.length - 1].to.z >= t.length - 1);
+    // The bearing agrees with the way the map says a slope faces, and each altitude comes up once, in order
+    for (const [i, q] of L.entries()) { if (i) { assert.deepEqual(q.from, L[i - 1].to); assert.ok(q.ft < L[i - 1].ft); } const a = Math.atan2(q.to.x - q.from.x, q.to.z - q.from.z); assert.ok(Math.abs(B.apart(q.deg, B.facing(t, a))) < 1e-6); assert.match(B.legText(q, false), /^\d{3}° [NESW]{1,2} for [\d,]+ ft, until [\d,]+ ft$/); assert.doesNotMatch(B.legWarn(q), /safe/); }
+    const g = t.grad(30, 200); assert.equal(compass(B.facing(t, Math.atan2(-g.x, -g.z))), compass(t.azimuth + Math.atan2(g.x, -g.z) * 180 / Math.PI));
+    // Walking the legs exactly: every leg starts where it should
+    const nav = new B.Nav(t, L), trail = []; for (const [i, q] of L.entries()) for (let d = 0; d <= q.len; d += 6) { const p = { x: q.from.x + (q.to.x - q.from.x) * d / q.len, z: q.from.z + (q.to.z - q.from.z) * d / q.len }; nav.step(p, 0, 0.1); trail.push(p); if (d > 30 && d < q.len - 30) assert.ok(nav.at >= i, `${l.id} leg ${i + 1}`); }
+    assert.equal(nav.at, L.length - 1); const best = B.judge(t, L, trail, 'road'); assert.ok(best.rows.filter(r => r.good).length >= best.rows.length - 1, `${l.id}: ${best.text}`); for (const how of ['buried', 'caught', 'home', 'turned']) assert.equal(B.judge(t, L, trail, how), null); assert.match(best.text, /reason to turn around/); assert.doesNotMatch(best.title + best.text, /\bsafe|undefined|NaN/);
+    // Skiing it: one holds the needle, one goes where the slope goes
+    const ski = hold => { const s = new Sim(t.seed, t), v = new B.Nav(t, L); for (let i = 0; i < 120 * 200 && !s.over; i++) { v.step(s.p, s.heading, 1 / 120); const g = t.grad(s.p.x, s.p.z), to = hold ? (t.azimuth - v.leg.deg) * Math.PI / 180 : Math.atan2(-g.x, -g.z), e = s.heading - to + Math.sin(s.time * 2.6) * 0.35; s.step({ steer: Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 2.5)), brake: s.speed > 11 }); } let d = 0, k = 0; const c = new B.Nav(t, L); for (const p of s.trail) { c.step(p, 0, 0); d += B.offLeg(c.leg, p).d; k++; } return d / k; };
+    if (ski(true) < ski(false) * 0.8) wins++;
+  }
+  assert.ok(wins >= n * 0.8, `holding the bearing won on ${wins} of ${n} runs`); assert.deepEqual(B.legs(make(lines[0]), [{ x: 0, z: 22 }]), []);
+});
+test('set a good skin track: judged from the map alone, a better way on every slope, and going straight up never wins', async () => {
+  const S = await import('../js/setskin.js'), { route } = await import('../js/tour.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json'); let n = 11; const r = () => (n = n * 16807 % 2147483647) / 2147483647, got = new Set(), titles = new Set(); let count = 0, blind = 0, up = 0, hand = 0;
+  for (const day of ['2025-12-26', '2025-02-24', '2024-12-20']) for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, day), bin(l.id + '.trees')), q = S.find(t, r); if (!q) continue; got.add(l.id); count++;
+    assert.ok(q.b.z < q.a.z && t.height(q.b.x, q.b.z) > t.height(q.a.x, q.a.z) + 50); assert.ok(S.clean(q.good)); assert.ok(q.left >= -t.half && q.left + S.WIDE <= t.half + 1e-6 || t.half * 2 < S.WIDE);
+    const full = S.judge(t, q, q.good.pts), straight = S.judge(t, q, [q.a, q.b]), easy = S.judge(t, q, q.easy.pts); assert.equal(full.points, 2, `${l.id}: ${full.title}`); assert.equal(full.better, null); up += straight.points; blind += easy.points;
+    const thin = q.good.pts.filter((p, i, a) => i % 2 === 0 || i === a.length - 1); hand += S.judge(t, q, thin).points;
+    // The slab is not looked at
+    const real = t.load; t.load = () => 1; assert.equal(S.judge(t, q, [q.a, q.b]).text, straight.text); t.load = real;
+    // Off to the edge of the map and back again keeps clear of nothing for free: the clock counts
+    const far = { x: q.a.x > 0 ? -t.half + 20 : t.half - 20, z: t.length - 10 }, round = S.judge(t, q, [q.a, far, ...q.good.pts]); assert.ok(round.points < 2, `${l.id}: the long way round`);
+    for (const v of [full, straight, easy, round]) { titles.add(v.title); assert.equal(v.rows.length, 4); assert.doesNotMatch(v.title + v.text + v.rows.map(k => k.text).join(), /\bsafe\b|undefined|NaN/); if (v.points < 2) assert.ok(v.better); }
+    const pts = [{ ...q.a }]; assert.equal(S.add(q, pts, q.a.x + 2, q.a.z), false); assert.equal(S.add(q, pts, q.b.x + 5, q.b.z + 5), true); assert.ok(S.there(q, pts)); assert.equal(S.add(q, pts, 0, 0), false);
+  }
+  assert.ok(got.size >= 6 && count >= 12, `${[...got]} ${count}`); assert.ok(up / count < 0.6 && blind / count < 1 && hand / count > 1.2, `straight ${up / count}, easy ${blind / count}, by hand ${hand / count}`); assert.ok(titles.size >= 3, [...titles].join());
+  // Without the extra cost the old route is unchanged, and with it the track goes round
+  const t = new RealTerrain(lines[0], new Uint16Array(bin(lines[0].id + '.u16')), read(days, '2025-12-26'), bin(lines[0].id + '.trees')), plain = suggest(t); assert.deepEqual(route(t, plain[0], plain.at(-1), () => 0), plain);
+  // On any run and morning, a slope turns up before the game gives up
+  const list = playable(days, '2026-12-28'), ids = lines.map(l => l.id), sheets = Object.fromEntries(lines.map(l => [l.id, [new Uint16Array(bin(l.id + '.u16')), bin(l.id + '.trees')]]));
+  for (let k = 0; k < ids.length * 2; k++) { const set = [{ line: ids[k % ids.length], day: list[Math.floor(r() * list.length)] }]; let q = null, m = 0; for (; m < S.TRIES && !q; m++) { if (m) set[0] = S.swap(set, 0, m, ids, list, r); const { line, day } = set[0]; q = S.find(new RealTerrain(lines.find(l => l.id === line), sheets[line][0], read(days, day), sheets[line][1]), r); } assert.ok(q && m <= S.TRIES * 0.6, `${ids[k % ids.length]}: ${m}`); }
+  const v = (points, k) => ({ points, flags: { under: false, steep: false, late: false, many: false, ...(k && { [k]: true }) } }); assert.equal(S.endSay(Array(5).fill(v(2))).good, true); assert.match(S.endSay([v(0, 'under'), v(1, 'steep'), v(0, 'under'), v(2), v(2)]).text, /^5 points out of 10.*wind side/); assert.deepEqual(S.parse('[4,99,"x",7.5]'), [4, 7.5]); assert.deepEqual(S.parse('{'), []); assert.equal(S.tallyText(S.keep([4], 7.5)), 'Best of 2 sets: 7½ out of 10.');
+});

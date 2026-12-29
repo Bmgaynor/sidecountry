@@ -7,7 +7,7 @@ import { Pace } from './pace.js';
 import { facing, open, strength, tail } from './windsign.js';
 
 const TILE = 48, N = TILE / CELL;
-const FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize(), PALE = new T.Color(0xe2e7f0), VIOLET = new T.Color(0xb9b0e6);
+const WHITE = 64, FOG = 0xc3d3ea, SUN = new T.Vector3(0.55, 0.5, 0.42).normalize(), PALE = new T.Color(0xe2e7f0), VIOLET = new T.Color(0xb9b0e6);
 
 function disposeGroup(obj) {
   if (!obj) return;
@@ -275,7 +275,7 @@ export class Renderer {
   // Flat light: no shadows, no far side of the valley. In the trees there is something dark to judge the snow against
   daylight(dt) {
     const p = this.sim.p, w = this.w, flat = this.flying ? w.flat * 0.35 : w.flat, near = this.t.cover ? smooth(0.08, 0.38, this.t.cover(p.x, p.z)) : 0; this.open += (flat * (1 - 0.6 * near) - this.open) * Math.min(1, dt * 1.2); const o = this.open;
-    this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)) + (this.flying ? 260 : 0); const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
+    this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)) + (this.flying ? 260 : 0); if (this.sim.nav) { this.scene.fog.near = 5; this.scene.fog.far = WHITE; } const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
     const dark = this.night.value; if (dark) { this.sun.intensity *= 1 - dark; this.hemi.intensity *= 1 - dark * 0.8; }
     if (this.lamp.visible) {
       const on = this.flying ? 0 : smooth(0.4, 0.9, dark), l = this.lamp, a = this.sim.heading + (this.sim.look?.yaw || 0); l.intensity = on * 34; this.scene.fog.near = lerp(this.scene.fog.near, 12, on); this.scene.fog.far = lerp(this.scene.fog.far, 105, on);
@@ -286,7 +286,7 @@ export class Renderer {
 
   // Build everything that depends on the seed
   load(sim) {
-    this.sim = sim; this.t = sim.t; if (!sim.replay) this.flying = false; this.setWeather(sim.t.weather || CLEAR); this.blowS = strength(this.t); this.blow.value.set(this.t.wind.x, this.t.wind.z).normalize(); this.point(); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
+    this.sim = sim; this.t = sim.t; if (!sim.replay) this.flying = false; { const w = sim.t.weather || CLEAR; this.setWeather(sim.nav ? { ...w, cloud: 1, flat: Math.max(w.flat, 0.95) } : w); } this.blowS = strength(this.t); this.blow.value.set(this.t.wind.x, this.t.wind.z).normalize(); this.point(); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
     for (const c of this.chunks?.values() || []) { this.scene.remove(c); c.geometry.dispose(); }
     this.chunks = new Map(); this.queue = [];
     this.trackPos.fill(0); this.trackGeo.attributes.position.needsUpdate = true; this.trackLast = null;
@@ -296,7 +296,7 @@ export class Renderer {
     if (this.props) { this.scene.remove(this.props); disposeGroup(this.props); }
     this.props = this.makeProps(); this.props.visible = !sim.hike; this.scene.add(this.props);
     if (this.wands) { this.scene.remove(this.wands); disposeGroup(this.wands); this.wands = null; }
-    if (sim.marks) {
+    if (sim.marks && !sim.nav) {
       // Bamboo wands along the planned line
       const pole = new T.BoxGeometry(0.09, 2.3, 0.09), flag = new T.BoxGeometry(0.62, 0.34, 0.05); pole.translate(0, 1.1, 0); flag.translate(0.33, 2.05, 0);
       const list = sim.marks.filter((q, i) => i && i % 2 === 0), w = this.wands = new T.InstancedMesh(T.mergeGeometries([pole, flag]), new T.MeshBasicMaterial({ color: 0xf4c430 }), Math.max(1, list.length)), m = new T.Matrix4();

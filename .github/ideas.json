@@ -338,5 +338,15 @@
   "title": "Set a good skin track",
   "label": "idea",
   "body": "A drill on five real slopes: draw the way up from one flag to another. The map then shows where your track was too steep to skin, how many kick turns it needs, and which parts sit on or under suspect slopes, next to a track that does better on all three. The clock counts too, so the longest way round is not the answer. From lidar and the wind side only, never from where the slab really is. A good mark never means safe, and the end links to a real class."
+ },
+ {
+  "title": "Turn around or carry on in the cloud",
+  "body": "When you ski a bearing in thick cloud and end up well off a leg, let the player stop and work out where they are: the altitude, the slope underfoot and which way it faces narrow it down to a few places on the map. Pick one, and the bearings are worked out again from there. Going back up your own tracks to the last place you were sure of is always offered too. The end of the day says whether you had it right. Builds on js/bearing.js and js/whereami.js.",
+  "label": "idea"
+ },
+ {
+  "title": "What you tend to miss, from the drills",
+  "body": "The drills each keep a best score and nothing else. Keep the reasons as well (too steep, wrong side of the wind, out of sight, right height but wrong place), add them up in the season log next to the field note habits, and suggest the one drill worth doing next. On this device only. It must say it is practice, not a measure of real skill. Builds on js/habits.js.",
+  "label": "idea"
  }
 ]
