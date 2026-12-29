@@ -13,7 +13,7 @@ export class Climb {
   // `leave` is when you set off from the car. On corn days and for the last light, the hour you drop in decides it instead
   constructor(t, up, n = 1, leave = SET_OFF) {
     this.t = t; this.up = up; this.S = up.samples; this.last = this.S.length - 1; this.ev = events(t, up); this.ask = null; this.fate = null; this.over = '';
-    this.walkIn = (t.meta?.walk || 0) * 1.609 / 4; this.total = up.hours - this.walkIn; this.gear = { ...USUAL }; this.slips = 0; this.leave = leave; this.leads = up.trail?.crew > 1 ? new Leads(up.trail) : null;
+    this.walkIn = (t.meta?.walk || 0) * 1.609 / 4; this.total = up.hours - this.walkIn; this.gear = { ...USUAL }; this.slips = 0; this.bag = this.bagDown = 0; this.leave = leave; this.leads = up.trail?.crew > 1 ? new Leads(up.trail) : null;
     this.zigs = zigzags(up); this.turns = kickTurns(this); this.skiers = Array.from({ length: n }, () => ({ i: 0, done: new Set() }));
   }
   // When the skis leave the ground at the bottom of the track. The plan allows the usual time to change over, and a fumble at the car pushes the whole day back
@@ -27,7 +27,9 @@ export class Climb {
   get lead() { return this.skiers.reduce((a, b) => (b.i > a.i ? b : a)); }
   // Your own turnaround time: it speaks up once, like a sign, and the choice stays yours
   turnBy(hour) { this.turnHour = hour; this.passed = null; const at = turnsAt(this, hour); this.ev = this.ev.filter(e => !e.clock); if (at > 0) this.ev = [...this.ev, { at, clock: true, sign: 0, text: turnText(hour) }].sort((a, b) => a.at - b.at); }
-  hourAt(i) { return this.from + this.total * i / this.S.length + this.slog; }
+  // What is in the pack (packing.js): minutes more on the way up, spread along the track, and after the run
+  carry(up, down = 0) { this.bag = up / 60; this.bagDown = down / 60; if (this.turnHour) this.turnBy(this.turnHour); }
+  hourAt(i) { return this.from + (this.total + this.bag) * i / this.S.length + this.slog; }
   swap() { if (!this.leads || this.over) return false; this.leads.swap(); this.retime(); return true; }
   // The clock moved, so your own time comes up sooner or later on the track
   retime() { if (this.turnHour && !this.ev.some(e => e.clock && e.seen)) this.turnBy(this.turnHour); }

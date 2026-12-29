@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T13:05:00Z",
+      "version": "0.94",
+      "title": "Pack for the day",
+      "done": [
+        "New on the plan map: choose what goes in your pack before you leave the car",
+        "The card shows the morning. Which things matter today is up to you",
+        "Extra weight slows the climb. Something you needed and left behind costs minutes on the way up",
+        "The end of the day says what mattered and why, and what you carried for nothing",
+        "Beacon, shovel, probe and skins are always in. So is the option of a folding chair"
+      ]
+    },
+    {
       "time": "2026-12-29T13:00:00Z",
       "version": "0.93",
       "title": "Say it over the radio",

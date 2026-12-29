@@ -7,7 +7,7 @@ export const rise = day => cross(day, 3, 13), set = day => cross(day, 13, 23);
 // From the top back to the car, once you've changed over: a careful ski down, and the walk out at 5 km an hour
 export const downHours = (gain, miles = 0) => 0.1 + gain / 1000 + miles * 1.609 / 5;
 // The whole day of one climb, in clock hours
-export function outing(c) { const day = c.t.dayInfo.day, top = c.hourAt(c.last); return { from: c.from, walk: c.walkIn + c.gear.car / 60, top, car: top + c.gear.top / 60 + downHours(c.up.gain, c.t.meta?.walk), rise: rise(day), set: set(day) }; }
+export function outing(c) { const day = c.t.dayInfo.day, top = c.hourAt(c.last); return { from: c.from, walk: c.walkIn + c.gear.car / 60, top, car: top + c.gear.top / 60 + downHours(c.up.gain, c.t.meta?.walk) + (c.bagDown || 0), rise: rise(day), set: set(day) }; }
 const five = h => clock(Math.round(h * 12) / 12), span = h => { const m = Math.max(0, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
 const bare = h => five(h).slice(0, -3);
 export const aheadText = o => `Top about ${bare(o.top)}, car ${bare(o.car)}`;
@@ -29,7 +29,7 @@ export function planSay(o, turn = 0, fixed = false) {
 }
 export const turnText = turn => `It's ${clock(turn)}, the time you said you'd turn around. The top is still above you.`;
 // Where on the track your own time runs out, or -1 when you will be up before it or it has gone by already
-export function turnsAt(c, turn) { const from = c.from + (c.slog || 0); if (!turn || turn <= from) return -1; const i = Math.ceil((turn - from) / c.total * c.S.length); return i >= c.last ? -1 : Math.max(1, i); }
+export function turnsAt(c, turn) { const from = c.from + (c.slog || 0); if (!turn || turn <= from) return -1; const i = Math.ceil((turn - from) / (c.total + (c.bag || 0)) * c.S.length); return i >= c.last ? -1 : Math.max(1, i); }
 // Whether you kept to your own time, and what a late finish came to. Judged on the plan, never on the luck. `c` is what the climb left behind: { day, turn, passed, top }.
 // Null when there is nothing to say, and always when someone was caught or buried
 export function clockCard(c, how) {

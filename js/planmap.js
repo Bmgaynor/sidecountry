@@ -19,6 +19,7 @@ import * as setskin from './setskin.js';
 import * as bearing from './bearing.js';
 import * as refix from './refix.js';
 import * as cursor from './cursor.js';
+import * as packing from './packing.js';
 import { STOP, TITLE, afterText, best, match, worth } from './standin.js';
 import { GUESS, NONE, brokeText, column, gaveWay, guessText, labels } from './layers.js';
 import { better, exposure, lookText } from './second.js';
@@ -56,14 +57,14 @@ export class PlanMap {
     $('trkUse').onclick = () => { const p = this.parts && wayDown(this.parts, this.t); if (p) { this.pts = p; this.pick = null; this.setMode('draw'); } };
     $('pastGo').onclick = () => { this.past.on = true; this.pick = null; this.setMode(this.past.climb && this.past.how !== 'buried' ? 'up' : 'draw'); };
     $('mPit').onclick = () => { if (this.you) this.openPit(); else this.openSite(); }; $('siteGo').onclick = () => this.openPit(this.site.at); $('siteTop').onclick = () => this.openPit(); $('siteNo').onclick = () => this.closeSite(); $('siteBack').onclick = () => { this.site = { want: null, at: null, miss: 0 }; this.draw(); }; $('siteHint').onclick = () => this.siteHint(); $('pitTap').onclick = () => this.tapPit(); $('pitDone').onclick = () => this.closePit();
-    $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
+    $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('packGo').onclick = () => this.openPack(); $('packKeep').onclick = () => { this.bag = this.packing; this.closePack(); }; $('packNo').onclick = () => { this.bag = null; this.closePack(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
     $('mActs').addEventListener('scroll', () => this.fade(), { passive: true });
     new ResizeObserver(() => { if (this.t && this.base.clientWidth && Math.abs(this.base.clientWidth - this.w) > 4) { this.paint(); if (this.tint?.q) this.aimTint(); if (this.stop?.lay && this.stop.q) this.aimLay(); } }).observe($('mapBox'));
   }
   // you: { x, z, heading, trail } when opened in the middle of a run
   open(t, you, past = null, blind = false) {
     this.blind = !!you && blind;
-    if (this.t !== t) { if (this.seed !== t.seed) { this.guess = null; this.leave = SET_OFF; this.turn = 0; this.note = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
+    if (this.t !== t) { if (this.seed !== t.seed) { this.guess = null; this.leave = SET_OFF; this.turn = 0; this.note = null; this.bag = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
     this.site = this.stop = this.what = this.fix = null; this.endTint(); this.dropCursor(); this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you && !blind ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
     const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.${t.corn ? ` You drop in at ${clock(t.hour)}. East softens first, then south, then west.` : ''}${t.old ? ` ${weekday(t.old.day)}'s wind left some on ${compass(t.old.windFrom + 180)}-facing slopes too.` : ''}`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
@@ -138,7 +139,7 @@ export class PlanMap {
   aimTint() { const { q } = this.tint, box = $('mapBox'); box.scrollLeft = (q.left + this.t.half) * this.k; box.scrollTop = Math.max(0, (q.from + q.to) / 2 * this.k - (box.clientHeight - this.lip) / 2); }
   get lip() { return innerWidth < 860 && !(innerHeight <= 500 && innerWidth > innerHeight) ? 18 : 0; }   // on a phone the panel's round corners sit over the foot of the map
   // A cursor for the arrow keys and a controller. Enter or A taps, and Backspace takes the last point back
-  get canCursor() { return !!this.t && !!this.k && !this.tint && !this.what && !this.climbing && !this.hole && !this.noting; }
+  get canCursor() { return !!this.t && !!this.k && !this.tint && !this.what && !this.climbing && !this.hole && !this.noting && !this.packing; }
   // The points in hand, and which way they go: down the map or up it
   get hand() { const s = this.stop; return s ? s.lay ? { pts: s.pts, way: -1 } : s.trio && s.ask && !s.says ? { pts: s.pts, way: 1 } : null : this.you || this.site || this.idea ? null : this.mode === 'up' ? { pts: this.ups, way: -1 } : this.mode === 'draw' || this.mode === 'alt' ? { pts: this.drawing, way: 1 } : null; }
   wireCursor(e) {
@@ -266,6 +267,15 @@ export class PlanMap {
     $('wordRows').replaceChildren(...all.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; })); $('wordSay').textContent = s.text; $('wordSay').dataset.bad = s.bad;
   }
   closeWord() { this.noting = null; $('word').hidden = true; this.panel(); $('wordGo').focus({ preventScroll: true }); }
+  // What goes in the pack this morning. Never opened, it's the usual pack and changes nothing
+  openPack() { this.packing = [...this.bag || []]; $('packNo').textContent = this.bag ? 'Empty it out' : 'Skip packing'; $('packFacts').replaceChildren(...packing.facts(this.t, this.day).map(s => { const p = document.createElement('p'); p.textContent = s; return p; })); $('pack').hidden = false; this.showPack(); $('pack').scrollTop = 0; $('packList').firstElementChild.focus({ preventScroll: true }); }
+  showPack() {
+    const bag = this.packing; if (!$('packList').childElementCount) $('packList').replaceChildren(...packing.ORDER.map(k => { const q = packing.THINGS[k], b = document.createElement('button'), n = document.createElement('b'), w = document.createElement('span'), y = document.createElement('small'); b.type = 'button'; b.dataset.thing = k; b.setAttribute('role', 'checkbox'); n.textContent = q.name; w.textContent = `${q.lb} lb`; y.textContent = q.why; b.append(n, w, y); b.onclick = () => { const a = this.packing, i = a.indexOf(k); i < 0 ? a.push(k) : a.splice(i, 1); this.showPack(); }; return b; }));
+    for (const b of $('packList').children) b.setAttribute('aria-checked', bag.includes(b.dataset.thing)); $('packSay').textContent = packing.weightText(bag, this.upSaid.hours - (this.t.meta.walk || 0) * 1.609 / 4);
+  }
+  closePack() { this.packing = null; $('pack').hidden = true; this.panel(); $('packGo').focus({ preventScroll: true }); }
+  // The plan knows the weight. What you left behind only shows once you're out there
+  shoulder(c, out = false) { if (!this.bag) return c; const o = outing(c), k = packing.cost(this.bag, this.t, o, c.total); c.carry(k.weight + (out ? k.up : 0), out ? k.down : 0); if (out) { c.packed = k; c.packSay = packing.stops(k); } return c; }
   get drawing() { return this.mode === 'up' ? this.ups : this.mode === 'alt' ? this.alt : this.pts; }
   // Plan B counts once it reaches the bottom
   get backup() { return this.t?.real && this.alt.length > 1 && analyse(this.t, this.alt).complete ? this.alt : null; }
@@ -490,7 +500,7 @@ export class PlanMap {
   // Robin's line beside yours, until you have settled on one
   ask(line) { this.setMode('look'); this.idea = line; this.pick = null; this.draw(); }
   get upDone() { return this.t?.real && reached(this.ups); }
-  newClimb() { if (this.skin === null) this.laySkin(); const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace, this.snow), 1, this.leave); c.turnBy(this.turn); if (this.skin) c.up.skin = { pts: this.skin, exposed: this.skinUp.exposed }; return (this.lastClimb = c); }
+  newClimb() { if (this.skin === null) this.laySkin(); const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace, this.snow), 1, this.leave); this.shoulder(c, true); c.turnBy(this.turn); if (this.skin) c.up.skin = { pts: this.skin, exposed: this.skinUp.exposed }; return (this.lastClimb = c); }
   // Guess the climb first, if you asked for it in the settings. Until you have, every time that depends on the climb stays covered
   get covered() { return !!this.guessing && !!this.t?.real && !this.you && this.guess?.seed !== this.seed; }
   longPanel() {
@@ -501,8 +511,9 @@ export class PlanMap {
   }
   // When you leave the car, and the time you'd turn around whatever happens. Kept until you change the day or the run
   times(on) {
-    $('times').hidden = !on; if (!on) return; this.longPanel(); const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = new Climb(this.t, this.upSaid, 1, this.leave), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
+    $('times').hidden = !on; if (!on) return; this.longPanel(); const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = this.shoulder(new Climb(this.t, this.upSaid, 1, this.leave)), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
     $('leaveBox').hidden = fixed; $('tLeave').value = this.leave; if ($('tTurn').dataset.key !== key) { $('tTurn').dataset.key = key; $('tTurn').replaceChildren(new Option('No set time', 0), ...fits.map(h => new Option(clock(h), h))); } $('tTurn').value = fits.includes(this.turn) ? this.turn : 0; if (!fits.includes(this.turn)) this.turn = 0; $('timeSay').textContent = v.text; $('timeSay').dataset.bad = v.bad; $('timeSay').hidden = this.covered;
+    $('packGo').hidden = this.covered || !!this.noSkin?.(); $('packGo').textContent = this.bag ? `Packed: ${+packing.pounds(this.bag).toFixed(2)} lb` : 'Pack for the day';
     const n = this.note, ok = both && sameplan(n, this.t, o, this.pts, this.backup); $('wordGo').hidden = !both || this.covered; $('wordGo').dataset.old = !!n && !ok; $('wordGo').textContent = !n ? 'Leave word at home' : ok ? `Word left: worry after ${clock(n.by)}` : 'Your plan changed. Update the note';
   }
   // Walk the track on the map, in fast time. Stops where there is something to decide. `hike` can be a climb already under way
