@@ -37,7 +37,7 @@ export class Renderer {
     const lamp = this.lamp = new T.SpotLight(0xfff0cf, 0, 75, 0.62, 0.75, 1); lamp.visible = false; this.scene.add(lamp, lamp.target);
     this.lens = { value: 0 }; this.alt = { value: 0 }; this.groom = { value: 0 }; this.clock = { value: 0 }; this.flat = { value: 0 }; this.haze = { value: new T.Vector3() }; this.murk = { value: 0 }; this.open = 0; this.reach = { value: 7.8 }; this.sunDir = SUN.clone(); this.dusk = { value: 0 }; this.night = { value: 0 }; this.thaw = { value: 0 }; this.blow = { value: new T.Vector2() }; this.blowS = 0;
     this.sky(); this.materials(); this.makeSkier(); this.makeFx();
-    this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0; this.baseFov = 60;
+    this.camPos = new T.Vector3(); this.camYaw = 0; this.shake = 0; this.lean = 0; this.baseFov = 60; this.flyZoom = 1; this.flyZ = 1;
     this._f = { up: new T.Vector3(0, 1, 0), nrm: new T.Vector3(), tilt: new T.Quaternion(), yaw: new T.Quaternion(), m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), P: new T.Vector3(), S: new T.Vector3() };
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.resize();
@@ -275,7 +275,7 @@ export class Renderer {
   // Flat light: no shadows, no far side of the valley. In the trees there is something dark to judge the snow against
   daylight(dt) {
     const p = this.sim.p, w = this.w, flat = this.flying ? w.flat * 0.35 : w.flat, near = this.t.cover ? smooth(0.08, 0.38, this.t.cover(p.x, p.z)) : 0; this.open += (flat * (1 - 0.6 * near) - this.open) * Math.min(1, dt * 1.2); const o = this.open;
-    this.flat.value = o; this.scene.fog.near = lerp(90, 10, o); this.scene.fog.far = lerp(430, 105, Math.sqrt(o)) + (this.flying ? 260 : 0); if (this.sim.nav) { this.scene.fog.near = 5; this.scene.fog.far = WHITE; } const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
+    this.flat.value = o; const back = this.flying ? Math.max(0, this.flyZ - 1) : 0; this.scene.fog.near = lerp(90, 10, o) + back * 120; this.scene.fog.far = lerp(430, 105, Math.sqrt(o)) + (this.flying ? 260 + back * 320 : 0); if (this.sim.nav) { this.scene.fog.near = 5; this.scene.fog.far = WHITE; } const low = this.dusk.value; this.sun.intensity = (lerp(2, 1.15, w.cloud) + low * 1.5) * (1 - o * 0.95); this.hemi.intensity = lerp(2, 2.4, w.cloud) + o * 0.65 - low * 0.35; this.hemi.color.setHex(0xcfe0ff).lerp(PALE, Math.max(o, w.cloud * 0.4)); this.hemi.groundColor.setHex(0xb4c4e6).lerp(PALE, o * 0.7); if (low) this.hemi.color.lerp(VIOLET, low * 0.6);
     const dark = this.night.value; if (dark) { this.sun.intensity *= 1 - dark; this.hemi.intensity *= 1 - dark * 0.8; }
     if (this.lamp.visible) {
       const on = this.flying ? 0 : smooth(0.4, 0.9, dark), l = this.lamp, a = this.sim.heading + (this.sim.look?.yaw || 0); l.intensity = on * 34; this.scene.fog.near = lerp(this.scene.fog.near, 12, on); this.scene.fog.far = lerp(this.scene.fog.far, 105, on);
@@ -286,7 +286,7 @@ export class Renderer {
 
   // Build everything that depends on the seed
   load(sim) {
-    this.sim = sim; this.t = sim.t; if (!sim.replay) this.flying = false; { const w = sim.t.weather || CLEAR; this.setWeather(sim.nav ? { ...w, cloud: 1, flat: Math.max(w.flat, 0.95) } : w); } this.blowS = strength(this.t); this.blow.value.set(this.t.wind.x, this.t.wind.z).normalize(); this.point(); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
+    this.sim = sim; this.t = sim.t; if (!sim.replay) { this.flying = false; this.flyZoom = this.flyZ = 1; } { const w = sim.t.weather || CLEAR; this.setWeather(sim.nav ? { ...w, cloud: 1, flat: Math.max(w.flat, 0.95) } : w); } this.blowS = strength(this.t); this.blow.value.set(this.t.wind.x, this.t.wind.z).normalize(); this.point(); this.groom.value = this.t.rope ? this.t.rope - 6 : -1e6;
     for (const c of this.chunks?.values() || []) { this.scene.remove(c); c.geometry.dispose(); }
     this.chunks = new Map(); this.queue = [];
     this.trackPos.fill(0); this.trackGeo.attributes.position.needsUpdate = true; this.trackLast = null;
@@ -349,8 +349,18 @@ export class Renderer {
     const c = new T.ConeGeometry(2, 5, 4); c.rotateX(Math.PI); this.pin = new T.Mesh(c, this.pinMat ??= new T.MeshBasicMaterial({ color: 0xf4c430, fog: false })); this.scene.add(this.line, this.pin);
   }
   // Looking back up at the slope needs the ground above you, not below
-  setFly(on) { if (this.flying === !!on) return; this.flying = !!on; this.first = true; if (this.sim) this.stream(true); }
-  get span() { return this.flying || this.sim?.sled || this.sim?.hike ? [-9, 5] : [-2, 9]; }
+  setFly(on) { if (this.flying === !!on) return; this.flying = !!on; this.first = true; if (on) this.flyZ = this.flyZoom; if (this.sim) this.stream(true); }
+  setFlyZoom(z) {
+    const next = clamp(Number.isFinite(z) ? z : 1, 0.7, 3.5), prev = this.span;
+    this.flyZoom = next; if (this.first) this.flyZ = next;
+    const now = this.span;
+    if (this.flying && this.sim && (prev[0] !== now[0] || prev[1] !== now[1])) { this.lastC = null; this.stream(false); }
+    return next;
+  }
+  get span() {
+    if (this.flying) { const z = Math.max(0, this.flyZoom - 1); return [-9 - Math.round(z * 5), 5 + Math.round(z * 3)]; }
+    return this.sim?.sled || this.sim?.hike ? [-9, 5] : [-2, 9];
+  }
   // Cracks running out over the snow from the ski tips. They grow in half a second. Call with nothing to clear them
   crack(s) {
     if (this.cracks) { this.scene.remove(this.cracks); this.cracks.geometry.dispose(); this.cracks = null; } if (!s) return; const P = [], idx = [], t = this.t, r = rng(Math.floor(s.p.x * 7 + s.p.z * 13) >>> 0);
@@ -431,12 +441,12 @@ export class Renderer {
     const m = new T.Mesh(g, this.snowMat); this.scene.add(m); this.chunks.set(cx + ',' + cz, m); m.userData = { cx, cz }; return true;
   }
   stream(all) {
-    const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE), [s0, s1] = this.span, now = performance.now(); if (all) this.work = null;
+    const p = this.sim.p, pc = Math.floor(p.z / TILE), px = Math.floor(p.x / TILE), [s0, s1] = this.span, hx = this.flying ? 7 + Math.round(Math.max(0, this.flyZoom - 1) * 2) : 7, now = performance.now(); if (all) this.work = null;
     if (all || pc !== this.lastC || px !== this.lastX) {
       const dir = pc >= this.lastC || all ? 1 : -1; this.lastC = pc; this.lastX = px; this.queue = []; const at = this.work && this.work.cx + ',' + this.work.cz;
-      for (let cz = Math.max(-5, pc + s0); cz <= pc + s1; cz++) for (let cx = Math.max(this.t.real ? -11 : -8, px - 7); cx <= Math.min(this.t.real ? 10 : 7, px + 7); cx++) if (!this.chunks.has(cx + ',' + cz) && cx + ',' + cz !== at) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
+      for (let cz = Math.max(-5, pc + s0); cz <= pc + s1; cz++) for (let cx = Math.max(this.t.real ? -11 : -(hx + 1), px - hx); cx <= Math.min(this.t.real ? 10 : hx, px + hx); cx++) if (!this.chunks.has(cx + ',' + cz) && cx + ',' + cz !== at) this.queue.push([cx, cz, Math.abs(cz - pc) + Math.abs(cx - px)]);
       this.queue.sort((a, b) => b[2] - a[2]);
-      for (const [k, c] of this.chunks) if (c.userData.cz < pc + s0 - 1 || c.userData.cz > pc + s1 + 2 || Math.abs(c.userData.cx - px) > 9) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
+      for (const [k, c] of this.chunks) if (c.userData.cz < pc + s0 - 1 || c.userData.cz > pc + s1 + 2 || Math.abs(c.userData.cx - px) > hx + 2) { this.scene.remove(c); c.geometry.dispose(); this.chunks.delete(k); }
       this.recast = all ? Infinity : 250; this.placeTrees(pc, px); this.soon = []; const far = dir > 0 ? pc + s1 - (this.flying ? 0 : 1) + 1 : pc + s0 - 1; for (let cx = -6; cx <= 6; cx++) this.soon.push([px + cx, far, !this.t.real]); if (this.t.real) for (let cx = -3; cx <= 3; cx++) this.soon.push([px + cx, pc + 3 * dir, true]);
     }
     const stop = all ? Infinity : now + 2.5;   // at least five rows a frame, more if there is time
@@ -471,8 +481,8 @@ export class Renderer {
     const g = this.t.grad(p.x, p.z), { up, nrm } = this._f; this.ring.visible = true; this.ring.position.set(p.x, this.t.height(p.x, p.z) + 0.08, p.z); this.ring.quaternion.setFromUnitVectors(up, nrm.set(-g.x, 1, -g.z).normalize()); this.ring.scale.setScalar(clamp(this.cam.position.distanceTo(this.ring.position) / 9, 0.8, 4) * (p.big || 1));
   }
   placeTrees(pc, px) {
-    const m = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), real = this.t.real, me = this.sim.p; let n = 0, nr = 0, nf = 0, nd = 0;
-    for (let cz = Math.max(-5, pc + this.span[0]); cz <= pc + this.span[1] - (this.flying ? 0 : 1); cz++) for (let cx = Math.max(this.t.real ? -11 : -7, px - 6); cx <= Math.min(this.t.real ? 10 : 6, px + 6); cx++) for (const k of this.t.tile(cx, cz)) {
+    const m = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), up = new T.Vector3(0, 1, 0), real = this.t.real, me = this.sim.p, tx = this.flying ? Math.min(9, 6 + Math.round(Math.max(0, this.flyZoom - 1) * 2)) : 6; let n = 0, nr = 0, nf = 0, nd = 0;
+    for (let cz = Math.max(-5, pc + this.span[0]); cz <= pc + this.span[1] - (this.flying ? 0 : 1); cz++) for (let cx = Math.max(this.t.real ? -11 : -(tx + 1), px - tx); cx <= Math.min(this.t.real ? 10 : tx, px + tx); cx++) for (const k of this.t.tile(cx, cz)) {
       if (this.blowS && nd < 700 && (k.x - me.x) ** 2 + (k.z - me.z) ** 2 < 6400) { const d = this.drift(k); if (d) this.tailMesh.instanceMatrix.array.set(d, nd++ * 16); }
       if (k.rock) { if (nr < 600) { q.setFromAxisAngle(up, k.rot); m.compose(P.set(k.x, k.y + k.h * (k.h > 2 ? 0.45 : 0.2), k.z), q, S.set(k.r * 1.25, k.h * 0.85, k.r * 1.05)); this.rockMesh.setMatrixAt(nr++, m); } continue; }
       if (n >= this.treeCap) break;
@@ -496,7 +506,7 @@ export class Renderer {
     const s = this.sim, t = this.t, p = s.p, sp = s.speed;
     this.clock.value += dt; this.lens.value += ((o.lens ? 1 : 0) - this.lens.value) * Math.min(1, dt * 10);
     this.stream(false); this.daylight(o.calm ? dt * 4 : dt);
-    const road = p.z > t.length - 400; if (road !== this.roadOn) { this.roadOn = road; this.props.children.forEach((c, i) => { if (i >= this.roadFrom) c.visible = road; }); }
+    const road = p.z > t.length - 400 * (o.fly ? Math.max(1, this.flyZ) : 1); if (road !== this.roadOn) { this.roadOn = road; this.props.children.forEach((c, i) => { if (i >= this.roadFrom) c.visible = road; }); }
     // Skier pose
     const g = t.grad(p.x, p.z), { up, nrm, tilt, yaw, m, q, e, P, S } = this._f;
     nrm.set(-g.x, 1, -g.z).normalize();
@@ -567,8 +577,9 @@ export class Renderer {
       this.skier.position.y = Y; this.skier.rotation.set(0, a, 0); this.body.position.y = 0; this.torso.rotation.set(0.12, 0, 0); this.puck.position.set(p.x, Y - 0.14, p.z); this.blob.position.set(p.x, Y + 0.05, p.z); this.blob.quaternion.identity(); this.blob.scale.setScalar(1);
       this.cam.position.set(p.x, Y + 1.5, p.z + R); this.cam.fov = 45; this.cam.lookAt(p.x + (tall ? 0 : -1.25), tall ? Y - 0.55 : Y + 0.95, p.z); this.first = true;
     } else if (o.fly) {
-      const a = o.calm ? 0.25 : Math.sin(this.clock.value * 0.16) * 0.75, R = 120, k = this.first ? 1 : Math.min(1, dt * 2.6), f = this.eye ??= new T.Vector3(); f.lerp(P.set(p.x, p.y, p.z), k); this.first = false;
-      const cx = f.x + Math.sin(a) * R, cz = f.z + Math.cos(a) * R, up = this.cam.aspect < 1 ? 62 : 46; this.cam.position.set(cx, Math.max(f.y + up, t.height(cx, cz) + 40), cz); this.cam.lookAt(f.x, f.y - 4, f.z); this.cam.fov = this.cam.aspect < 1 ? 62 : 48;
+      this.flyZ = this.first || o.calm ? this.flyZoom : this.flyZ + (this.flyZoom - this.flyZ) * Math.min(1, dt * 8);
+      const Z = this.flyZ, a = o.calm ? 0.25 : Math.sin(this.clock.value * 0.16) * 0.75, R = 120 * Z, k = this.first ? 1 : Math.min(1, dt * 2.6), f = this.eye ??= new T.Vector3(); f.lerp(P.set(p.x, p.y, p.z), k); this.first = false;
+      const cx = f.x + Math.sin(a) * R, cz = f.z + Math.cos(a) * R, up = (this.cam.aspect < 1 ? 62 : 46) * Z; this.cam.position.set(cx, Math.max(f.y + up, t.height(cx, cz) + 40 * Math.min(Z, 2.2)), cz); this.cam.lookAt(f.x, f.y - 4, f.z); this.cam.fov = this.cam.aspect < 1 ? 62 : 48;
     } else if (s.hike) this.hikeCam(s, dt, o); else if (o.title) {
       const a = Math.PI + Math.sin(this.clock.value * 0.11) * 0.5, R = 15; const cx = p.x + Math.sin(a) * R, cz = p.z + Math.cos(a) * R;
       this.cam.position.set(cx, Math.max(t.height(cx, cz) + 3, p.y + 7), cz); this.cam.lookAt(p.x, p.y + 1, p.z + 14); this.cam.fov = this.baseFov; this.first = true;
@@ -589,7 +600,7 @@ export class Renderer {
       this.cam.fov += (this.baseFov + clamp(sp - 8, 0, 22) * 0.55 - this.cam.fov) * Math.min(1, dt * 3);
     }
     if (this.line) {
-      this.line.visible = this.pin.visible = !!o.fly; if (o.fly) { let n = this.lineN = s.at < this.lineWas ? 0 : this.lineN || 0; while (n < this.lineAt.length - 1 && this.lineAt[n] < s.at) n++; this.lineN = n; this.lineWas = s.at; this.line.geometry.setDrawRange(0, n * 6); this.pin.position.set(p.x, p.y + 7 + (o.calm || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8), p.z); }
+      this.line.visible = this.pin.visible = !!o.fly; if (o.fly) { let n = this.lineN = s.at < this.lineWas ? 0 : this.lineN || 0; while (n < this.lineAt.length - 1 && this.lineAt[n] < s.at) n++; this.lineN = n; this.lineWas = s.at; this.line.geometry.setDrawRange(0, n * 6); const ps = 0.4 + 0.6 * this.flyZ; this.pin.scale.setScalar(ps); this.pin.position.set(p.x, p.y + 5 + 2 * ps + (o.calm || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8 * ps), p.z); }
     }
     this.reach.value = o.fly || o.title || o.closet || s.first ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
     this.cam.updateProjectionMatrix();

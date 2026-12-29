@@ -741,10 +741,13 @@ async function goTo(q) { if (q.line) { await st.fetch(q.line); st.on = true; st.
 function terrainFor(q, run) { if (!q.line) return build().t; return new RealTerrain(st.lines.find(l => l.id === q.line), st.grids[q.line], read(st.days, q.day, run.mine, st.nws[q.day], st.obs[q.day]), st.trees[q.line], run.hour); }
 let show = null, sent = location.hash.match(/^#watch=(.+)$/);
 // From above: the same recording at four times the speed, seen from out over the valley
-let fly = false; function fromAbove(on) { fly = on; r.setFly(on); $('watchCam').textContent = on ? 'Follow' : 'From above'; $('watchCam').setAttribute('aria-pressed', on); }
+let fly = false;
+function syncZoom() { $('watchOut').disabled = r.flyZoom >= 3.49; $('watchIn').disabled = r.flyZoom <= 0.71; }
+function zoomFly(z) { if (!fly || !sim?.replay) return; r.setFlyZoom(z); syncZoom(); }
+function fromAbove(on) { fly = on; r.setFly(on); $('watchCam').textContent = on ? 'Follow' : 'From above'; $('watchCam').setAttribute('aria-pressed', on); $('watchZoom').hidden = !on; syncZoom(); }
 async function watch(q, run, high = false) {
   await goTo(q); show = { q, run }; audio.start(); ghost = null; pal = null; rec = null; { const t = terrainFor(q, run); lightAt(t, run.lit); sim = new Replay(t, run); } if (run.plan.length > 1) sim.setPlan(run.plan);
-  r.setGhost(null); r.makeSkier(run.look); dressed = false; r.load(sim); fromAbove(high); lensLock = false; $('watchText').textContent = `${run.name ? run.name + ' on ' : ''}${whereText(q)}`; setState('play');
+  r.setGhost(null); r.makeSkier(run.look); dressed = false; r.load(sim); r.setFlyZoom(1); fromAbove(high); lensLock = false; $('watchText').textContent = `${run.name ? run.name + ' on ' : ''}${whereText(q)}`; setState('play');
 }
 async function race(q, run) { await goTo(q); st.hour = run.hour || 0; rival = run; drop(); toast(`Racing ${run.name || 'the ghost'}. Get down in one piece.`, 'info', 2600); }
 function guest(q, run, done) {
@@ -1032,6 +1035,11 @@ if (r) {
   addEventListener('keydown', e => {
     if (asking && state === 'settings') { e.preventDefault(); const a = asking, b = e.code === 'Escape' ? set.keys : bind(set.keys, a, e.code); asking = null; $('keySay').textContent = e.code === 'Escape' ? 'No change.' : b === set.keys ? 'That key cannot be used. Try another.' : `${ACTIONS[a][0]} is now ${keyName(b[a])}.`; change({ keys: b }); $('keyList').querySelector(`[data-act=${a}]`).focus(); return; }
     if (e.metaKey || e.ctrlKey && !Object.values(set.keys).includes(e.code) || state === 'settings' && e.code !== 'Escape') return; const code = translate(set.keys, e.code);
+    if (state === 'play' && sim?.replay && fly && !e.ctrlKey && !e.altKey) {
+      if (e.code === 'Minus' || e.code === 'NumpadSubtract') { e.preventDefault(); zoomFly(r.flyZoom * 1.25); return; }
+      if (e.code === 'Equal' || e.code === 'NumpadAdd') { e.preventDefault(); zoomFly(r.flyZoom / 1.25); return; }
+      if (e.code === 'Digit0' || e.code === 'Numpad0') { e.preventDefault(); zoomFly(1); return; }
+    }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Slash', 'Quote', 'Backspace', 'Period'].includes(e.code) && state === 'play') e.preventDefault();
     if (e.repeat) return; keys.add(code); held.add(e.code); if (duo && e.code !== 'Escape' && code !== 'KeyP') return;
     if (state === 'settings') { setState(setFrom); return; }
@@ -1050,7 +1058,13 @@ if (r) {
   addEventListener('keyup', e => { held.delete(e.code); keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
   apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('oTime').onclick = () => change({ time: !set.time }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
   addEventListener('hashchange', () => { if (/^#(watch|call)=/.test(location.hash)) location.reload(); });
-  addEventListener('blur', () => { keys.clear(); held.clear(); pause(true); });
+  const viewEl = $('view'), pinch = new Map(); let pinchGap = 0;
+  viewEl.addEventListener('wheel', e => { if (state !== 'play' || !sim?.replay || !fly) return; e.preventDefault(); zoomFly(r.flyZoom * (1 + Math.max(-240, Math.min(240, e.deltaY)) * 0.0015)); }, { passive: false });
+  viewEl.addEventListener('pointerdown', e => { if (state !== 'play' || !sim?.replay || !fly) return; try { viewEl.setPointerCapture(e.pointerId); } catch {} pinch.set(e.pointerId, [e.clientX, e.clientY]); pinchGap = 0; });
+  viewEl.addEventListener('pointermove', e => { if (!pinch.has(e.pointerId)) return; pinch.set(e.pointerId, [e.clientX, e.clientY]); if (pinch.size === 2) { const [a, b] = [...pinch.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinchGap > 0 && d > 0) zoomFly(r.flyZoom * pinchGap / d); pinchGap = d; } });
+  const dropPinch = e => { pinch.delete(e.pointerId); if (pinch.size < 2) pinchGap = 0; };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) viewEl.addEventListener(t, dropPinch);
+  addEventListener('blur', () => { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   addEventListener('resize', () => { r.resize(); if (state === 'glass') { glassMask(); glass.scope?.resize(); } if (duo) r2.resize(); if (state === 'views') showViews(); if (state === 'where') showWhere(); });
   const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
@@ -1086,7 +1100,7 @@ if (r) {
   map.noSkin = () => !!guide; map.snowSay = snowLine; map.partner = () => (store.get('partner') !== '0' ? NAME : ''); $('wordTell').onclick = () => { $('wordTell').textContent = TOLD; $('wordTell').disabled = true; audio.blip(660); };
   map.layersOf = t => (t.real ? layersIn(tenDays(st.days, t.dayInfo.day)) : null);
   map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
-  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
+  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchOut').onclick = () => zoomFly(r.flyZoom * 1.35); $('watchIn').onclick = () => zoomFly(r.flyZoom / 1.35); $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); u.hash = ''; const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
