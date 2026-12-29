@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T22:31:00Z",
+      "version": "0.106",
+      "title": "Give the morning talk",
+      "done": [
+        "New quick drill: a real past morning, everyone at the car, and seven true lines. Tap the three they need to hear",
+        "Start with the one that decides the day. Wind only counts when it loads the side your run faces",
+        "Then somebody asks about the biggest thing you left out, and the game shows one way to say it",
+        "It turns up in the mixed bag too, and the season log says whether you tend to bury the big thing"
+      ]
+    },
+    {
       "time": "2026-12-29T21:22:00Z",
       "version": "0.105",
       "title": "Room for two on a phone",

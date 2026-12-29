@@ -72,6 +72,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/stranger.js` | The drill on reading other people's trip reports |
 | `js/overnight.js` | The drill on yesterday's plan and this morning's changes |
 | `js/carpark.js` | The drill on hearing the worry in the car |
+| `js/briefing.js` | The drill on giving the morning talk |
 | `js/radio.js` | The drill on telling your partner what they can't see |
 | `js/misses.js` | What the drills say you tend to miss, and which one to do next |
 | `js/endcards.js` | Which end card to read, and which ones fold away |
