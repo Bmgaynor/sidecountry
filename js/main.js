@@ -44,6 +44,7 @@ import { TELL, TOLD, backAt, wordCard } from './word.js';
 import { aheadText, bar, clockCard, late, leftText, outing, rise as sunrise, set as sunset } from './daylight.js';
 import * as fnote from './fieldnote.js';
 import * as drivehome from './drivehome.js';
+import * as endcards from './endcards.js';
 import { habits, keep as keepNote } from './habits.js';
 import { read as readSnow } from './windsign.js';
 import * as way from './whichway.js';
@@ -722,7 +723,7 @@ function askWait() { if (!duo && state === 'play' && !sim.meets?.holding && pal?
 // The season so far, kept on this device
 const log = () => { try { return JSON.parse(store.get('log') || '[]'); } catch { return []; } };
 function judge(how) {
-  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = $('longEnd').hidden = $('packEnd').hidden = $('oldEnd').hidden = $('trailEnd').hidden = $('meetEnd').hidden = $('cloudEnd').hidden = $('checkEnd').hidden = $('backUp').hidden = $('wordEnd').hidden = $('noteCard').hidden = $('rideCard').hidden = true; field = ride = null; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
+  const t = sim.t; $('both').hidden = $('onward').hidden = true; $('dayDone').hidden = true; $('call').hidden = !t.real; $('goal').hidden = $('who2').hidden = $('last').hidden = $('ownTime').hidden = $('longEnd').hidden = $('packEnd').hidden = $('oldEnd').hidden = $('trailEnd').hidden = $('meetEnd').hidden = $('cloudEnd').hidden = $('checkEnd').hidden = $('backUp').hidden = $('wordEnd').hidden = $('noteCard').hidden = $('rideCard').hidden = $('moreGo').hidden = true; field = ride = null; missed = trip = null; $('oMap').textContent = 'Plan a line'; $('trip').hidden = !t.real; if (!t.real) return;
   let m = climb?.exposed || 0; for (const q of sim.trail) if (spot(t, q.x, q.z).suspect || above(t, q.x, q.z, 90).exposed) m += 6;
   const v = verdict(t.dayInfo, how, m, sim.slides, weighText(t.danger, st.runs[st.line], t.dayInfo.windFrom).fit); $('callTitle').textContent = v.title; $('callText').textContent = v.text; const grim = how === 'buried' || how === 'caught'; $('callLump').innerHTML = grim ? '' : lump(how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral', 110); $('call').dataset.good = v.good;
   trip = { t, title: v.title, text: v.text, how, good: v.good, score: sim.score, time: sim.time, trail: how === 'road' || how === 'buried' ? [...sim.trail] : [], up: climb?.walked || [], mood: grim ? '' : how === 'home' ? 'sleepy' : v.good === false ? 'nope' : v.good ? 'happy' : 'neutral' };
@@ -743,8 +744,13 @@ function judge(how) {
   const dug = rival || guide ? null : trail.endCard(climb?.leads, how, NAME); $('trailEnd').hidden = !dug; if (dug) { $('trailEnd').dataset.good = dug.good; $('trailEndTitle').textContent = dug.title; $('trailEndText').textContent = dug.text; }
   const bag = rival || guide ? null : packCard(climb?.kit, how); $('packEnd').hidden = !bag; if (bag) { $('packEnd').dataset.good = bag.good; $('packEndTitle').textContent = bag.title; $('packEndText').textContent = bag.text; $('packRows').replaceChildren(...bag.rows.map(q => { const li = made('li', ` ${q.text}`); li.dataset.ok = q.ok; li.prepend(made('b', `${q.name}.`)); return li; })); $('packNote').textContent = PACKNOTE; }
   const long = rival ? null : longCard(climb?.guess, how, climb); $('longEnd').hidden = !long; if (long) { $('longEnd').dataset.good = long.good; $('longEndTitle').textContent = long.title; $('longEndText').textContent = long.text; entry.time ||= [climb.guess.said, long.real]; }
-  missed = canLook(entry) ? entry : null; $('oMap').textContent = missed ? 'Take a second look' : 'Plan a line'; if (t.old) entry.trip = t.old.day; judgeTop(how); judgeChat(how, entry); offerNote(how); offerRide(how, { down: m - (climb?.exposed || 0), up: climb?.exposed || 0, kept: kept?.good === true, talked: talked?.good === true, clock: own, long: long ? long.real - climb.guess.said : 0 }); offerBack(how); both(how, v, entry); if (then) again = v.good === false ? { ...entry, look: lookBack(t, entry) } : null;
+  missed = canLook(entry) ? entry : null; $('oMap').textContent = missed ? 'Take a second look' : 'Plan a line'; if (t.old) entry.trip = t.old.day; judgeTop(how); judgeChat(how, entry); offerNote(how); offerRide(how, { down: m - (climb?.exposed || 0), up: climb?.exposed || 0, kept: kept?.good === true, talked: talked?.good === true, clock: own, long: long ? long.real - climb.guess.said : 0 }); offerBack(how); foldCards(how); both(how, v, entry); if (then) again = v.good === false ? { ...entry, look: lookBack(t, entry) } : null;
   const all = old.filter(e => !mine(e)); all.push(entry); store.set('log', JSON.stringify(all.slice(-200)));
+}
+// One card worth reading today, and the rest under a button
+function foldCards(how) {
+  const ids = Object.keys(endcards.CARDS), up = ids.map($).filter(e => !e.hidden).map(e => ({ id: e.id, good: { true: true, false: false }[e.dataset.good] ?? null })), { first, fold } = window.__fold === false ? { first: '', fold: [] } : endcards.pick(up, how), b = $('moreGo');
+  b.after(...ids.map($)); if (first) b.before($(first)); const set = open => { for (const id of ids) $(id).toggleAttribute('data-fold', !open && fold.includes(id)); b.setAttribute('aria-expanded', open); b.textContent = endcards.label(fold.length, open); }; b.hidden = !fold.length; set(false); b.onclick = () => set(b.getAttribute('aria-expanded') !== 'true');
 }
 // Write down what you saw. The game's list stays covered until your own note is in
 let field = null;

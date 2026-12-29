@@ -1158,6 +1158,12 @@ test('every drill has its button on the start screen, under a heading', async ()
   assert.deepEqual(keys.map(k => k[2]).sort(), Object.keys(M.DRILLS).sort()); assert.deepEqual(keys.map(k => k[1]).sort(), [...box.matchAll(/button id="(\w+)"/g)].map(m => m[1]).sort()); assert.ok(box.indexOf('<h4>') < box.indexOf('<button'));
   const file = new RegExp(main.match(/const FILE = \/(.+)\/;/)[1]); for (const k of keys) assert.ok(file.test(k[2]), `${k[2]} comes back from a backup`);
 });
+test('the end of the day: one card to read, the rest folded, and nothing folded when it went badly', async () => {
+  const E = await import('../js/endcards.js'), c = (id, good = true) => ({ id, good }), all = Object.keys(E.CARDS).map(id => c(id)), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.deepEqual(E.pick([c('last'), c('packEnd')], 'road'), { first: '', fold: [] }); for (const how of ['caught', 'buried']) assert.deepEqual(E.pick(all, how).fold, []);
+  assert.equal(E.pick([c('cloudEnd'), c('trailEnd', false), c('meetEnd', null)], 'road').first, 'trailEnd', 'what went wrong comes first'); assert.equal(E.pick([c('cloudEnd'), c('meetEnd', null), c('longEnd', null)], 'road').first, 'meetEnd'); const p = E.pick(all, 'turned'); assert.equal(p.first, 'cloudEnd'); assert.deepEqual([p.first, ...p.fold].sort(), Object.keys(E.CARDS).sort(), 'nothing is lost');
+  const over = html.slice(html.indexOf('<div id="over"'), html.indexOf('<section id="season"')), at = ['moreGo', ...Object.keys(E.CARDS), 'backUp'].map(id => over.indexOf(`id="${id}"`)); assert.deepEqual(at, [...at].sort((a, b) => a - b), 'in the order they are on the page'); assert.ok(at[0] > 0);
+});
 test('the drive home: only things that happened, an honest partner, and a log that can be trusted', async () => {
   const D = await import('../js/drivehome.js'), quiet = { how: 'road' }, full = { how: 'road', signs: ['crack', 'hollow', 'snow', 'slide', 'whumpf'], down: 200, up: 90, skipped: 2, falls: 3, late: true, worse: true, long: 43, kept: true, ontime: true, talked: true, line: true, note: true };
   for (const how of ['caught', 'buried', 'home']) assert.equal(D.moments({ ...full, how }), null, how);
