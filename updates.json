@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T19:20:00Z",
+      "version": "0.100",
+      "title": "A mixed bag",
+      "done": [
+        "New on the start screen, above the quick drills: one button deals five questions from five different drills",
+        "It leans toward the ones you've been missing, and always has something about snow, maps and each other",
+        "One score at the end, with what got past you, why, and the drill to go back to",
+        "Your answers count in the season log. A drill's own best score still takes a whole set"
+      ]
+    },
+    {
       "time": "2026-12-29T17:09:00Z",
       "version": "0.99",
       "title": "Talk in the car",

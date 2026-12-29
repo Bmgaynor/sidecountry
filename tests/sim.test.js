@@ -1158,6 +1158,21 @@ test('every drill has its button on the start screen, under a heading', async ()
   assert.deepEqual(keys.map(k => k[2]).sort(), Object.keys(M.DRILLS).sort()); assert.deepEqual(keys.map(k => k[1]).sort(), [...box.matchAll(/button id="(\w+)"/g)].map(m => m[1]).sort()); assert.ok(box.indexOf('<h4>') < box.indexOf('<button'));
   const file = new RegExp(main.match(/const FILE = \/(.+)\/;/)[1]); for (const k of keys) assert.ok(file.test(k[2]), `${k[2]} comes back from a backup`);
 });
+test('a mixed bag: five different drills, more of what you miss, and a fair score', async () => {
+  const B = await import('../js/mixed.js'), M = await import('../js/misses.js'), keys = Object.keys(M.DRILLS); let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647, count = (all, times = 3000) => { const c = {}; for (let i = 0; i < times; i++) for (const k of B.deal(all, r)) c[k] = (c[k] || 0) + 1 / times; return c; };
+  assert.deepEqual(Object.values(B.HEADS).flat().sort(), [...keys].sort(), 'every drill is under one heading');
+  // The headings here are the ones on the start screen
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), id = Object.fromEntries([...main.match(/drillKeys = \[(.+)\];/)[1].matchAll(/\['(\w+)', '(\w+)'/g)].map(m => [m[1], m[2]])), box = html.slice(html.indexOf('<div id="drills"'), html.indexOf('beacon/index.html"><b>')).split('<h4>').slice(1).map(b => [...b.matchAll(/button id="(\w+)"/g)].map(m => id[m[1]]).sort());
+  assert.deepEqual(box, Object.values(B.HEADS).map(h => [...h].sort())); const opens = main.match(/bagOpen = \{(.+)\};/)[1]; for (const k of keys) assert.ok(opens.includes(`${k}: () =>`), k); assert.match(main, /const FILE = [^;]*\bmixed\b/);
+  for (let i = 0; i < 300; i++) { const d = B.deal({}, r); assert.equal(d.length, 5); assert.equal(new Set(d).size, 5); for (const h of Object.values(B.HEADS)) assert.ok(d.some(k => h.includes(k))); assert.ok(!d.includes(B.swap(d, {}, r))); }
+  const even = count({}); for (const k of keys) assert.ok(even[k] > 0.25, `${k} ${even[k]}`); const lean = count({ ...Object.fromEntries(keys.map(k => [k, [[], [], []]])), steep: [['angle'], ['angle'], ['angle']] }); assert.ok(lean.steep > 0.75 && keys.every(k => k === 'steep' || lean[k] > 0.2), JSON.stringify(lean));
+  // Old misses fade out of the odds
+  assert.equal(B.weight({ steep: [...Array(20).fill(['angle']), ...Array(10).fill([])] }, 'steep'), 1);
+  // Every drill's own marking adds up to the same two points, and a miss says why
+  const good = B.mark('views', { good: true, title: 'x' }), poor = B.mark('steep', { points: 0.5, right: false, off: 9, title: 'Steeper' }), spot = B.mark('where', { pts: 1, spot: 1, way: false, title: 'y' }); assert.deepEqual([good.points, good.why, spot.points], [2, '', 1]); assert.equal(poor.got, '½ of 2'); assert.match(poor.why, /how steep/); assert.match(spot.why, /up from down/);
+  const e = B.endSay([good, poor, spot, good, good]); assert.equal(e.sum, 7.5); assert.equal(e.next, 'steep'); assert.match(e.text, /^7½ points out of 10\. What got past you/); const all = B.endSay(Array(5).fill(good)); assert.deepEqual([all.next, all.good], ['', true]); assert.doesNotMatch(all.text + all.title, /\bsafe/);
+  assert.deepEqual(B.parse('[3,11,"x",7.5]'), [3, 7.5]); assert.deepEqual(B.parse('{'), []); assert.equal(B.tallyText(B.add([3], 7.5)), 'Best of 2 bags: 7½ out of 10.');
+});
 test('turn around here: moments the map really shows, turning around always counts, and pushing on into trouble never does', async () => {
   const K = await import('../js/turnback.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, lines = load('lines.json'), got = {}; let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
   for (const d of ['2025-12-26', '2024-11-20']) for (const l of lines) {
