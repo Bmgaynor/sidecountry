@@ -1017,7 +1017,7 @@ function showRadio() {
   $('rdSaid').hidden = !v; if (v) { $('rdSaid').dataset.good = v.good; $('rdTitle').textContent = v.title; $('rdWhy').textContent = v.text; $('rdLump').innerHTML = lump(v.good ? 'happy' : v.good === false ? 'side' : 'neutral', end ? 96 : 64); }
   $('rdSee').hidden = end || step === 'lost'; $('rdSee').style.visibility = live ? '' : 'hidden'; $('rdSay').hidden = !live;
   if (live) {
-    const c = $('rdView'); if (q.shot) drawView(c, q.shot, q.q.me, q.shot.c.width / (c.clientWidth || 300) * (c.clientWidth > 400 ? 1.05 : 0.8)); else c.width = c.width; c.setAttribute('aria-label', `The hill above you, with ${radio.NAMES[q.q.tell.kind].toLowerCase()} ringed`); drawRadio($('rdMap'), q.t, q.q, said ? radio.path(q.q, q.q.says[q.look].how) : []);
+    const c = $('rdView'); if (q.shot) drawView(c, q.shot, q.q.me, q.shot.c.width / (c.clientWidth || 300) * (c.clientWidth > 400 ? 1.05 : 0.8)); else c.width = c.width; c.style.objectPosition = `50% ${q.shot ? Math.max(0, Math.min(100, Math.round(q.shot.at.y * 160 - 40))) : 50}%`; c.setAttribute('aria-label', `The hill above you, with ${radio.NAMES[q.q.tell.kind].toLowerCase()} ringed`); drawRadio($('rdMap'), q.t, q.q, said ? radio.path(q.q, q.q.says[q.look].how) : []);
     $('rdMap').setAttribute('aria-label', `Map. Robin is uphill, facing you. With uphill at the top, the thing you see is to the ${q.q.side === 'left' ? 'right' : 'left'} of the line between you`);
     const on = document.activeElement?.closest?.('#rdSay button'), at = on ? [...$('rdSay').children].indexOf(on) : -1;
     $('rdSay').replaceChildren(...q.q.says.map((m, i) => {
