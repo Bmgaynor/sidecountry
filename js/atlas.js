@@ -63,7 +63,7 @@ async function mountain(id, pick) {
   scene = new THREE.Scene(); light = { all: new THREE.AmbientLight(), sun: new THREE.DirectionalLight() }; scene.add(light.all, light.sun);
   let lo = 1e9; for (const v of grid) lo = Math.min(lo, v); base = lo / 10;
   const geo = new THREE.PlaneGeometry(M.half * 2, M.half * 2, side - 1, side - 1); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, grid[i] / 10 - base); geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3));
-  heights = Float32Array.from(grid, v => v / 10); tex = img; mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: canvasTex(), vertexColors: true })); scene.add(mesh); shine(); scene.add(skirt());
+  heights = Float32Array.from(grid, v => v / 10); tex = img; mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: canvasTex(), vertexColors: true, roughness: 0.84, metalness: 0.02 })); scene.add(mesh); shine(); scene.add(skirt());
   for (const i of M.lines) {
     const c = new THREE.CatmullRomCurve3(data.runs[i].path.map(([x, y]) => new THREE.Vector3(x, HT(x, y) - base + 9, -y))), k = c.points.length * 3;
     const a = new THREE.Mesh(new THREE.TubeGeometry(c, k, 15, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })), b = new THREE.Mesh(new THREE.TubeGeometry(c, k, 9, 6), new THREE.MeshBasicMaterial({ color: '#14202e' })); b.position.y = 9; scene.add(a, b);
@@ -77,28 +77,36 @@ function wipe() {
   if (scene) scene.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
   scene = mesh = heights = grid = tex = shade = null; runs = {}; turn.to = null; $('tags').replaceChildren(); delete $('stage').dataset.ready; gl?.clear();
 }
-// The photo-like snow, with slope color and the loaded side laid over it
+// The photo-like snow, with exposed Cascade granite cliffs, slope color, and the loaded side laid over it
 function canvasTex() {
   const c = document.createElement('canvas'), S = c.width = c.height = 1280, g = c.getContext('2d'); g.drawImage(tex, 0, 0, S, S);
   const layer = (paint, hatch) => {
-    const q = document.createElement('canvas'); q.width = q.height = side; const w = q.getContext('2d'), d = w.createImageData(side, side); for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const v = paint(lie(heights, side, 10, i, j)); if (v) d.data.set(v, (j * side + i) * 4); }
+    const q = document.createElement('canvas'); q.width = q.height = side; const w = q.getContext('2d'), d = w.createImageData(side, side); for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const v = paint(lie(heights, side, 10, i, j), i, j); if (v) d.data.set(v, (j * side + i) * 4); }
     w.putImageData(d, 0, 0); if (!hatch) { g.drawImage(q, 0, 0, S, S); return; }
     const big = document.createElement('canvas'), b = big.getContext('2d'); big.width = big.height = S; for (const [color, wide] of [['#ffffffb0', 9], ['#14202e', 4.5]]) { b.strokeStyle = color; b.lineWidth = wide; b.beginPath(); for (let k = -S; k < S; k += 17) { b.moveTo(k, S); b.lineTo(k + S, 0); } b.stroke(); }
     b.globalCompositeOperation = 'destination-in'; b.drawImage(q, 0, 0, S, S); g.drawImage(big, 0, 0);
   };
-  if (slopeOn) layer(({ slope: s }) => (s < 27 ? null : [...BAND[s < 30 ? 0 : s < 35 ? 1 : s < 45 ? 2 : 3], 165])); if (leeOn) layer(q => (leeward(q, wind) ? [0, 0, 0, 255] : null), true);
+  // Exposed dark Cascade granite rock faces on steep cliff bands (>43 deg) so rock walls pop off the white snowpack
+  layer(({ slope: s, gx, gz }, i, j) => {
+    if (s < 43) return null;
+    const h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
+    const f = Math.min(1, (s - 43) / 13), shade = Math.max(0, Math.min(1, 0.52 + 0.42 * (-gx * 0.55 + gz * 0.45) / Math.hypot(1, gx, gz)));
+    const baseR = 54 + 48 * shade + (h - 0.5) * 26;
+    return [baseR, baseR + 5, baseR + 14, Math.round(f * 218)];
+  });
+  if (slopeOn) layer(({ slope: s }) => (s < 27 ? null : [...BAND[s < 30 ? 0 : s < 35 ? 1 : s < 45 ? 2 : 3], 172])); if (leeOn) layer(q => (leeward(q, wind) ? [0, 0, 0, 255] : null), true);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function repaint() { if (!mesh || !scene) return; mesh.material.map.dispose(); mesh.material.map = canvasTex(); draw(); }
 // Light the mountain for the day and hour. An ordinary morning is drawn at 10. Without a day it gets a plain bright light, and clouds take the shadows away
 function shine() {
   const s = today && sun(day, hour || 10), c = mesh.geometry.attributes.color; let low = 0, clear = 0;
-  if (!s) { light.all.color.set('#c4d4f0'); light.all.intensity = 1.5; light.sun.color.set('#fff3dd'); light.sun.intensity = 2.6; light.sun.position.set(-3, 2.6, 1.6); }
+  if (!s) { light.all.color.set('#b9d0f2'); light.all.intensity = 1.45; light.sun.color.set('#fff4df'); light.sun.intensity = 2.75; light.sun.position.set(-3, 2.6, 1.6); }
   else {
     low = Math.min(1, Math.max(0, (16 - s.high) / 11)) * (hour > 14 ? 1 : 0.25); clear = Math.min(1, Math.max(0, (0.95 - sky.cloud) / 0.6)); const a = s.bearing * Math.PI / 180, up = Math.max(s.high, 12) * Math.PI / 180;
-    light.all.color.set('#c4d4f0'); light.all.intensity = 1.6 + (1 - clear) * 1.1; light.sun.color.set('#fff3dd').lerp(new THREE.Color('#ff9d6b'), low); light.sun.intensity = 1 + clear * 3; light.sun.position.set(Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up));
+    light.all.color.set('#b9d0f2'); light.all.intensity = 1.55 + (1 - clear) * 1.1; light.sun.color.set('#fff4df').lerp(new THREE.Color('#ff9a64'), low); light.sun.intensity = 1.05 + clear * 3.1; light.sun.position.set(Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up));
   }
-  shade = clear ? sunlit(heights, side, 10, s.bearing, s.high) : null; for (let i = 0; i < c.count; i++) { const k = shade ? 1 - (1 - shade[i]) * clear : 1; c.setXYZ(i, 0.5 + 0.5 * k, 0.58 + 0.42 * k, 0.78 + 0.22 * k); } c.needsUpdate = true;
+  shade = clear ? sunlit(heights, side, 10, s.bearing, s.high) : null; for (let i = 0; i < c.count; i++) { const k = shade ? 1 - (1 - shade[i]) * clear : 1; c.setXYZ(i, 0.48 + 0.52 * k, 0.56 + 0.44 * k, 0.78 + 0.22 * k); } c.needsUpdate = true;
   $('stage').dataset.sky = !s ? '' : hour > 14 ? 'dusk' : sky.cloud > 0.7 ? 'grey' : ''; $('sunSay').textContent = !s ? 'Open this map from a day in the game to see its sun and wind.' : clear < 0.3 ? 'Cloud in the forecast, so no sun or shadows to read.' : `Sun from the ${compass(s.bearing)}, ${Math.round(s.high)}° up at ${clock(Math.round((hour || 10) * 4) / 4)}.`; draw();
 }
 const shadeAt = (x, z) => { if (!shade) return 1; const i = Math.min(side - 1, Math.max(0, Math.round((x + M.half) / 10))), j = Math.min(side - 1, Math.max(0, Math.round((z + M.half) / 10))); return shade[j * side + i] ?? 1; };
@@ -109,7 +117,7 @@ function skirt() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#6f87ad', side: THREE.DoubleSide }));
 }
 function start() {
-  gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); cam = new THREE.PerspectiveCamera(38, 1, 50, 20000);
+  gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; cam = new THREE.PerspectiveCamera(38, 1, 50, 20000);
   const c = $('gl'), P = new Map(); let moved = 0, gap = 0;
   c.addEventListener('pointerdown', e => { try { c.setPointerCapture(e.pointerId); } catch {} P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) moved = 0; turn.to = null; gap = 0; });
   c.addEventListener('pointermove', e => {
@@ -151,13 +159,30 @@ function frame() {
   const W = $('stage').clientWidth, used = [];
   for (const i of M.lines) { const r = runs[i]; if (!r) continue; const t = r.tag, l = line(i), off = Math.abs(((l.azimuth - turn.az + 540) % 360) - 180), p = project(r.c.points[0]); t.classList.toggle('behind', off > 105 && turn.el < 55); if (t.classList.contains('behind')) continue; const w = t.offsetWidth, x = Math.max(6, Math.min(W - w - 6, p[0] - w / 2)); let y = Math.max(6, p[1] - 52); for (const u of used) if (Math.abs(u[1] - y) < 44 && x < u[0] + u[2] + 4 && u[0] < x + w + 4) y = u[1] - 44 > 4 ? u[1] - 44 : u[1] + 44; used.push([x, y, w]); t.style.transform = `translate(${x}px,${y}px)`; }
 }
+// Compact pitch & elevation profile for the selected run, sampled directly from the loaded DEM
+function runProfile(id) {
+  if (!grid || !M || !data.runs[id]?.path?.length) return null;
+  const pts = data.runs[id].path, c = el('canvas', null, 'runProf'), w = 320, h = 58, d = Math.min(devicePixelRatio || 1, 2);
+  c.width = w * d; c.height = h * d; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'); g.scale(d, d);
+  const S = []; for (let i = 0; i < pts.length; i++) { const [x, y] = pts[i], ht = HT(x, y), sl = slopeAt(x, y).slope; S.push({ ht, sl }); }
+  const hi = Math.max(...S.map(s => s.ht)), lo = Math.min(...S.map(s => s.ht)), bw = w / S.length, py = v => 8 + (hi - v) / Math.max(1, hi - lo) * (h - 14);
+  const cols = alt ? BANDS.alt : BANDS.stock;
+  S.forEach((s, i) => {
+    const b = s.sl < 27 ? 0 : s.sl < 30 ? 1 : s.sl < 35 ? 2 : s.sl < 45 ? 3 : 4;
+    g.fillStyle = cols[b] || '#b9cae6';
+    g.fillRect(i * bw, py(s.ht), bw + 0.8, h - py(s.ht));
+  });
+  g.beginPath(); S.forEach((s, i) => g[i ? 'lineTo' : 'moveTo']((i + 0.5) * bw, py(s.ht))); g.strokeStyle = '#14202e'; g.lineWidth = 1.8; g.stroke();
+  return c;
+}
 function choose(id, quiet) {
   run = id; const r = data.runs[id], l = line(id); for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.run === id);
   for (const i in runs) { const on = i === id; runs[i].b.material.color.set(on ? '#f4c430' : i === other && other !== id ? '#d8432a' : '#14202e'); runs[i].a.material.color.set(on ? '#14202e' : '#ffffff'); runs[i].tag.setAttribute('aria-pressed', on); }
   turn.to = l.azimuth; $('read').textContent = ''; draw(); if (!quiet) history.replaceState(null, '', `#${M.id}/${id}`);
   const box = $('run'), top = el('div', null, 'top'), words = el('div'), dl = el('dl'); top.innerHTML = dial(r.faces, wind, 108); words.append(el('h3', l.name), el('p', l.note)); top.append(words);
   for (const [a, b] of [['Steepest', `${r.max}°`], ['Average', `${r.avg}°`], ['Drop', `${n(r.dropFt)} ft`], ['Top', `${n(r.topFt)} ft`], ['Terrain', RATING[r.rating]], ['Open snow', `${Math.round(r.open * 100)}%`]]) { const d = el('div'); d.append(el('dt', a), el('dd', b)); dl.append(d); }
-  const go = el('a', 'Plan this run', 'btn main'); go.href = play(id); const parts = [top, dl]; if (today) { const w = weighText(today.danger, r, wind), p = el('div', null, 'fit'); p.innerHTML = lump(w.mood, 92); p.append(el('p', w.text)); p.dataset.fit = w.fit; parts.push(p); }
+  const go = el('a', 'Plan this run', 'btn main'); go.href = play(id); const prof = runProfile(id); const parts = [top, ...(prof ? [prof] : []), dl]; if (today) { const w = weighText(today.danger, r, wind), p = el('div', null, 'fit'); p.innerHTML = lump(w.mood, 92); p.append(el('p', w.text)); p.dataset.fit = w.fit; parts.push(p); }
   parts.push(el('p', `Faces ${facing(r.faces)}. Starts from ${l.car}.${today ? ' On the dial, the yellow rim is the loaded side and red is where this run crosses it.' : ''}`), go); parts[parts.length - 2].style.marginBottom = '16px'; box.replaceChildren(...parts); compare();
 }
 // Two runs next to each other, from any mountains, on the same day and hour
