@@ -123,6 +123,7 @@ let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
 const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false;
 const keys = new Set(), touch = { l: false, r: false, pop: false, skid: false };
+const showMute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; };
 audio.mute(store.get('mute') === '1');
 
 function setState(s) { state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.classList.toggle('whiteout', !!sim?.nav); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
@@ -887,15 +888,66 @@ function opened() {
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
 const FILE = /^(week|mixed|heads|briefing|misses|tales|overnight|car|turns|radio|setskin|views|climbs|sketch|where|marks|trio|drill|steep|stops|paint|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const HOWS = ['road', 'home', 'turned', 'caught', 'buried'];
+const okDay = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
+const okWhen = w => typeof w === 'string' && w.length <= 40 && !Number.isNaN(Date.parse(w));
 function backup() {
-  const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
+  const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} };
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); } }
+  catch { $('runSum').textContent = 'Could not read saved data in this browser.'; return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 async function restore(f) {
   try {
-    const o = JSON.parse(await f.text()); if (o.sidecountry !== 1) throw 0; const mine = runs(), all = JSON.parse(o.data.runs || '[]').filter(q => q && typeof q.score === 'number' && q.look && unpack(pack(q))), have = new Set(mine.map(q => q.when)), days = log(), key = e => e.day + e.line, had = new Set(days.map(key));
-    for (const [k, v] of Object.entries(o.data)) if (FILE.test(k) && typeof v === 'string' && !['runs', 'log', 'goals', 'calls'].includes(k) && (store.get(k) == null || k.startsWith('best.') && +v > +store.get(k))) store.set(k, v);
-    store.set('calls', JSON.stringify(mergeCalls(calls(), parseCalls(o.data.calls)))); store.set('goals', JSON.stringify(merge(parseGoals(store.get('goals')), parseGoals(o.data.goals)))); store.set('runs', JSON.stringify([...mine, ...all.filter(q => !have.has(q.when))].sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 200))); store.set('log', JSON.stringify([...days, ...JSON.parse(o.data.log || '[]').filter(e => e?.day && !had.has(key(e)))].slice(-200))); look = parse(store.get('skier')); r.makeSkier(look); showLog(); $('runSum').textContent = 'Backup loaded.';
+    if (!f || f.size > 1e7) throw 0;
+    const o = JSON.parse(await f.text()); if (!o || typeof o !== 'object' || o.sidecountry !== 1 || !o.data || typeof o.data !== 'object' || Array.isArray(o.data)) throw 0;
+    const parseArr = k => { if (o.data[k] == null) return []; if (typeof o.data[k] !== 'string') throw 0; const a = JSON.parse(o.data[k]); if (!Array.isArray(a)) throw 0; return a; };
+    const parseObj = k => { if (o.data[k] == null) return null; if (typeof o.data[k] !== 'string') throw 0; const v = JSON.parse(o.data[k]); if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; return o.data[k]; };
+    const rawRuns = parseArr('runs'), rawLog = parseArr('log'), rawGoals = parseObj('goals'), rawDaily = parseObj('daily'), rawBeacon = parseObj('beacon'), rawCalls = parseObj('calls');
+    const mine = runs(), have = new Set(mine.map(q => q.when)), addRuns = [];
+    for (const q of rawRuns) {
+      if (!q || typeof q !== 'object' || Array.isArray(q) || !Number.isFinite(q.score) || q.score < 0 || !Number.isFinite(q.time) || q.time < 0 || q.how !== 'road' && q.how !== 'buried' || !okWhen(q.when) || have.has(q.when)) continue;
+      if (q.line ? typeof q.line !== 'string' || !okDay(q.day) : !Number.isFinite(q.seed)) continue;
+      if (!q.look || typeof q.look !== 'object') continue;
+      let ok = false; try { ok = !!unpack(pack(q)); } catch { ok = false; } if (!ok) continue;
+      const p = typeof q.place === 'string' && q.place && !/^(__proto__|constructor|prototype)$/.test(q.place) ? q.place : q.line ? `${q.line}.${q.day}` : q.seed + (Object.hasOwn(KINDS, q.kind) && q.kind !== 'classic' ? '.' + q.kind : '');
+      have.add(q.when); addRuns.push(p === q.place ? q : { ...q, place: p });
+    }
+    const mergedRuns = [...mine, ...addRuns].sort((a, b) => (a.when < b.when ? 1 : -1)), nextRuns = mergedRuns.length ? keep(mergedRuns.slice(1), mergedRuns[0]) : [];
+    const days = log(), key = e => `${e.day}|${e.line}`, had = new Set(days.map(key)), addLog = [];
+    for (const e of rawLog) {
+      if (!e || typeof e !== 'object' || Array.isArray(e) || !okDay(e.day) || typeof e.line !== 'string' || !e.line || !HOWS.includes(e.how) || ![true, false, null].includes(e.good) || typeof e.title !== 'string' || typeof e.brief !== 'string' || typeof e.turned !== 'string' || had.has(key(e))) continue;
+      had.add(key(e)); addLog.push(e);
+    }
+    const nextLog = [...days, ...addLog].slice(-200);
+    const cleanGoals = g => Object.fromEntries(Object.entries(g).map(([id, m]) => [id, Object.fromEntries(Object.entries(m).filter(([, v]) => okDay(v.split('|')[1])))]).filter(([, m]) => Object.keys(m).length));
+    const nextGoals = merge(parseGoals(store.get('goals')), cleanGoals(parseGoals(rawGoals)));
+    const nextCalls = mergeCalls(calls(), parseCalls(rawCalls));
+    const incDaily = Object.fromEntries(Object.entries(parseDaily(rawDaily)).filter(([d]) => okDay(d)));
+    const nextDaily = parseDaily(JSON.stringify({ ...incDaily, ...parseDaily(store.get('daily')) }));
+    const nextBeacon = { ...parseBest(store.get('beacon')) };
+    for (const [k, v] of Object.entries(parseBest(rawBeacon))) if (!nextBeacon[k] || v < nextBeacon[k]) nextBeacon[k] = v;
+    const writes = [];
+    for (const [k, v] of Object.entries(o.data)) {
+      if (!FILE.test(k) || typeof v !== 'string' || ['runs', 'beacon', 'log', 'goals', 'daily', 'calls'].includes(k)) continue;
+      if (k.startsWith('best.')) { const n = v.trim() === '' ? NaN : Number(v), cur = store.get(k); if (Number.isFinite(n) && n >= 0 && (cur == null || !Number.isFinite(+cur) || n > +cur)) writes.push([k, String(n)]); continue; }
+      if ((k === 'settings' || k === 'skier') && v) JSON.parse(v);
+      if (store.get(k) != null) continue;
+      if (k === 'call' || k === 'mute' || k === 'partner') { if (v === '0' || v === '1') writes.push([k, v]); }
+      else if (k === 'kind') { if (Object.hasOwn(KINDS, v)) writes.push([k, v]); }
+      else if (k === 'settings') { if (v) writes.push([k, JSON.stringify(parseSettings(v))]); }
+      else if (k === 'skier') { if (v) writes.push([k, JSON.stringify(parse(v))]); }
+      else if (k === 'who') writes.push([k, v.trim().slice(0, 16)]);
+      else if (k.startsWith('rating.')) { if (okDay(k.slice(7)) && /^[0-5]$/.test(v)) writes.push([k, v]); }
+      else if (k.startsWith('plan.') && v) { try { const p = JSON.parse(v); if (Array.isArray(p) && p.length >= 2 && p.length <= 4 && p.every(Array.isArray)) writes.push([k, v]); } catch { /* ignore bad plan */ } }
+      else if (v.length <= 2e5) writes.push([k, v]);
+    }
+    for (const [k, v] of writes) store.set(k, v);
+    store.set('goals', JSON.stringify(nextGoals)); store.set('runs', JSON.stringify(nextRuns)); store.set('log', JSON.stringify(nextLog));
+    if (rawCalls != null || Object.keys(nextCalls).length) store.set('calls', JSON.stringify(nextCalls));
+    if (rawDaily != null || Object.keys(nextDaily).length) store.set('daily', JSON.stringify(nextDaily));
+    if (rawBeacon != null && Object.keys(nextBeacon).length) store.set('beacon', JSON.stringify(nextBeacon));
+    look = parse(store.get('skier')); r.makeSkier(look); map.pace = gear(look).up; set = parseSettings(store.get('settings')); apply(); audio.mute(store.get('mute') === '1'); showMute(); showLog(); $('runSum').textContent = 'Backup loaded.';
   } catch { $('runSum').textContent = 'That file is not a Sidecountry backup. Nothing was changed.'; }
 }
 function ended() { setState('over'); const on = !$('onward').hidden; $('again').classList.toggle('main', !on); $(on ? 'onward' : 'again').focus({ preventScroll: true }); $('over').scrollTop = 0; $('over').querySelector('.acts').scrollLeft = 0; }
@@ -1583,8 +1635,8 @@ if (r) {
   $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchOut').onclick = () => zoomFly(r.flyZoom * 1.35); $('watchIn').onclick = () => zoomFly(r.flyZoom / 1.35); $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); u.hash = ''; const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
-  const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
-  $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
+  showMute();
+  $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); showMute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
   Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, title, get bag() { return bag; }, get ride() { return ride; }, get paper() { return paper; }, get onAir() { return onAir; }, get tale() { return tale; }, get eve() { return eve; }, get overdue() { return overdue; }, get pep() { return pep; }, get lift() { return lift; }, get moment() { return moment; }, get trio() { return trio; }, get lost() { return lost; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get shape() { return shape; }, get plot() { return plot; }, get cold() { return cold; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

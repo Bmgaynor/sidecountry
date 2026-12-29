@@ -183,6 +183,32 @@ async def main():
             for q in ('N', 'NE', 'E', 'SE'): await pg.click(f'#rose [data-at={q}]')
             check(await pg.locator('#rose [aria-pressed=true]').count() == 3, 'three sides at most'); await pg.evaluate("document.getElementById('callGo').scrollIntoView({block:'end'})"); await pg.wait_for_timeout(200); await pg.screenshot(path=f'{OUT}/walk_{size}_call.png'); await pg.click('#callGo'); check(await pg.is_visible('#danger') and await pg.is_visible('#plan') and "The game's estimate is" in await pg.inner_text('#saidText'), 'then the two are compared: ' + await pg.inner_text('#saidTitle')); await pg.wait_for_timeout(200); await pg.screenshot(path=f'{OUT}/walk_{size}_called.png')
             await pg.reload(); await pg.wait_for_function('window.__game'); check(await pg.is_visible('#said') and not await pg.is_visible('#ask'), 'one call a day, even after a reload'); await pg.click('#home'); check('This morning you called it Moderate' in await pg.inner_text('#callMine'), 'the end of the day remembers it'); await pg.click('#again'); await pg.click('#log'); check('1 morning called' in await pg.inner_text('#callSum') and await pg.locator('#callStrip circle').count() == 1, 'and so does the season log'); await pg.evaluate("document.getElementById('calls').scrollIntoView()"); await pg.screenshot(path=f'{OUT}/walk_{size}_calls.png')
+            prev_ls = await pg.evaluate("Object.assign({}, localStorage)")
+            seeded = await pg.evaluate("""() => {
+              const extra = {
+                'sidecountry.call': '1', 'sidecountry.who': 'Sam', 'sidecountry.mute': '1', 'sidecountry.partner': '0', 'sidecountry.kind': 'classic',
+                'sidecountry.best.licht-s.2026-02-15': '1234', 'sidecountry.rating.2026-02-15': '3',
+                'sidecountry.plan.licht-s': JSON.stringify([[[0,20],[10,200]],[[0,400],[0,20]],[[0,20],[-30,200]],[[15,120]]]),
+                'sidecountry.beacon': JSON.stringify({ small: 85 }), 'sidecountry.daily': JSON.stringify({ '2026-02-15': { how: 'road', good: true, title: 'Clean run' } }),
+                'sidecountry.week': JSON.stringify({ done: [1] }), 'sidecountry.views': '[3]', 'sidecountry.where': '[2]',
+                'sidecountry.drill': '[4]', 'sidecountry.steep': '[5]', 'sidecountry.stops': '[6]', 'sidecountry.paint': '[7]',
+                'sidecountry.picks': '[1,0]', 'sidecountry.tales': '[2]', 'sidecountry.overnight': '[1]', 'sidecountry.car': '[3]',
+                'sidecountry.turns': '[4]', 'sidecountry.radio': '[2]', 'sidecountry.setskin': '[5]', 'sidecountry.marks': '[2]',
+                'sidecountry.trio': '[1]', 'sidecountry.misses': '{"a":1}', 'sidecountry.mixed': '[2]', 'sidecountry.heads': '[3]',
+                'sidecountry.briefing': '[1]', 'sidecountry.climbs': '[4]', 'sidecountry.sketch': '[2]'
+              };
+              Object.assign(localStorage, extra);
+              return Object.fromEntries(Object.keys(extra).concat(['sidecountry.calls', 'sidecountry.log']).map(k => [k, localStorage.getItem(k)]));
+            }""")
+            async with pg.expect_download() as d: await pg.click('#backup')
+            await (await d.value).save_as(f'{OUT}/full_backup_{size}.json')
+            await pg.evaluate("localStorage.clear()")
+            await pg.set_input_files('#file', f'{OUT}/full_backup_{size}.json')
+            await pg.wait_for_function("document.getElementById('runSum').textContent==='Backup loaded.'")
+            got_ls = await pg.evaluate("keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)]))", list(seeded.keys()))
+            check(got_ls == seeded and await pg.is_visible('#calls') and '1 morning called' in await pg.inner_text('#callSum'), 'a backup round-trips every kind of key (calls, 4-part plan, and all drill keys) into an empty browser')
+            await pg.evaluate("prev => { localStorage.clear(); Object.assign(localStorage, prev); }", prev_ls)
+            await pg.evaluate("__game.r && document.getElementById('bMute').getAttribute('aria-pressed') === 'true' && document.getElementById('bMute').click()")
             # Send a friend the morning: they call it blind, then both calls sit beside the game's. A bent link is refused
             await pg.click('#logBack'); await pg.evaluate("localStorage['sidecountry.who']='Ana';window.__sent=null;Object.defineProperty(navigator,'share',{configurable:true,value:async o=>{window.__sent=o}})"); await pg.click('#callSend'); await pg.wait_for_function('window.__sent'); s = await pg.evaluate('window.__sent'); day = await pg.evaluate('__game.sim.t.dayInfo.day')
             check('#call=' in s['url'] and 'day=' not in s['url'] and not re.search(r'20\d\d|Moderate|High|Low|Yodelin', s['text']), 'a morning to send, and it gives nothing away'); c2 = await pg.context.browser.new_context(viewport=pg.viewport_size, has_touch=size == 'phone', is_mobile=size == 'phone'); p2 = await c2.new_page(); p2.on('pageerror', lambda e: errs.append(f'friend: {e}'))
