@@ -15,9 +15,21 @@
   ],
   "next": [
     "More polish and speed on phones",
-    "Whatever Bradley adds to the idea list"
+    "New ideas are on the list for Bradley to sort"
   ],
   "updates": [
+    {
+      "time": "2026-12-29T09:20:00Z",
+      "version": "0.89",
+      "title": "Your first season",
+      "done": [
+        "Not sure where to start? Eight steps now sit at the top of the start screen, one at a time",
+        "They go from a first day with Lump, through reading a morning, the loaded side, skin tracks and stops, to a real day of your own",
+        "Each step opens the right screen and ticks off when it's done. If you've played before, your ticks are already there",
+        "Do them in any order, or put the card away. Nothing is locked",
+        "Fixed: in Where would you stop, the names Start, You and Better could print on top of each other"
+      ]
+    },
     {
       "time": "2026-12-29T07:44:00Z",
       "version": "0.88",

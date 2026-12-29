@@ -39,3 +39,14 @@ export function addPoint(pts, x, z, t) {
   if (z < last.z + 12 || Math.abs(x) > t.half) return false;
   pts.push({ x, z: Math.min(z, t.length) }); return true;
 }
+// Names beside dots that may sit close together: each goes right, left, below or above its dot, wherever it covers the least. First come, first placed
+export function names(dots, w) {
+  const R = 14, H = 16, put = dots.map(d => [d.x - R, d.y - R, d.x + R, d.y + R]), over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return dots.map(({ s, x, y }) => {
+    const L = s.length * 8 + 4, mid = Math.max(L / 2 + 4, Math.min(w - L / 2 - 4, x)); let best = null, least = Infinity;
+    for (const o of [{ a: 'left', x: x + 16, y: y + 5, l: x + 16 }, { a: 'right', x: x - 16, y: y + 5, l: x - 16 - L }, { a: 'center', x: mid, y: y + 29, l: mid - L / 2 }, { a: 'center', x: mid, y: y - 18, l: mid - L / 2 }]) {
+      const box = [o.l, o.y - H + 2, o.l + L, o.y + 3], bad = put.reduce((n, b) => n + over(box, b), 0) + (box[0] < 2 || box[2] > w - 2 ? 5000 : 0) + (box[1] < 2 ? 5000 : 0); if (bad < least) { least = bad; best = { ...o, box }; }
+    }
+    put.push(best.box); return { s, x: best.x, y: best.y, a: best.a, box: best.box };
+  });
+}

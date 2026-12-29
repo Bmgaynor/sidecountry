@@ -358,5 +358,15 @@
   "title": "A first season: what to do next",
   "body": "There are a lot of drills and tools now, and a new player can't tell where to start. A short path on the start screen, one step at a time: read a brief, find the loaded side, set a skin track, plan stops, ski a real day, then the harder things. Each step opens the right screen and ticks off when done, on this device only. It can be put away, and never locks anything. Builds on js/guide.js and js/misses.js.",
   "label": "idea"
+ },
+ {
+  "title": "Mark up the forecast",
+  "body": "A quick drill on the real National Weather Service text from a past morning. Tap the phrases that matter for avalanches (wind direction and speed, new snow, a rising freezing level, rain on snow) and skip the rest. Then the game shows what it would have marked and what each one means for the day. The forecast text stays unaltered, with its issue time and credit. Uses data/nws-stevens.json, sits with the other drills, counts in js/misses.js, and ends on a real class.",
+  "label": "idea"
+ },
+ {
+  "title": "One run, three kinds of day",
+  "body": "Draw a line down the same run for three real past mornings: a storm day, a windy day after new snow, and a spring corn day. At the end, see the three lines on one map with what the map said about each, and whether your line changed when the snow did. Judged from the map and the wind side only, never on luck, and no line ever reads as safe. Builds on js/week.js and js/planmap.js.",
+  "label": "idea"
  }
 ]

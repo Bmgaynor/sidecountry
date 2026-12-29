@@ -3,7 +3,7 @@ import { CELL, GATE_HALF, LANE } from './terrain.js';
 
 import { SURFACE } from './corn.js';
 import { BANDS } from './settings.js';
-import { FT, GATE, datum, spot, analyse, addPoint, band } from './plan.js';
+import { FT, GATE, datum, spot, analyse, addPoint, band, names } from './plan.js';
 import { RADIUS, safeSpots } from './safe.js';
 import { place, trackText, wayDown } from './gpx.js';
 import { TAPS, dig, force, pitSpot, pitText } from './pit.js';
@@ -79,15 +79,16 @@ export class PlanMap {
   stopSaid(v) { this.stop.said = v; this.draw(); if (this.stop.lay) { this.aimLay(); return; } const box = $('mapBox'), zs = [this.stop.at, v.better || this.stop.at].map(p => p.z * this.k), lo = Math.min(...zs), hi = Math.max(...zs); if (lo < box.scrollTop + 40 || hi > box.scrollTop + box.clientHeight - 60) box.scrollTop = Math.max(0, (lo + hi) / 2 - box.clientHeight * 0.45); }
   drawStop(g, line, X, Z, tag) {
     if (this.stop.lay) { this.drawLay(g, line, X, Z, tag); return; }
-    const { q, at, said: v } = this.stop, k = this.k, dot = (p, c, r) => { g.beginPath(); g.arc(X(p), Z(p), r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); }, name = (s, p, side = X(p) > this.w - 90 ? -1 : 1) => { tag(s, X(p) + 16 * side, Z(p) + 5, side < 0 ? 'right' : 'left'); }; if (!q) return;
+    const { q, at, said: v } = this.stop, k = this.k, dot = (p, c, r) => { g.beginPath(); g.arc(X(p), Z(p), r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); }, called = [], name = (s, p) => called.push({ s, x: X(p), y: Z(p) }); if (!q) return;
     if (v) {
       // Everywhere a slide on that slope could run, hatched
       g.save(); g.beginPath(); for (const c of q.zone) { const [i, j] = c.split(',').map(Number); g.rect(X({ x: (i - 0.5) * 12 }), (j - 0.5) * 12 * k, 12 * k + 0.5, 12 * k + 0.5); } g.clip(); g.fillStyle = '#ffffff70'; g.fillRect(0, 0, this.w, this.t.length * k); g.beginPath(); const top = Math.min(...q.pts.map(Z)) - 200, end = Math.max(...q.pts.map(Z)) + 460; for (let a = top - this.w; a < end; a += 9) { g.moveTo(0, a + this.w); g.lineTo(this.w, a); } g.strokeStyle = '#b8301a'; g.lineWidth = 2; g.stroke(); g.restore();
     }
     line(q.pts, '#fff', 10); line(q.pts, INK, 7.5); if (!v) line(q.pts, '#f4c430', 4); else q.watch.forEach((p, i) => { if (i && v.seen[i]) line([q.watch[i - 1], p], '#f4c430', 4); });
     dot(q.pts[0], INK, 7); const e = q.pts[q.pts.length - 1], b = q.pts[q.pts.length - 2], a = Math.atan2(Z(e) - Z(b), X(e) - X(b)); g.save(); g.translate(X(e), Z(e)); g.rotate(a); g.beginPath(); g.moveTo(13, 0); g.lineTo(-7, -10); g.lineTo(-7, 10); g.closePath(); g.fillStyle = '#f4c430'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); g.restore(); name('Start', q.pts[0]);
-    if (v?.better) { dot(v.better, '#cfe8c8', 11); dot(v.better, INK, 2.5); name('Better', v.better, at && Math.abs(Z(at) - Z(v.better)) < 20 && X(at) > X(v.better) && X(at) - X(v.better) < 90 && X(v.better) > 70 ? -1 : undefined); }
-    if (at) { dot(at, v ? v.good ? '#cfe8c8' : v.good === false ? '#d8432a' : '#f4c430' : '#fff', 10); const o = [q.pts[0], v?.better].find(p => p && Math.abs(Z(p) - Z(at)) < 20 && Math.abs(X(p) - X(at)) < 90); name('You', at, o ? X(at) < X(o) && X(at) > 50 || X(at) > this.w - 60 ? -1 : 1 : undefined); }
+    if (v?.better) { dot(v.better, '#cfe8c8', 11); dot(v.better, INK, 2.5); name('Better', v.better); }
+    if (at) { dot(at, v ? v.good ? '#cfe8c8' : v.good === false ? '#d8432a' : '#f4c430' : '#fff', 10); name('You', at); }
+    for (const n of names(called.reverse(), this.w)) tag(n.s, n.x, n.y, n.a);
   }
   // Set a good skin track: two flags, your own way between them, then the map's answer over it
   openLay(t, q) {

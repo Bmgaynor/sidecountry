@@ -1111,3 +1111,19 @@ test('a cursor on the map stays on it, reads the lines, and never says what is s
   let n = 0; for (let x = -t.half + 20; x < t.half; x += 40) for (let z = 20; z < t.length; z += 40) { const s = C.read(t, { x, z }, { last: { x: 0, z: 22 } }); assert.match(s, /^[\d,]+ ft\. \d+°, facing (north|south)?(east|west)?/); assert.doesNotMatch(s, /suspect|safe|loaded|NaN|undefined/); n++; } assert.ok(n > 50);
   const spare = C.read(t, a, { spare: true, goal: { x: 0, z: 22 }, name: 'B' }); assert.match(spare, /^B\. .*to the top flag\.$/); assert.doesNotMatch(spare, /°/);
 });
+
+test('your first season: ticks come from what is kept, in order, and nothing is locked', async () => {
+  const F = await import('../js/firstseason.js'), ids = F.STEPS.map(s => s.id), none = { log: [], guide: null, calls: 0, wind: 0, track: 0, stops: 0, weeks: 0, beacon: 0 }; assert.equal(ids.length, 8); assert.equal(new Set(ids).size, 8);
+  assert.deepEqual(F.ticks(none), []); assert.equal(F.next([]).id, 'guide'); assert.equal(F.next([], 'no').id, 'call'); assert.equal(F.next(ids.filter(k => k !== 'guide'), 'no').id, 'guide'); assert.equal(F.next(ids), null);
+  // The guided day is a first day, not a real one of your own. A day that ended badly ticks nothing, and turning around counts
+  assert.deepEqual(F.ticks({ ...none, log: [{ ...FIRST, how: 'road' }] }), ['guide']); for (const how of ['buried', 'caught', 'home']) assert.deepEqual(F.ticks({ ...none, log: [null, 'x', { day: '2026-02-15', line: 'licht-s', how }] }), []);
+  assert.deepEqual(F.ticks({ ...none, log: [{ day: '2026-02-15', line: 'licht-s', how: 'turned' }] }), ['guide', 'day']); assert.deepEqual(F.ticks({ ...none, log: 'x', stops: 1, beacon: 1 }), ['stops', 'beacon']);
+  const c = F.card(['guide', 'call'], ['guide']); assert.equal(c.step, 'wind'); assert.match(c.text, /^Ticked off: read a morning\./); assert.equal(c.count, '2 of 8'); assert.doesNotMatch(F.card(['guide']).text, /Ticked/);
+  const end = F.card(ids); assert.equal(end.step, null); assert.match(end.text, /practice, not training/);
+});
+
+test('names on the map keep off each other and off the dots', async () => {
+  const { names } = await import('../js/plan.js'), hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  for (const dots of [[[356, 96], [350, 74], [346, 78]], [[200, 100], [212, 96], [206, 118]], [[8, 10], [14, 30], [40, 12]], [[380, 200], [382, 226], [300, 210]]]) { const out = names(dots.map(([x, y], i) => ({ s: ['You', 'Better', 'Start'][i], x, y })), 390); for (const [i, a] of out.entries()) { assert.ok(a.box[0] >= 0 && a.box[2] <= 390 && a.box[1] >= 0); for (const b of out.slice(i + 1)) assert.ok(!hit(a.box, b.box), JSON.stringify([dots, a, b])); } }
+  assert.deepEqual(names([{ s: 'You', x: 100, y: 100 }], 390).map(n => [n.x, n.y, n.a]), [[116, 105, 'left']]);
+});

@@ -41,6 +41,9 @@
 <main id="title" class="panel">
   <h1>Sidecountry</h1>
   <section id="coach" aria-label="A guided first day" hidden><span id="coachLump"></span><div role="status"><h3 id="coachTitle"></h3><p id="coachText"></p></div><div id="coachActs"></div></section>
+  <section id="path" aria-label="Your first season" hidden><p id="pathCount"></p><div role="status"><h3 id="pathTitle"></h3><p id="pathText"></p><a id="pathClass" href="https://nwac.us/avalanche-awareness-classes/" target="_blank" rel="noopener">Find an avalanche class</a></div>
+    <div id="pathActs"><button id="pathGo" class="main" type="button"></button><button id="pathOff" class="skip" type="button">Put this away</button></div>
+    <details id="pathAll"><summary>All eight steps</summary><ol id="pathList"></ol><small>Do them in any order. Nothing is locked, and the ticks stay on this device.</small></details></section>
   <section id="daily" aria-label="Today's day" hidden><div><h3>Today's day</h3><p id="dailyText"></p></div><button id="dailyGo" type="button">Take it on</button><button id="dailyShare" type="button">Share the call</button></section>
   <section id="dare" class="card" aria-label="A morning from a friend" role="status" hidden><h3 id="dareTitle"></h3><p id="dareText"></p></section>
   <section id="trek" class="card" aria-label="Two days in a row" hidden><h3 id="trekHead"></h3><p id="trekText"></p><b id="trekSaw"></b><ul id="trekNotes"></ul><button id="trekPic" type="button" hidden>Trip report</button> <button id="trekEnd" type="button">End this trip</button></section>
@@ -83,7 +86,7 @@
     <button id="laysGo" type="button"><b>Set a good skin track</b><span>Draw a way up between two flags.</span><small id="laysGoBest"></small></button>
     <button id="viewsGo" type="button"><b>Which view is this map?</b><span>One piece of map, three real views.</span><small id="viewsGoBest"></small></button>
     <button id="whereGo" type="button"><b>Where are you?</b><span>Look around, then find yourself on the map.</span><small id="whereGoBest"></small></button>
-    <a href="beacon/index.html"><b>Beacon practice</b><span>Find the practice beacon in the bag.</span></a></div></section>
+    <a href="beacon/index.html"><b>Beacon practice</b><span>Find the practice beacon in the bag.</span></a></div><button id="pathOn" type="button" hidden><b>Not sure where to start?</b><span>Bring back the eight steps of a first season.</span></button></section>
   <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>X</kbd> skid <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Tap Skid to kick sideways and dump speed. Tap Slope lens to see angles and wind slab, and tap again to put it away.</p>
   <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><button id="log" type="button">Season log</button><button id="opts" type="button">Settings</button><a href="how-to/index.html">How to play</a><a href="beacon/index.html">Beacon practice</a><a href="map/index.html">Map</a><a href="log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
