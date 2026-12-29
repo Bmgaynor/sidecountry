@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T07:44:00Z",
+      "version": "0.88",
+      "title": "Zoom out from above",
+      "done": [
+        "Watching a line from above? Pinch, scroll or tap − and + to pull back and see the whole slope",
+        "On a keyboard, − and + zoom, and 0 puts it back",
+        "Fixed: in Color in the wind side, the panel on a phone could cover the foot of a slope near the end of a run",
+        "Built by Sam (samsherwood3341-blip). Thank you!"
+      ]
+    },
+    {
       "time": "2026-12-29T07:40:00Z",
       "version": "0.87",
       "title": "Plan a line by key or controller",

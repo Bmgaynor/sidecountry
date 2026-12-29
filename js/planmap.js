@@ -106,8 +106,8 @@ export class PlanMap {
   // How it is going, without a word about the slopes around it
   layText() { const { q, pts } = this.stop, n = pts.length; if (n < 2) return setskin.ASK.text; const a = pts[n - 2], b = pts[n - 1], rise = this.t.height(b.x, b.z) - this.t.height(a.x, a.z), deg = Math.round(Math.atan(rise / Math.hypot(b.x - a.x, b.z - a.z)) * 180 / Math.PI); return `That leg ${deg > 0 ? `climbs at about ${deg}°` : deg < 0 ? `drops at about ${-deg}°` : 'is flat'}. ${setskin.there(q, pts) ? 'You are at the top flag.' : 'Keep going to the top flag.'}`; }
   // Color in the wind side. One stretch of the run fills the map, with the wind on show and the slope color put away until you have painted
-  openTint(t, q) {
-    this.open(t, null); this.tint = { q, cells: new Set(), said: null, rub: false, shade: false, ring: null }; const box = $('mapBox'); box.style.setProperty('--zoom', `${t.half * 200 / paint.WIDE}%`); box.classList.add('zoomed'); $('mapWind').textContent = `Wind from the ${t.forecast().windFrom}.`; this.paint(); this.aimTint();
+  openTint(t, q, head = '') {
+    this.open(t, null); this.tint = { q, head, cells: new Set(), said: null, rub: false, shade: false, ring: null }; const box = $('mapBox'); box.style.setProperty('--zoom', `${t.half * 200 / paint.WIDE}%`); box.classList.add('zoomed'); $('mapWind').textContent = `Wind from the ${t.forecast().windFrom}.`; this.paint(); this.aimTint();
   }
   aimTint() { const { q } = this.tint, box = $('mapBox'); box.scrollLeft = (q.left + this.t.half) * this.k; box.scrollTop = Math.max(0, (q.from + q.to) / 2 * this.k - (box.clientHeight - this.lip) / 2); }
   get lip() { return innerWidth < 860 ? 18 : 0; }   // on a phone the panel's round corners sit over the foot of the map

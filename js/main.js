@@ -464,7 +464,7 @@ async function tintNext() {
   }
   if (!p) { q.at--; wait({ lost: true }); return; }
   store.set('calls', JSON.stringify(addCall(calls(), q.set[i].day, 0)));   // the wind is on show here, so the game never asks for your own call on this one
-  map.openTint(t, p); map.tint.head = head(); map.tintPanel(); $('tint').scrollIntoView({ block: 'nearest' });
+  map.openTint(t, p, head()); $('tint').scrollIntoView({ block: 'nearest' });
 }
 function tintOn() {
   const q = tints, s = map.tint; if (!q || !s) return; if (s.end) { openTint(); return; } if (s.lost) { tintNext(); return; } if (!s.said) {
