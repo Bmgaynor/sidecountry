@@ -318,5 +318,15 @@
   "title": "Break trail and swap leads",
   "label": "idea",
   "body": "The climb's clock is the same in an inch of new snow as in two feet. Let deep new snow slow whoever goes first, from the morning's own readings, and let you and Robin swap leads to keep the pace up. The plan map says how much the snow adds before you go, and the time guess counts it. The signs, odds and verdict stay as they are. Labelled as the game's own estimate."
+ },
+ {
+  "title": "Where are you on the map?",
+  "label": "idea",
+  "body": "The other way round from Which view is this map. You stand on a real run and can look around, and the plan map shows a wide stretch of it with nothing marked. Tap where you think you are and which way you face. Then the map shows the real spot, how far off you were, and the ridge, gully or bench that would have told you. Five rounds. Builds on js/whichview.js. From lidar height and trees only, no slab, and the end links to a real class."
+ },
+ {
+  "title": "Follow an old skin track",
+  "label": "idea",
+  "body": "On some mornings someone has already been up. A skin track made up by the game shows on the plan map: follow it and there is little trail to break, but it goes where it goes, sometimes under a suspect slope. Draw your own and you break trail. The plan map gives the time for both, and nothing says the old track is a good idea, only that someone walked there. The end of the day says what following it meant. From the map, wind side and new snow only, and always labelled as made up."
  }
 ]

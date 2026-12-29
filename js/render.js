@@ -212,11 +212,12 @@ export class Renderer {
     if (this.ghost) { this.scene.remove(this.ghost); this.ghost.traverse(m => m.geometry?.dispose()); } this.ghost = null; this.ghostSim = sim; if (!sim) return;
     const keep = {}, parts = ['skier', 'leanG', 'body', 'skis', 'thighs', 'torso', 'arms', 'bag']; for (const k of parts) keep[k] = this[k];
     this.skier = null; this.makeSkier(look); const g = this.ghost = this.skier, mat = this.ghostMat ??= new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.55, emissive: 0x2f5fc4, emissiveIntensity: 0.45, depthWrite: false });
-    if (!solid) g.traverse(m => { if (m.isMesh && m !== this.bag) m.material = mat; }); this.ghostLean = this.leanG; this.torso.rotation.x = 0.5; for (const a of this.arms) a.rotation.x = -0.4; Object.assign(this, keep);
+    if (!solid) g.traverse(m => { if (m.isMesh && m !== this.bag) m.material = mat; }); this.ghostLean = this.leanG; this.ghostParts = Object.fromEntries(parts.map(k => [k, this[k]])); this.torso.rotation.x = 0.5; for (const a of this.arms) a.rotation.x = -0.4; Object.assign(this, keep);
   }
   poseGhost() {
     const s = this.ghostSim, g = this.ghost; if (!g) return; const n = this.t.grad(s.p.x, s.p.z), { up, nrm, yaw } = this._f; g.position.set(s.p.x, s.p.y, s.p.z);
     g.quaternion.setFromUnitVectors(up, nrm.set(-n.x, 1, -n.z).normalize()).multiply(yaw.setFromAxisAngle(up, s.heading)); this.ghostLean.rotation.z = s.steer * 0.45;
+    if (s.hike) { const keep = {}, seen = this.blob.visible; for (const k in this.ghostParts) { keep[k] = this[k]; this[k] = this.ghostParts[k]; } this.poseHiker(s); Object.assign(this, keep); this.blob.visible = seen; }
     const d = Math.hypot(s.p.x - this.cam.position.x, s.p.z - this.cam.position.z); g.visible = d > 3.2;
   }
 

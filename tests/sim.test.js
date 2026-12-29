@@ -966,3 +966,38 @@ test('how long will the climb take: the parts add up, and nothing is said after 
   const log = (...a) => a.map(time => ({ time })); assert.equal(H.tend([]), null); assert.equal(H.tend(log('x', [1], [1, 'a'], [-5, 9])), null); assert.match(H.tend(log([100, 150])).text, /^1 climb guessed, 0 close\. 2 more/); assert.match(H.tend(log([100, 150], [120, 160], [90, 130])).text, /guess short, by about 43 min/); assert.match(H.tend(log([200, 150], [220, 160], [190, 130])).text, /guess long/); assert.match(H.tend(log([150, 150], [160, 155], [130, 130])).text, /3 close.*don't lean/);
   assert.equal(parseSettings('{"time":true}').time, true); assert.equal(parseSettings('{"time":1}').time, false);
 });
+
+test('which view is this map: one right answer, told apart by the lie of the land', async () => {
+  const W = await import('../js/whichview.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json'); let n = 5; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+  const set = W.deal(lines.map(l => l.id), r); assert.equal(new Set(set).size, W.ROUNDS); assert.equal(W.deal([], r), null); let runs = 0, hard = 0, rounds = 0, slab = 0; const kinds = new Set(), spots = [0, 0, 0];
+  for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), { ...read(days, '2025-12-26'), k: 0 }, bin(l.id + '.trees')); t.load = () => { slab++; return 0; }; let got = 0;
+    for (let k = 0; k < 4; k++) {
+      const q = W.find(t, r); if (!q) continue; got++; rounds++; spots[q.right]++; const a = q.views[q.right], { x, z } = q.patch; assert.equal(q.views.length, 3); assert.ok(x >= -t.half - 1e-6 && x + W.SIZE <= t.half + 1e-6 && z >= -1e-6 && z + W.SIZE <= t.length + 1e-6, 'the map stays on the survey');
+      for (const p of [a, a.tell]) assert.ok(p.x > x && p.x < x + W.SIZE && p.z > z && p.z < z + W.SIZE, 'the dot and the giveaway are on the map');
+      for (const v of q.views) { kinds.add(v.tell.kind); assert.ok(W.shape(t, v.tell.x, v.tell.z).score >= 1); if (v !== a) assert.ok(W.gap(v.lie, a.lie) >= W.APART, 'a different lie of the land'); const said = Math.atan2(v.tell.x - v.x, v.tell.z - v.z) - v.yaw, b = Math.atan2(Math.sin(said), Math.cos(said)) * 180 / Math.PI; assert.ok(Math.abs(b - v.tell.bear) < 0.01); }
+      if (q.views.some(v => v !== a && Math.abs(v.pitch - a.pitch) < 12)) hard++;
+      for (let i = 0; i < 3; i++) { const v = W.judge(q, i); assert.equal(v.good, i === q.right); assert.doesNotMatch(v.title + v.text, /\bsafe\b|undefined|NaN/); assert.ok(v.text.includes(a.tell.kind)); }
+    } if (got) runs++;
+  }
+  assert.ok(runs >= 6, `${runs} runs to stand on`); assert.equal(hard, rounds, 'up or down alone never settles it'); assert.ok(kinds.has('gully') && kinds.has('ridge')); assert.ok(spots.every(v => v > 2), 'the answer moves around'); assert.equal(slab, 0, 'it never asks where the slab is');
+  assert.equal(W.side(24), 'on your left'); assert.equal(W.side(-24), 'on your right'); const j = (good, way) => ({ good, way }); assert.match(W.endSay([j(true), j(true), j(true), j(true), j(true)]).text, /5 out of 5/); assert.match(W.endSay([j(false, true), j(false, true), j(true), j(true), j(true)]).text, /Start with up or down/);
+  assert.deepEqual(W.add(W.parse('[3,9,"x",null]'), 4), [3, 4]); assert.deepEqual(W.parse('{'), []); assert.equal(W.tallyText([3, 4]), 'Best of 2 sets: 4 out of 5.'); assert.equal(W.tallyText([]), '');
+});
+
+test('breaking trail: new snow slows the climb, swapping leads keeps the pace, and nothing but the clock changes', async () => {
+  const B = await import('../js/trail.js'), H = await import('../js/howlong.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json');
+  assert.equal(B.depth({ new24: 10, new72: 16 }), 13); assert.equal(B.depth({ new24: 10, new72: 16 }, true), 0); assert.equal(B.depth({ new24: 10, new72: 16, rain: true }), 0); assert.equal(B.depth({ new24: -2, new72: -5 }), 0); assert.equal(B.slow(1), 0); assert.ok(B.slow(24) > B.slow(8) && B.slow(200) <= 0.6); assert.equal(B.plan(2, 1500, 2, 2), null);
+  for (const id of ['skyline', 'licht-s']) {
+    const l = lines.find(q => q.id === id), day = read(days, '2026-01-07'), t = new RealTerrain(l, new Uint16Array(bin(id + '.u16')), day, bin(id + '.trees')), pts = suggest(t), inches = B.depth(day), plain = analyseUp(t, pts), two = () => analyseUp(t, pts, 1, { inches, crew: 2 }), solo = analyseUp(t, pts, 1, { inches, crew: 1 }), up = two(); assert.ok(inches > 10);
+    assert.ok(plain.trail == null && up.hours > plain.hours && solo.hours > up.hours, 'deep snow is slower, and slower alone'); assert.equal(H.parts(up, l.walk || 0).reduce((s, p) => s + p.min, 0), H.total(up)); assert.ok(H.parts(up, l.walk || 0).some(p => p.name === 'Breaking trail')); assert.equal(new Climb(t, solo).leads, null);
+    const go = (every, auto = false) => { const c = new Climb(t, two()); c.leads.auto = auto; for (let i = 0; i < 9999 && !c.over; i++) { c.walk(0.5, 0, true); if (c.ask) { c.ask.slides = false; c.answer(true); } if (!auto && c.leads.stint >= every && !c.over) c.swap(); } return c; };
+    const good = go(B.STINT), never = go(1e9), often = go(60), auto = go(0, true), base = new Climb(t, two()); for (const c of [good, auto]) assert.ok(Math.abs(c.slog * 60) < 4, `on time: ${c.slog * 60}`); assert.ok(never.slog > 0.3 && often.slog > good.slog + 0.2); assert.ok(Math.abs(never.dropAt - base.dropAt - never.slog) < 1e-9);
+    for (const c of [good, never, often, new Climb(t, plain)]) assert.deepEqual(c.ev.map(e => [e.at, e.text]), base.ev.map(e => [e.at, e.text]), 'the same signs in the same places');
+    assert.equal(B.endCard(good.leads, 'road', 'Robin').good, true); assert.equal(B.endCard(never.leads, 'road', 'Robin').title, 'All that trail, all you'); assert.match(B.endCard(often.leads, 'road', 'Robin').text, /takes a minute/); for (const how of ['caught', 'buried', 'home']) assert.equal(B.endCard(good.leads, how, 'Robin'), null); assert.equal(B.endCard(auto.leads, 'road', 'Robin'), null);
+    // Your own time comes up sooner when you slog, and is only ever asked once
+    const c = new Climb(t, two()), hour = Math.ceil(c.from + c.total * 0.6); c.turnBy(hour); let asked = 0; for (let i = 0; i < 9999 && !c.over; i++) { c.walk(0.5, 0, true); if (c.ask) { if (c.ask.clock) { asked++; assert.ok(Math.abs(c.hour - hour) < 0.06, `${c.hour} ${hour}`); } c.ask.slides = false; c.answer(true); } } assert.equal(asked, 1);
+    // A rush stops when legs get heavy, and carries on once you swap
+    const k = new Climb(t, two()); k.ev = []; k.turns = []; const h = new Hiker(k), m = new B.Mate(h); let stops = 0; h.going = true; h.skip(); for (let i = 0; i < 9999 && !k.over; i++) { h.update(1 / 60); m.update(1 / 60); assert.ok(Number.isFinite(m.p.x + m.p.y + m.p.z)); if (h.ev.splice(0).some(e => e.type === 'heavy')) { stops++; assert.ok(!h.going && B.say(k.leads, 'Robin')); assert.ok(h.swap() && h.rush); } } assert.equal(k.over, 'top'); assert.equal(stops, k.leads.swaps); assert.ok(stops >= 3);
+  }
+});

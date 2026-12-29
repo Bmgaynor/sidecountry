@@ -19,6 +19,31 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T01:34:00Z",
+      "version": "0.79",
+      "title": "Break trail and swap leads",
+      "done": [
+        "Deep new snow now slows the climb. The plan map says how much it adds before you go, and the time guess counts it",
+        "On the 3D climb, Robin comes along where you can see each other",
+        "When there's trail to break, you start in front. Tap Swap leads when your legs get heavy, and again when Robin slows down",
+        "Skip ahead stops for heavy legs, and the quick climb on the map swaps for you",
+        "The end of the day says how the two of you shared the work",
+        "It only changes the clock, never the signs. How much the snow adds is the game's own estimate"
+      ]
+    },
+    {
+      "time": "2026-12-29T01:13:00Z",
+      "version": "0.78",
+      "title": "Which view is this map?",
+      "done": [
+        "New drill on the start screen: a piece of topo map with a dot and an arrow, and three real views from the same run. Tap the one you'd see from there",
+        "Then the gully, ridge or bench that gives it away is ringed on the map and in the views",
+        "Five rounds, and it tells you what to look at next time",
+        "Drawn from lidar, with the real trees",
+        "The drills now have their own place on the start screen, with your best score on each"
+      ]
+    },
+    {
       "time": "2026-12-28T23:30:00Z",
       "version": "0.77",
       "title": "A quicker brush",

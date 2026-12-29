@@ -29,7 +29,7 @@ export function planSay(o, turn = 0, fixed = false) {
 }
 export const turnText = turn => `It's ${clock(turn)}, the time you said you'd turn around. The top is still above you.`;
 // Where on the track your own time runs out, or -1 when you will be up before it or it has gone by already
-export function turnsAt(c, turn) { if (!turn || turn <= c.from) return -1; const i = Math.ceil((turn - c.from) / c.total * c.S.length); return i >= c.last ? -1 : Math.max(1, i); }
+export function turnsAt(c, turn) { const from = c.from + (c.slog || 0); if (!turn || turn <= from) return -1; const i = Math.ceil((turn - from) / c.total * c.S.length); return i >= c.last ? -1 : Math.max(1, i); }
 // Whether you kept to your own time, and what a late finish came to. Judged on the plan, never on the luck. `c` is what the climb left behind: { day, turn, passed, top }.
 // Null when there is nothing to say, and always when someone was caught or buried
 export function clockCard(c, how) {

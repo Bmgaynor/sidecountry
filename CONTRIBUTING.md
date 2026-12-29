@@ -60,6 +60,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/lookback.js` | Looking back up at your tracks from the bottom |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
 | `js/paint.js` | The drill on coloring in the wind side |
+| `js/whichview.js`, `js/vista.js` | The drill on matching a map to a view, and the pictures for it |
+| `js/trail.js` | Breaking trail in new snow, and swapping leads with Robin |
 | `js/meet.js` | Planning where you and Robin stop, and Robin holding back until you do |
 | `js/whatif.js` | Turning the wind on the plan map |
 | `js/topcheck.js` | The talk with Robin before you drop in |

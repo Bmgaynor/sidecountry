@@ -12,6 +12,7 @@ import * as meet from './meet.js';
 import * as whatif from './whatif.js';
 import * as paint from './paint.js';
 import * as howlong from './howlong.js';
+import * as trail from './trail.js';
 import { STOP, TITLE, afterText, best, match, worth } from './standin.js';
 import { GUESS, NONE, brokeText, column, gaveWay, guessText, labels } from './layers.js';
 import { better, exposure, lookText } from './second.js';
@@ -363,24 +364,26 @@ export class PlanMap {
     $('lineSum').textContent = `${this.mode === 'alt' && this.alt.length > 1 ? 'Plan B. ' : ''}Steepest ${Math.round(a.max)}°. ${n(a.steep * FT)} ft on 30° or more, ${n(a.suspect * FT)} ft of it suspect. Drops ${n(a.drop)} ft.${a.complete || this.mode === 'alt' ? '' : ' Carry it to the bottom for the plan bonus.'}`;
   }
   // The way up, worked out once for as long as nothing about it changes. A climb gets its own copy, because it writes on it
-  get upSaid() { const u = this.upMemo; if (u && u.t === this.t && u.pace === this.pace && u.key === JSON.stringify(this.ups)) return u.up; const up = analyseUp(this.t, this.ups, this.pace); this.upMemo = { t: this.t, pace: this.pace, key: JSON.stringify(this.ups), up }; return up; }
+  get upSaid() { const u = this.upMemo; if (u && u.t === this.t && u.pace === this.pace && u.key === JSON.stringify([this.ups, this.snow])) return u.up; const up = analyseUp(this.t, this.ups, this.pace, this.snow); this.upMemo = { t: this.t, pace: this.pace, key: JSON.stringify([this.ups, this.snow]), up }; return up; }
+  // New snow to break trail through, and whether there is someone to swap leads with
+  get snow() { return this.t.real ? { inches: trail.depth(this.t.dayInfo, this.t.corn), crew: this.partner?.() ? 2 : 1 } : null; }
   upPanel() {
     const n = v => Math.round(v).toLocaleString(), a = this.upSaid, c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
     c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const hs = a.samples.map(s => s.h), lo = Math.min(...hs), hi = Math.max(...hs), bw = w / hs.length;
     a.samples.forEach((s, i) => { const y = 4 + (hi - s.h) / Math.max(1, hi - lo) * (h - 16); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
     const all = Math.round(a.hours * 60) + USUAL.car + USUAL.top, H = Math.floor(all / 60), M = all % 60;
-    $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft${this.covered ? '. You guess how long' : ` in about ${H} h ${M} min, with the changeovers`}. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}`;
+    $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft${this.covered ? '. You guess how long' : ` in about ${H} h ${M} min, with the changeovers`}. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}${this.covered ? '' : trail.planText(a.trail, this.partner?.())}`;
   }
   getPhoto(id) { this.pics ||= {}; if (!this.pics[id]) { const p = this.pics[id] = new Image(); p.src = `data/lines/${id}.jpg`; } return this.pics[id]; }
   // Robin's line beside yours, until you have settled on one
   ask(line) { this.setMode('look'); this.idea = line; this.pick = null; this.draw(); }
   get upDone() { return this.t?.real && reached(this.ups); }
-  newClimb() { const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace), 1, this.leave); c.turnBy(this.turn); return (this.lastClimb = c); }
+  newClimb() { const c = new Climb(this.t, analyseUp(this.t, this.ups, this.pace, this.snow), 1, this.leave); c.turnBy(this.turn); return (this.lastClimb = c); }
   // Guess the climb first, if you asked for it in the settings. Until you have, every time that depends on the climb stays covered
   get covered() { return !!this.guessing && !!this.t?.real && !this.you && this.guess?.seed !== this.seed; }
   longPanel() {
     const ask = this.covered, u = this.upSaid, w = this.t.meta.walk || 0, g = !ask && this.guessing && this.guess?.said ? this.guess : null; $('long').hidden = !ask; $('longSaid').hidden = !g; $('times').classList.toggle('asking', ask);
-    if (ask) $('longAsk').textContent = howlong.askText(u, w, this.snowSay?.(this.t.dayInfo)); if (!g) return;
+    if (ask) $('longAsk').textContent = howlong.askText(u, w, this.snowSay?.(this.t.dayInfo)) + trail.askText(u.trail); if (!g) return;
     const v = howlong.judge(g.said, u); g.was = v.was; $('longTitle').textContent = v.title; $('longText').textContent = v.text; $('longSaid').dataset.good = v.good; $('longNote').textContent = howlong.DEEP;
     $('longSum').replaceChildren(...[...howlong.parts(u, w, this.pace || 1), { name: 'Car to top', min: v.was, note: '' }].map(p => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = p.name; if (p.note) { const s = document.createElement('small'); s.textContent = p.note; a.append(' ', s); } b.textContent = howlong.span(p.min); d.append(a, b); return d; }));
   }
@@ -392,7 +395,7 @@ export class PlanMap {
   }
   // Walk the track on the map, in fast time. Stops where there is something to decide. `hike` can be a climb already under way
   climb(done, hike = this.newClimb()) {
-    const S = hike.S, me = hike.skiers[0], sec = Math.min(14, 5 + S.length * 0.03), here = () => S[Math.floor(me.i)]; let last = 0, asked = null; const day = outing(hike), c = this.climbing = { pos: here() }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
+    const S = hike.S, me = hike.skiers[0], sec = Math.min(14, 5 + S.length * 0.03), here = () => S[Math.floor(me.i)]; let last = 0, asked = null; if (hike.leads) hike.leads.auto = true; const day = outing(hike), c = this.climbing = { pos: here() }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
     const show = () => { c.pos = here(); const box = $('mapBox'); $('spot').textContent = `${hike.time}, ${Math.round(c.pos.ft).toLocaleString()} ft. ${leftText(day, hike.hour)}.`; this.draw(); return box; }, finish = () => { this.climbing = null; $('choice').hidden = true; done(hike.over, hike.result); };
     const ask = e => { asked = e; $('choice').hidden = false; $('choiceText').textContent = e.text; $('choice').querySelector('small')?.toggleAttribute('hidden', !!e.clock); $('goOn').textContent = e.cross ? 'Cross it' : 'Keep going'; $('goOn').onclick = () => { $('choice').hidden = true; hike.answer(true); if (hike.fate != null) { hike.walk(Infinity, 0, true); show(); finish(); } }; $('goBack').onclick = () => { hike.answer(false); finish(); }; $('goBack').focus({ preventScroll: true }); };
     const step = now => {

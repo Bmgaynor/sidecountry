@@ -1,0 +1,65 @@
+// Pictures for "Which view is this map?": three stills of the real hill, and the piece of topo map. Drawn once a round. The choosing and marking is in whichview.js.
+import * as T from '../vendor/three.min.js';
+import { clamp, smooth } from './terrain.js';
+import { FT, datum } from './plan.js';
+import { tree } from './scope.js';
+import { EYE, NAMES, SIZE, WIDE } from './whichview.js';
+const CELL = 5, FAR = 25, OUT = 450, INK = '#14202e', ROPE = '#f4c430', SUN = [-0.62, 0.58, 0.53], TREES = 14000;
+// Grid lines: close together on the survey, wide apart past its edge
+const lines = (lo, hi) => { const a = []; for (let v = lo - OUT; v < lo; v += FAR) a.push(v); for (let v = lo; v < hi; v += CELL) a.push(v); for (let v = hi; v <= hi + OUT; v += FAR) a.push(v); return a; };
+export class Vista {
+  constructor(gl, t) {
+    this.gl = gl; this.t = t; this.scene = new T.Scene(); this.haze = new T.Color(0xc3d3ea); this.scene.background = this.haze; this.scene.fog = new T.Fog(this.haze, 350, 2600); this.cam = new T.PerspectiveCamera(30, 1, 0.5, 5000); this.cam.rotation.order = 'YXZ'; this.sky(); this.ground(); this.trees();
+  }
+  sky() {
+    const g = this.dome = new T.SphereGeometry(4000, 24, 12), p = g.attributes.position, c = new Float32Array(p.count * 3), hi = new T.Color(0x4f83cc), k = new T.Color(); for (let i = 0; i < p.count; i++) { k.copy(this.haze).lerp(hi, smooth(0.02, 0.5, p.getY(i) / 4000)); c.set([k.r, k.g, k.b], i * 3); }
+    g.setAttribute('color', new T.BufferAttribute(c, 3)); this.dome = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false })); this.dome.renderOrder = -2; this.scene.add(this.dome);
+  }
+  // Low light from one side, with hollows a little darker and rolls a little lighter, so the shape shows on every face
+  ground() {
+    const t = this.t, X = lines(-t.half, t.half), Z = lines(0, t.length), nx = X.length, nz = Z.length, P = new Float32Array(nx * nz * 3), C = new Float32Array(P.length), I = new Uint32Array((nx - 1) * (nz - 1) * 6), lo = new T.Color(0x6f8cc6), hi = new T.Color(0xfaf9f4), k = new T.Color(); let i = 0, n = 0;
+    for (const z of Z) for (const x of X) {
+      const over = Math.max(0, Math.abs(x) - t.half, -z, z - t.length), g = t.grad(x, z), l = 1 / Math.hypot(1, g.x, g.z), s = (-g.x * SUN[0] + SUN[1] - g.z * SUN[2]) * l; P.set([x, t.height(x, z) - over * 0.2, z], i * 3); const bow = over ? 0 : clamp((t.height(x + 15, z) + t.height(x - 15, z) + t.height(x, z + 15) + t.height(x, z - 15) - t.height(x, z) * 4) / 9, -1, 1); k.copy(lo).lerp(hi, clamp(smooth(0, 1.15, s) - bow * 0.3, 0, 1)); if (over) k.lerp(this.haze, smooth(0, 300, over) * 0.8); C.set([k.r, k.g, k.b], i * 3); i++;
+    }
+    for (let j = 0; j < nz - 1; j++) for (let q = 0; q < nx - 1; q++) { const a = j * nx + q; I.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], n); n += 6; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(new T.BufferAttribute(I, 1)); this.scene.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true })));
+  }
+  trees() {
+    const t = this.t, list = []; for (let i = Math.floor(-t.half / 48); i <= t.half / 48; i++) for (let j = 0; j <= t.length / 48; j++) for (const k of t.tile(i, j)) if (!k.rock) list.push(k); list.sort((p, q) => q.h - p.h); list.length = Math.min(list.length, TREES);
+    const m = new T.InstancedMesh(tree(), new T.MeshBasicMaterial({ vertexColors: true }), list.length), M = new T.Matrix4(); m.frustumCulled = false; list.forEach((k, i) => m.setMatrixAt(i, M.makeScale(k.h, k.h, k.h).setPosition(k.x, k.y - 0.5, k.z))); this.scene.add(m);
+  }
+  // A still from where you stand, w by h, and where in it the thing to notice ended up. The camera tips part of the way with the ground, so uphill still looks uphill
+  shot(v, w, h) {
+    const { gl, cam, t } = this, ratio = gl.getPixelRatio(), y = t.height(v.x, v.z) + EYE, c = document.createElement('canvas'); c.width = w; c.height = h; gl.setPixelRatio(1); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(WIDE / 360 * Math.PI) / cam.aspect) * 180 / Math.PI; cam.updateProjectionMatrix();
+    const up = Math.atan2(t.height(v.tell.x, v.tell.z) - y, v.tell.d) * 180 / Math.PI, room = cam.fov / 2 - 8, tip = clamp(clamp(v.pitch * 0.62, -24, 24), up - room, up + room); cam.position.set(v.x, y, v.z); this.dome.position.copy(cam.position); cam.rotation.set(tip * Math.PI / 180, v.yaw + Math.PI, 0); cam.updateMatrixWorld(); gl.render(this.scene, cam); c.getContext('2d').drawImage(gl.domElement, 0, 0, w, h); gl.setPixelRatio(ratio);
+    const p = new T.Vector3(v.tell.x, t.height(v.tell.x, v.tell.z) + 1, v.tell.z).project(cam); return { c, at: { x: (p.x + 1) / 2, y: (1 - p.y) / 2 } };
+  }
+  free() { this.scene.traverse(k => { k.geometry?.dispose(); k.material?.dispose(); if (k.isInstancedMesh) k.dispose(); }); }
+}
+const word = (g, s, x, y, size, a = 'center') => { g.font = `800 ${size}px "Barlow Condensed",sans-serif`; g.textAlign = a; g.lineJoin = 'round'; g.lineWidth = size * 0.34; g.strokeStyle = '#f3f7ff'; g.strokeText(s, x, y); g.fillStyle = INK; g.fillText(s, x, y); };
+// A ring with its name beside it, in the picture or on the map. The name goes wherever it fits
+function mark(g, x, y, kind, w, h, s) {
+  const r = 17 * s; x = clamp(x, r + 4, w - r - 4); y = clamp(y, r + 4, h - r - 4); g.beginPath(); g.ellipse(x, y, r * 1.25, r, 0, 0, 7); for (const [c, l] of [[INK, 8], [ROPE, 4]]) { g.strokeStyle = c; g.lineWidth = l * s; g.stroke(); } word(g, NAMES[kind], x, y - r - 9 * s > 46 * s ? y - r - 9 * s : y + r + 24 * s, 22 * s);
+}
+// The picture on its button. `tell` rings what gives it away
+export function drawView(c, shot, v, tell) { const w = c.width = shot.c.width, h = c.height = shot.c.height, g = c.getContext('2d'); g.drawImage(shot.c, 0, 0); if (tell) mark(g, shot.at.x * w, shot.at.y * h, v.tell.kind, w, h, w / (w > 800 ? 640 : 370)); }
+// The piece of topo map, up the hill at the top like the plan map, 40 ft between lines
+export function drawPatch(c, t, q, tell) {
+  const v = q.views[q.right], o = q.patch, w = c.clientWidth || 300, d = Math.min(devicePixelRatio || 1, 2), k = w / SIZE, S = 4, n = Math.round(SIZE / S), g = c.getContext('2d'), D = datum(t), step = 40 / FT, H = [], X = x => (x - o.x) * k, Z = z => (z - o.z) * k; c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#eef3fc'; g.fillRect(0, 0, w, w); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H.push(t.height(o.x + i * S, o.z + j * S)); const thin = new Path2D(), bold = new Path2D(), tags = new Map(), px = S * k;
+  for (let i = -1; i <= SIZE / 48 + 1; i++) for (let j = -1; j <= SIZE / 48 + 1; j++) for (const e of t.tile(Math.floor(o.x / 48) + i, Math.floor(o.z / 48) + j)) { g.fillStyle = '#2f5a5066'; g.beginPath(); g.arc(X(e.x), Z(e.z), (1 + e.h * 0.06) * k, 0, 7); g.fill(); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const at = j * (n + 1) + i, a = H[at], b = H[at + 1], e = H[at + n + 1], f = H[at + n + 2], lo = Math.ceil((Math.min(a, b, e, f) - D.h) / step), hi = Math.floor((Math.max(a, b, e, f) - D.h) / step);
+    for (let m = lo; m <= hi; m++) {
+      const y = D.h + m * step, P = [], cut = (u, s, x0, z0, x1, z1) => { if ((u < y) !== (s < y)) { const r = (y - u) / (s - u); P.push([(i + x0 + (x1 - x0) * r) * px, (j + z0 + (z1 - z0) * r) * px]); } }; cut(a, b, 0, 0, 1, 0); cut(b, f, 1, 0, 1, 1); cut(e, f, 0, 1, 1, 1); cut(a, e, 0, 0, 0, 1);
+      const path = m % 5 ? thin : bold; for (let s = 0; s + 1 < P.length; s += 2) { path.moveTo(...P[s]); path.lineTo(...P[s + 1]); } if (m % 5 === 0 && P.length) { const ft = Math.round(D.ft + m * 40); if (!tags.has(ft)) tags.set(ft, []); tags.get(ft).push(P[0]); }
+    }
+  }
+  g.strokeStyle = '#4b3c33'; g.globalAlpha = 0.6; g.lineWidth = 1; g.stroke(thin); g.globalAlpha = 0.9; g.lineWidth = 2; g.stroke(bold); g.globalAlpha = 1;
+  // The way you look, as a wedge, then the arrow and the dot
+  const x = X(v.x), z = Z(v.z), sx = Math.sin(v.yaw), sz = Math.cos(v.yaw), a = Math.atan2(sz, sx), half = WIDE / 360 * Math.PI, L = 175 * k; g.beginPath(); g.moveTo(x, z); g.arc(x, z, L, a - half, a + half); g.closePath(); g.fillStyle = '#f4c43038'; g.fill(); g.strokeStyle = '#8a6a06'; g.lineWidth = 1.6; g.setLineDash([5, 5]); g.stroke(); g.setLineDash([]);
+  // A height on each thick line, clear of the dot, the arrow and each other
+  const put = []; for (const [ft, P] of [...tags].sort((p, q2) => p[0] - q2[0])) { const free = P.filter(([u, s]) => u > 24 && u < w - 24 && s > 16 && s < w - 12 && Math.hypot(u - x, s - z) > 40 && Math.hypot(u - x - sx * 45, s - z - sz * 45) > 38 && !(tell && Math.hypot(u - X(v.tell.x), s - Z(v.tell.z)) < 58) && put.every(q2 => Math.hypot(q2[0] - u, q2[1] - s) > 44)); if (!free.length) continue; const p = free.reduce((b, e) => (Math.abs(e[0] - w * 0.2) < Math.abs(b[0] - w * 0.2) ? e : b)); put.push(p); word(g, ft.toLocaleString('en-US'), p[0], p[1] + 5, 14); }
+  g.save(); g.translate(x, z); g.rotate(a); for (const [col, l] of [['#fff', 11], [INK, 6]]) { g.strokeStyle = col; g.lineWidth = l; g.beginPath(); g.moveTo(0, 0); g.lineTo(44, 0); g.stroke(); } g.beginPath(); g.moveTo(64, 0); g.lineTo(42, -13); g.lineTo(42, 13); g.closePath(); g.fillStyle = INK; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore();
+  g.beginPath(); g.arc(x, z, 9, 0, 7); g.fillStyle = '#d8432a'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); if (tell) mark(g, X(v.tell.x), Z(v.tell.z), v.tell.kind, w, w, 0.95);
+}

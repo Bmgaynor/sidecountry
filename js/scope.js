@@ -3,6 +3,11 @@ import * as T from '../vendor/three.min.js';
 import { clamp, rng, smooth } from './terrain.js';
 import { CROWN, infront, lit } from './glass.js';
 const CELL = 7, OUT = 420, lerp = (a, b, k) => a + (b - a) * k;
+// One far-off tree, a meter tall: two cones, lighter on top. The three views in vista.js use it too
+export function tree(dim = 1) {
+  const part = (r, h, y, c) => { const g = new T.ConeGeometry(r, h, 5, 1, true).toNonIndexed(); g.translate(0, y, 0); const n = g.attributes.position.count, b = new Float32Array(n * 3), base = new T.Color(c), k = new T.Color(); for (let i = 0; i < n; i++) { k.copy(base).multiplyScalar((0.8 + 0.35 * clamp(g.attributes.position.getX(i) / r * 0.5 + 0.5, 0, 1)) * dim); b.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(b, 3)); return g; };
+  return T.mergeGeometries([part(CROWN, 0.68, 0.34, 0x2f5c55), part(CROWN * 0.62, 0.46, 0.77, 0x5f8a86)]);
+}
 export class Scope {
   constructor(gl, t, o) {
     this.gl = gl; this.t = t; this.o = o; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(20, 1, 1, 5000); this.cam.rotation.order = 'YXZ'; this.time = 0; this.near = false;
@@ -34,8 +39,7 @@ export class Scope {
   trees() {
     const t = this.t, a = this.o.from, list = [], dim = 1 - this.dark * 0.45; for (let i = Math.floor(-t.half / 48); i <= t.half / 48; i++) for (let j = -2; j <= a.z / 48; j++) for (const k of t.tile(i, j)) if (!k.rock && !infront(a, k)) list.push(k);
     list.sort((p, q) => q.h - p.h); list.length = Math.min(list.length, 14000);
-    const part = (r, h, y, c) => { const g = new T.ConeGeometry(r, h, 5, 1, true).toNonIndexed(); g.translate(0, y, 0); const n = g.attributes.position.count, b = new Float32Array(n * 3), base = new T.Color(c), k = new T.Color(); for (let i = 0; i < n; i++) { k.copy(base).multiplyScalar((0.8 + 0.35 * clamp(g.attributes.position.getX(i) / r * 0.5 + 0.5, 0, 1)) * dim); b.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(b, 3)); return g; };
-    const geo = T.mergeGeometries([part(CROWN, 0.68, 0.34, 0x2f5c55), part(CROWN * 0.62, 0.46, 0.77, 0x5f8a86)]), m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ vertexColors: true }), list.length), M = new T.Matrix4(); m.frustumCulled = false; list.forEach((k, i) => m.setMatrixAt(i, M.makeScale(k.h, k.h, k.h).setPosition(k.x, k.y - 0.5, k.z))); this.scene.add(m);
+    const m = new T.InstancedMesh(tree(dim), new T.MeshBasicMaterial({ vertexColors: true }), list.length), M = new T.Matrix4(); m.frustumCulled = false; list.forEach((k, i) => m.setMatrixAt(i, M.makeScale(k.h, k.h, k.h).setPosition(k.x, k.y - 0.5, k.z))); this.scene.add(m);
   }
   pin(q, x, z, up) { this.pins.push({ q, p: new T.Vector3(x, this.t.height(x, z) + up, z) }); }
   move(q, to) { Object.assign(q, to); const k = this.pins.find(p => p.q === q); if (k) k.p.set(to.x, this.t.height(to.x, to.z) + 2, to.z); }

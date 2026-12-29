@@ -1,6 +1,7 @@
 // The rest of the day: the climb, what you notice on it, and how good the calls were. Pure.
 import { rng } from './terrain.js';
 import { spot, walk } from './plan.js';
+import { plan as breaking } from './trail.js';
 const FT = 3.2808;
 
 // Follow the fall line uphill from a point: is there a slope above that could reach you?
@@ -23,8 +24,8 @@ export function addUp(t, pts, x, z) {
 }
 export const reached = pts => pts.length > 1 && Math.hypot(pts[pts.length - 1].x, pts[pts.length - 1].z - 6) < 1;
 
-// pace: over 1 for a heavy setup, under 1 for a light one
-export function analyseUp(t, pts, pace = 1) {
+// pace: over 1 for a heavy setup, under 1 for a light one. snow: { inches, crew }, when there is trail to break (trail.js)
+export function analyseUp(t, pts, pace = 1, snow = null) {
   const s = walk(pts, 12).map(p => ({ ...spot(t, p.x, p.z), ...pick(above(t, p.x, p.z)), h: t.height(p.x, p.z) })); let len = 0, gain = 0, exposed = 0, grade = 0; const steep = [];
   for (let i = 1; i < s.length; i++) {
     const d = Math.hypot(s[i].x - s[i - 1].x, s[i].z - s[i - 1].z), dh = s[i].h - s[i - 1].h; len += d; gain += Math.max(0, dh); if (s[i].exposed || s[i].suspect) exposed += d;
@@ -32,8 +33,8 @@ export function analyseUp(t, pts, pace = 1) {
   }
   const miles = t.meta?.walk || 0;
   // The usual touring rule of thumb: 4 km an hour, plus an hour for every 400 m climbed. Kick turns on steep track cost extra.
-  const hours = miles * 1.609 / 4 + (len / 4000 + gain / 400 + steep.length * 12 / 900) * pace;
-  return { samples: s, length: len, gain, exposed, grade, tooSteep: steep.length * 12, steepAt: steep, hours, done: reached(pts) };
+  const move = (len / 4000 + gain / 400 + steep.length * 12 / 900) * pace, trail = snow && breaking(move, len, snow.inches, snow.crew), hours = miles * 1.609 / 4 + move + (trail ? trail.extra : 0);
+  return { samples: s, length: len, gain, exposed, grade, tooSteep: steep.length * 12, steepAt: steep, trail, hours, done: reached(pts) };
 }
 const pick = ({ exposed, load, x, z }) => ({ exposed, overload: load, hx: x, hz: z });
 

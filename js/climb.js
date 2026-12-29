@@ -4,6 +4,7 @@ import { clock, events } from './tour.js';
 import { FT } from './plan.js';
 import { USUAL } from './change.js';
 import { SET_OFF, turnText, turnsAt } from './daylight.js';
+import { Leads } from './trail.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 12;
 // Ground covered a second. Even the easy pace is quicker than life: the clock on screen says how long it really takes
 export const PACES = [['Easy', 5], ['Steady', 13], ['Fast', 28]], MOST = 8, RUSH = 90;
@@ -12,19 +13,24 @@ export class Climb {
   // `leave` is when you set off from the car. On corn days and for the last light, the hour you drop in decides it instead
   constructor(t, up, n = 1, leave = SET_OFF) {
     this.t = t; this.up = up; this.S = up.samples; this.last = this.S.length - 1; this.ev = events(t, up); this.ask = null; this.fate = null; this.over = '';
-    this.walkIn = (t.meta?.walk || 0) * 1.609 / 4; this.total = up.hours - this.walkIn; this.gear = { ...USUAL }; this.slips = 0; this.leave = leave;
+    this.walkIn = (t.meta?.walk || 0) * 1.609 / 4; this.total = up.hours - this.walkIn; this.gear = { ...USUAL }; this.slips = 0; this.leave = leave; this.leads = up.trail?.crew > 1 ? new Leads(up.trail, up.length) : null;
     this.zigs = zigzags(up); this.turns = kickTurns(this); this.skiers = Array.from({ length: n }, () => ({ i: 0, done: new Set() }));
   }
   // When the skis leave the ground at the bottom of the track. The plan allows the usual time to change over, and a fumble at the car pushes the whole day back
   get from() { const t = this.t; return (t.hour ? t.hour - this.total - (USUAL.car + USUAL.top) / 60 : this.leave + this.walkIn) + this.gear.car / 60; }
-  get dropAt() { return this.from + this.total + this.gear.top / 60; }
+  get dropAt() { return this.hourAt(this.last + 1) + this.gear.top / 60; }
+  // Hours beyond the plan so far, from breaking trail on tired legs
+  get slog() { return this.leads?.late || 0; }
   // Minutes against the plan, over both changeovers
   get late() { return this.gear.car + this.gear.top - USUAL.car - USUAL.top; }
   changed(where, minutes, slips = 0) { this.gear[where] = minutes; this.slips += slips; if (this.turnHour) this.turnBy(this.turnHour); }
   get lead() { return this.skiers.reduce((a, b) => (b.i > a.i ? b : a)); }
   // Your own turnaround time: it speaks up once, like a sign, and the choice stays yours
   turnBy(hour) { this.turnHour = hour; this.passed = null; const at = turnsAt(this, hour); this.ev = this.ev.filter(e => !e.clock); if (at > 0) this.ev = [...this.ev, { at, clock: true, sign: 0, text: turnText(hour) }].sort((a, b) => a.at - b.at); }
-  hourAt(i) { return this.from + this.total * i / this.S.length; }
+  hourAt(i) { return this.from + this.total * i / this.S.length + this.slog; }
+  swap() { if (!this.leads || this.over) return false; this.leads.swap(); this.retime(); return true; }
+  // The clock moved, so your own time comes up sooner or later on the track
+  retime() { if (this.turnHour && !this.ev.some(e => e.clock && e.seen)) this.turnBy(this.turnHour); }
   get hour() { return this.hourAt(this.lead.i); }
   get time() { return clock(this.hour); }
   ft(who = 0) { return Math.round(this.S[Math.floor(this.skiers[who].i)].ft); }
@@ -34,9 +40,10 @@ export class Climb {
   walk(ds, who = 0, skip = false) {
     const s = this.skiers[who]; if (this.ask || this.over) return; let to = Math.min(this.fate ?? this.last, s.i + ds), e = null;
     if (this.fate == null) e = this.ev.filter(q => !q.seen && q.at <= to).sort((a, b) => a.at - b.at)[0] || null; if (e) to = Math.max(s.i, e.at);
-    const k = !skip && this.turns.find(q => q.tap && !s.done.has(q) && q.at >= s.i && q.at <= to); if (k && k.at < (e ? e.at : Infinity)) { s.i = k.at; return; }
-    s.i = to; if (e) { e.seen = true; this.ask = e; return; } if (this.fate != null && to >= this.fate) this.over = 'caught'; else if (to >= this.last) this.over = 'top';
+    const k = !skip && this.turns.find(q => q.tap && !s.done.has(q) && q.at >= s.i && q.at <= to); if (k && k.at < (e ? e.at : Infinity)) { this.dig((k.at - s.i) * STEP, who); s.i = k.at; return; }
+    if (e) e.seen = true; this.dig((to - s.i) * STEP, who); s.i = to; if (e) { this.ask = e; return; } if (this.fate != null && to >= this.fate) this.over = 'caught'; else if (to >= this.last) this.over = 'top';
   }
+  dig(m, who) { if (!this.leads || who || !(m > 0)) return; const was = this.leads.late; this.leads.walk(m); if (Math.abs(this.leads.late - was) > 1e-9) this.retime(); }
   kicked(who = 0) { const k = this.turn(who); if (k) this.skiers[who].done.add(k); }
   // Your answer at a sign: go on, or head back down
   answer(go) { const e = this.ask; if (!e) return; this.ask = null; if (e.clock) this.passed = go; if (!go) this.over = 'turned'; else if (e.slides) this.fate = Math.min(this.last, (e.at + e.end) >> 1); }
@@ -73,12 +80,16 @@ export class Hiker {
   // Kick turns wait for you: two taps, one ski and then the other
   get turning() { return this.climb.ask || this.climb.over ? null : this.climb.turn(this.who); }
   // A step to the side around any trunk on the line. Only the drawing moves: the climb stays on your track
+  aside(p) {
+    for (const k of this.t.tile(Math.floor(p.x / 48), Math.floor(p.z / 48))) { const x = p.x - k.x, z = p.z - k.z, d = Math.hypot(x, z); if (d < 1.7) { p.x = k.x + (d ? x / d : 1) * 1.7; p.z = k.z + (d ? z / d : 0) * 1.7; } }
+  }
   put(i) {
-    const p = this.climb.at(i); for (const k of this.t.tile(Math.floor(p.x / 48), Math.floor(p.z / 48))) { const x = p.x - k.x, z = p.z - k.z, d = Math.hypot(x, z); if (d < 1.7) { p.x = k.x + (d ? x / d : 1) * 1.7; p.z = k.z + (d ? z / d : 0) * 1.7; } }
-    this.p = { x: p.x, y: this.t.height(p.x, p.z), z: p.z };
+    const p = this.climb.at(i); this.aside(p); this.p = { x: p.x, y: this.t.height(p.x, p.z), z: p.z };
   }
   // On to the next thing you have to decide, with the day going by. Climb.walk() stops for signs and kick turns, so none can be missed
-  skip() { if (this.turning || this.climb.ask || this.climb.over) return false; this.going = this.rush = true; return true; }
+  skip() { if (this.turning || this.climb.ask || this.climb.over) return false; this.going = this.rush = true; this.held3 = false; return true; }
+  // Change places. If the rush stopped for it, it carries on
+  swap() { if (!this.climb.swap()) return false; if (this.held3) this.skip(); return true; }
   get rate() { return this.rush ? RUSH : PACES[this.pace][1]; }
   tap() {
     if (!this.turning) return false; const c = this.climb, w = this.swing ||= { from: this.heading, by: wrap(c.way(this.i, 0, 0.5) - this.heading), taps: 0, a: 0, b: 0 }; if (w.taps < 2) w.taps++; return true;
@@ -91,6 +102,8 @@ export class Hiker {
     }
     const was = this.i, go = this.going && !this.turning && !c.ask && !c.over; if (go) c.walk(this.rate * dt / STEP, this.who); if (!go || this.turning || c.ask || c.over) this.rush = false;
     const moved = (this.i - was) * STEP, pace = go ? Math.min(1.5, moved / Math.max(dt, 1e-3) / 3.4) : 0; this.speed += (pace * 0.8 - this.speed) * Math.min(1, dt * 6); this.step += pace * dt * 6.283;
+    // Heavy legs are something to decide too: a rush stops for them, once a turn in front
+    const L = c.leads; if (L?.heavy && !L.auto && this.weary !== L.turn && !c.ask && !c.over) { this.weary = L.turn; this.ev.push({ type: 'heavy' }); if (this.rush) { this.rush = this.going = false; this.held3 = true; } }
     if (moved > 0) { this.put(this.i); if (!this.turning) { const d = wrap(c.way(this.i) - this.heading); this.heading += d * Math.min(1, dt * (3 + this.rate * 0.35)); } }
     this.v = { x: Math.sin(this.heading) * this.speed, y: 0, z: Math.cos(this.heading) * this.speed };
     // The view looks up the hill, along the next stretch, and does not whip round at every corner

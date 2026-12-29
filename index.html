@@ -70,13 +70,16 @@
   <section id="ways" aria-labelledby="waysHead"><h3 id="waysHead">More ways to play</h3><div>
     <button id="pairGo" type="button"><b>Which morning?</b><span>Two mornings, one run. Pick the better one.</span></button>
     <button id="weekGo" type="button"><b>One run, one week</b><span>Seven mornings in a row. You may ski once.</span></button>
-    <button id="blowGo" type="button"><b>Which way did it blow?</b><span>Read the marks the wind left. Five slopes, two minutes.</span></button>
-    <button id="eyeGo" type="button"><b>How steep is it?</b><span>Five real slopes. Guess the angle by eye.</span></button>
-    <button id="tintsGo" type="button"><b>Color in the wind side</b><span>Five real slopes. Paint what the wind loaded.</span></button>
-    <button id="stopsGo" type="button"><b>Where would you stop?</b><span>Five real slopes. Pick the place to wait for your partner.</span></button>
     <button id="days2" type="button"><b id="days2Name"></b><span>What you see on day one shapes day two.</span></button>
     <button id="two" type="button"><b>Two players</b><span>Race a friend on a split screen.</span></button>
-    <button id="mode" type="button"><b id="modeName"></b><span id="modeSay"></span></button></div></section>
+    <button id="mode" type="button"><b id="modeName"></b><span id="modeSay"></span></button></div>
+    <h3 id="drillsHead">Quick drills</h3><p id="drillsSay">A couple of minutes each.</p><div id="drills" role="group" aria-labelledby="drillsHead">
+    <button id="blowGo" type="button"><b>Which way did it blow?</b><span>Read the marks it left in the snow.</span><small id="blowGoBest"></small></button>
+    <button id="eyeGo" type="button"><b>How steep is it?</b><span>Guess the angle of a real slope by eye.</span><small id="eyeGoBest"></small></button>
+    <button id="tintsGo" type="button"><b>Color in the wind side</b><span>Paint what the wind loaded on the map.</span><small id="tintsGoBest"></small></button>
+    <button id="stopsGo" type="button"><b>Where would you stop?</b><span>Pick the place to wait for your partner.</span><small id="stopsGoBest"></small></button>
+    <button id="viewsGo" type="button"><b>Which view is this map?</b><span>One piece of map, three real views.</span><small id="viewsGoBest"></small></button>
+    <a href="beacon/index.html"><b>Beacon practice</b><span>Find the practice beacon in the bag.</span></a></div></section>
   <p class="keys keyboard"><kbd>←</kbd><kbd>→</kbd> turn <kbd>↑</kbd> tuck <kbd>↓</kbd> brake <kbd>X</kbd> skid <kbd>Space</kbd> pop <kbd>Shift</kbd> slope lens <kbd>M</kbd> map</p>
   <p class="keys fingers">Hold left or right to turn, both to brake. Tap Skid to kick sideways and dump speed. Tap Slope lens to see angles and wind slab, and tap again to put it away.</p>
   <p class="foot"><button id="bMute" type="button" aria-pressed="false">Sound on</button><button id="log" type="button">Season log</button><button id="opts" type="button">Settings</button><a href="how-to/index.html">How to play</a><a href="beacon/index.html">Beacon practice</a><a href="map/index.html">Map</a><a href="log/index.html">What's new</a><a data-bug href="https://github.com/Bmgaynor/sidecountry/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><span class="warn">Game only. Not for trip planning. <a href="https://nwac.us/forecasts/avalanche/stevens-pass" target="_blank" rel="noopener">Today's real forecast: NWAC</a></span></p>
@@ -122,11 +125,11 @@
 
 <section id="hike" aria-label="The climb">
   <div id="hikeLook" aria-hidden="true"></div>
-  <div id="hikeTop"><div id="hikeNow"><p><b id="hikeTime"></b><span id="hikeFt"></span></p><div id="hikeBar"></div><span id="hikeAhead"></span><span id="hikeLeft"></span><strong id="hikeLate" hidden>Back after dark</strong></div><div><button id="hView" type="button" aria-pressed="false">First person</button><button id="hMap" type="button">Use the map</button><button id="hRead" type="button">Read the snow</button></div></div>
+  <div id="hikeTop"><div id="hikeNow"><p><b id="hikeTime"></b><span id="hikeFt"></span></p><div id="hikeBar"></div><span id="hikeAhead"></span><span id="hikeLeft"></span><span id="hikeLegs" hidden></span><strong id="hikeLate" hidden>Back after dark</strong></div><div><button id="hView" type="button" aria-pressed="false">First person</button><button id="hMap" type="button">Use the map</button><button id="hRead" type="button">Read the snow</button></div></div>
   <p id="hikeSay" role="status"></p>
   <div id="hikeAsk" role="alertdialog" aria-labelledby="hikeAskText" hidden><p id="hikeAskText"></p><small id="hikeMade">Made up by the game from that day's snow.</small><div class="acts"><button id="hOn" type="button">Keep going</button><button id="hBack" class="main" type="button">Turn around</button></div></div>
   <div id="change" role="dialog" aria-labelledby="changeTitle" aria-describedby="changeSay" hidden><h2 id="changeTitle"></h2><div id="changePic"></div><p id="changeSay" role="status"></p><div id="changeTiles"></div><div class="acts"><button id="changeGo" class="main" type="button">Start walking</button><button id="changeSkip" type="button"></button></div></div>
-  <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hSkip" type="button">Skip ahead</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
+  <div id="hikeActs"><button id="hGo" class="main" type="button">Stop</button><button id="hSkip" type="button">Skip ahead</button><button id="hSwap" type="button" hidden>Swap leads</button><button id="hPace" type="button"></button><button id="hTurn" type="button">Head back</button></div>
 </section>
 <section id="glass" aria-label="Through the binoculars">
   <div id="glLook" aria-hidden="true"></div><svg id="glMask" aria-hidden="true"></svg><div id="glRings" aria-hidden="true"></div>
@@ -155,6 +158,7 @@
   <div id="noteCard" hidden><small>Your field note</small><h3 id="noteHead"></h3><p id="noteSay"></p><button id="noteGo" type="button"></button></div>
   <div id="last" hidden><small>Last look at the top</small><h3 id="lastTitle"></h3><p id="lastText"></p></div>
   <div id="ownTime" hidden><small>Your own clock</small><h3 id="ownTitle"></h3><p id="ownText"></p></div>
+  <div id="trailEnd" hidden><small>Breaking trail</small><h3 id="trailEndTitle"></h3><p id="trailEndText"></p></div>
   <div id="longEnd" hidden><small>Your time guess</small><h3 id="longEndTitle"></h3><p id="longEndText"></p></div>
   <div id="meetEnd" hidden><small>Your planned stops</small><h3 id="meetTitle"></h3><p id="meetSaid"></p></div>
   <div id="checkEnd" hidden><small>Talk before you drop</small><h3 id="checkTitle"></h3><p id="checkText"></p></div>
@@ -180,6 +184,11 @@
   <p id="keepNote">Everything here is saved in this browser only. Clearing site data erases it, and Safari may clear it if you stay away for a week or so. A backup file keeps it safe.</p></section>
 <section id="guest" class="panel" aria-label="A shared line"><h2 id="guestTitle"></h2><p id="guestText"></p><div class="acts"><button id="guestWatch" class="main" type="button">Watch it</button><button id="guestRace" type="button">Race it</button><button id="guestNo" type="button">Not now</button></div></section>
 <section id="report" class="panel" aria-label="Trip report"><h2>Trip report</h2><img id="tripPic" alt=""><p id="tripSay" role="status"></p><div class="acts"><button id="tripSend" class="main" type="button">Send it</button><button id="tripSave" type="button">Save picture</button><button id="tripBack" type="button">Back</button></div></section>
+<section id="views" class="panel" aria-labelledby="vwHead"><div id="vwTop"><p><b id="vwRound"></b><span id="vwWhere"></span></p><button id="vwLeave" type="button">Leave</button></div>
+  <div id="vwBox"><div id="vwAsk"><canvas id="vwMap" role="img" aria-label="A piece of topo map with a red dot and an arrow on it"></canvas><div><h2 id="vwHead" tabindex="-1">Which view is this map?</h2><p id="vwText" role="status"></p></div></div>
+    <div id="vwSaid" role="status" hidden><span id="vwLump"></span><div><h3 id="vwTitle"></h3><p id="vwWhy"></p></div></div>
+    <div id="vwPics"></div>
+    <div class="acts"><button id="vwNext" class="main" type="button">Next map</button></div><small id="vwNote"></small></div></section>
 <section id="pair" class="panel" aria-labelledby="pairHead"><h2 id="pairHead" tabindex="-1">Which morning would you pick?</h2><p id="pairText"></p>
   <div id="pairSaid" role="status" hidden><span id="pairLump"></span><div><h3 id="pairTitle"></h3><p id="pairWhy"></p></div></div>
   <div id="pairRun"><span id="pairDial"></span><div><h3 id="pairName"></h3><p id="pairFacts"></p></div></div>
