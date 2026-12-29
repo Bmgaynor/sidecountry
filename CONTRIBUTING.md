@@ -70,6 +70,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/markup.js` | The drill on finding the lines that matter in a real forecast |
 | `js/turnback.js` | The drill on turning around part way up |
 | `js/stranger.js` | The drill on reading other people's trip reports |
+| `js/overnight.js` | The drill on yesterday's plan and this morning's changes |
+| `js/carpark.js` | The drill on hearing the worry in the car |
 | `js/radio.js` | The drill on telling your partner what they can't see |
 | `js/misses.js` | What the drills say you tend to miss, and which one to do next |
 | `js/paint.js` | The drill on coloring in the wind side |

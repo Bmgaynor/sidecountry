@@ -19,6 +19,31 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T17:09:00Z",
+      "version": "0.99",
+      "title": "Talk in the car",
+      "done": [
+        "New drill: four people, one plan and five minutes before you leave the car. You can ask two of them one question each",
+        "Somebody usually has something on their mind. Listen to how they say hello",
+        "\"You're good, right?\" only ever gets a yes. Ask so there's room for an answer",
+        "Then settle on a plan, and everyone says yes or no out loud",
+        "The people are made up, and labelled that way. The run, the date and the weather are real",
+        "On a phone, the drills on the start screen are now one tidy list, with your best scores down the side"
+      ]
+    },
+    {
+      "time": "2026-12-29T17:08:00Z",
+      "version": "0.98",
+      "title": "What changed overnight?",
+      "done": [
+        "New drill: two real mornings in a row on one run, side by side. Yesterday your plan fit. Does it still?",
+        "Tap the changes that matter on this run, then keep the plan, change it or leave it in the drawer",
+        "Wind that swings onto somebody else's side can stay blank. A late start might not be late at all",
+        "After your answer, every reading gets a reason, and two dials show where the wind put the snow",
+        "The season log now says if you hang on to yesterday's plan"
+      ]
+    },
+    {
       "time": "2026-12-29T15:37:00Z",
       "version": "0.97",
       "title": "Drills, sorted",

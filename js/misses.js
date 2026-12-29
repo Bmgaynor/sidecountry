@@ -19,6 +19,9 @@ export const SKILLS = {
   talk: { name: 'Letting opinions go by', drill: 'tales', tip: 'Confident words in a trip report win you over. Ask what the writer actually saw.' },
   word: { name: 'Saying where, what and what to do', drill: 'radio', tip: 'Your radio calls leave something out. Say where it is, what it is, and what to do about it.' },
   theirs: { name: "Left and right from your partner's side", drill: 'radio', tip: 'Left and right get swapped on the radio. Your partner faces you, so say it from their side.' },
+  change: { name: 'Noticing when a plan is out of date', drill: 'overnight', tip: "You hang on to yesterday's plan. Read each morning as if you had never seen the last one." },
+  ask: { name: 'Asking so people can answer', drill: 'car', tip: 'Worries in the car go unsaid. Ask the quiet one what is on their mind, then wait.' },
+  hear: { name: 'Changing the plan when someone says no', drill: 'car', tip: 'You hear the worry and go anyway. One no is enough to change a plan.' },
   height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
 };
 const extra = (v, k) => v.why[k] > v.all * 0.2;
@@ -32,6 +35,8 @@ export const DRILLS = {
   setskin: { name: 'Set a good skin track', of: ['reach', 'track'], missed: { reach: v => v.flags.under, track: v => v.flags.steep || v.flags.many || v.flags.late } },
   marks: { name: 'Mark up the forecast', of: ['signal', 'noise'], missed: { signal: v => v.hit < v.of * 0.75, noise: v => v.over > 1 } },
   tales: { name: "Read a stranger's trip report", of: ['proof', 'match', 'talk'], missed: { proof: v => v.hit < v.of, match: v => v.match > 0, talk: v => v.talk > 0 } },
+  overnight: { name: 'What changed overnight?', of: ['change', 'wind'], missed: { change: v => !!v.change, wind: v => !!v.wind } },
+  car: { name: 'Talk in the car', of: ['ask', 'hear'], missed: { ask: v => !!v.ask, hear: v => !!v.hear } },
   radio: { name: 'Say it over the radio', of: ['word', 'theirs'], missed: { word: v => v.points < 2 && !v.mirror, theirs: v => !!v.mirror } },
   views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
   where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },

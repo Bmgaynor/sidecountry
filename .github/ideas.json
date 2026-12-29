@@ -398,5 +398,15 @@
   "title": "Talk in the car",
   "body": "Four people, one plan, five minutes before you leave the car. Each says one line about a real past morning: one is excited, one is quiet, one saw something yesterday, one has to be home by three. Pick who to ask and what to ask them, then settle on a plan everyone has said yes to out loud. The worry worth hearing is often the one said quietest. Judged on whether you found it and used it, never on luck. The people are made up and say so, nobody is mocked for speaking up, and the end links to a real class. Builds on js/talk.js, js/topcheck.js and js/meet.js.",
   "label": "idea"
+ },
+ {
+  "title": "A mixed bag",
+  "body": "There are fourteen quick drills now, and picking one is a drill in itself. One button deals five questions from five different drills, about five minutes in all, leaning toward the ones you miss (js/misses.js already knows). One score at the end, with the reason behind each miss and the drill to go back to. Each question keeps its own rules, labels and marking, so nothing new to learn. No score says anything about real skill, and the end links to a real class.",
+  "label": "idea"
+ },
+ {
+  "title": "Three questions on the drive home",
+  "body": "After a real day in the log, a one-minute talk with Robin on the way home: when were we closest to trouble, what surprised us, and what would we do again? Tap from moments that really happened in your day: a sign you met, a stop you skipped, the clock running late, a suspect stretch you crossed. Next time you open the same run, your own answer is the first thing on the plan map. Not offered when someone was caught or buried. A day that went well never reads as proof the plan was good. Builds on js/fieldnote.js, js/habits.js and js/second.js.",
+  "label": "idea"
  }
 ]
