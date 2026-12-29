@@ -275,7 +275,7 @@ export class PlanMap {
   }
   closePack() { this.packing = null; $('pack').hidden = true; this.panel(); $('packGo').focus({ preventScroll: true }); }
   // The plan knows the weight. What you left behind only shows once you're out there
-  shoulder(c, out = false) { if (!this.bag) return c; const o = outing(c), k = packing.cost(this.bag, this.t, o, c.total); c.carry(k.weight + (out ? k.up : 0), out ? k.down : 0); if (out) { c.packed = k; c.packSay = packing.stops(k); } return c; }
+  shoulder(c, out = false) { if (!this.bag) return c; const o = outing(c), k = packing.cost(this.bag, this.t, o, c.total); c.carry(k.weight + (out ? k.up : 0), out ? k.down : 0); if (out) { c.kit = k; c.packSay = packing.stops(k); } return c; }
   get drawing() { return this.mode === 'up' ? this.ups : this.mode === 'alt' ? this.alt : this.pts; }
   // Plan B counts once it reaches the bottom
   get backup() { return this.t?.real && this.alt.length > 1 && analyse(this.t, this.alt).complete ? this.alt : null; }
