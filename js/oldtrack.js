@@ -27,7 +27,7 @@ export const share = up => { const a = up.packed; return a?.length ? a.filter(Bo
 // The card on the map. `mine` is the way up you have drawn, if it goes to the top. Times stay away while you are guessing them
 export function mapText(old, mine, covered) {
   const got = mine?.done ? share(mine) : 0, d = mine?.done ? (total(mine) - total(old)) / 60 : 0, time = covered ? '' : got > 0.95 ? '' : mine?.done ? ` It takes about ${mins(total(old) / 60)} on that track${Math.abs(d) * 60 < 3 ? ', and about the same on yours' : `, and ${mins(total(mine) / 60)} on yours`}.` : ` It takes about ${mins(total(old) / 60)} that way.`;
-  return `${got > 0.95 ? 'You are following it to the top.' : got > 0.1 ? `Your way up uses ${Math.round(got * 10) * 10}% of it.` : 'Someone has already been up.'} The trail is broken there, but it goes where it goes.${time}`;
+  return `${got > 0.95 ? 'You are following it to the top.' : got > 0.1 ? `Your way up uses ${Math.round(got * 10) * 10}% of it.` : 'Someone has already been up.'} ${got > 0.95 ? 'It goes where it goes.' : `The trail is broken there, but it goes where it goes.${time}`}`;
 }
 export const NOTE = 'Made up by the game. It only says someone walked there.';
 // The end of the day: what following it meant, or leaving it. Null when there was none, on a day nobody climbed, and always when someone was caught or buried

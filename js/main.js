@@ -940,6 +940,8 @@ function loop(now) {
   requestAnimationFrame(loop); if (window.__hold) return;
   const ms = Math.min(100, now - last); last = now; tick(ms / 1000); if (state === 'play' || state === 'hike' || state === 'drill') r.adapt(ms);
 }
+// Panels that all but hide the mountain. It still moves behind them, at a third of the frames
+const STILL = /^(pause|log|settings|week|pair|report|note)$/; let nap = 0, rest = 0;
 function tick(dt, forced) {
   pads(dt); if (duo) { duoTick(dt, forced); return; }
   if (state === 'hike') { hikeTick(dt); audio.update(hiker, state === 'hike'); r.frame(dt, { calm, paused: state !== 'hike' }); return; }
@@ -947,6 +949,8 @@ function tick(dt, forced) {
   const inp = forced || input();
   if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (sim.meets) relay(Math.min(0.1, dt)); if (pal && !sim.over) { const d = Math.min(0.1, dt); const lost = pal.lost; pal.step(d); if (pal.lost && !lost) toast(`${NAME}: "Where did you want me to stop?"`, 'info', 2600); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
+  // The plan map covers the whole screen: get the ground ready behind it and draw nothing
+  if (state === 'map') { r.stream(false); return; } if (!forced && STILL.test(state) && ++nap % 3) { rest += dt; return; } dt = Math.min(0.1, dt + rest); rest = 0;
   r.frame(state === 'pause' ? 0 : dt, { ...inp, lens: state === 'play' && lensOn(), fly: fly && !!sim.replay, title: state === 'title', closet: state === 'closet', paused: state !== 'play', calm });
 }
 // One day for everyone. Picked from the date, so there is no server and nothing to look up

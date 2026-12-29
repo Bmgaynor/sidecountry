@@ -19,6 +19,16 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T03:49:00Z",
+      "version": "0.82",
+      "title": "A lighter plan map",
+      "done": [
+        "The plan map is quicker to draw on and easier on a phone's battery: the mountain behind it now rests until you ski",
+        "Pause, settings and the season log use less battery too",
+        "The old skin track card takes less room on a phone"
+      ]
+    },
+    {
       "time": "2026-12-29T03:10:00Z",
       "version": "0.81",
       "title": "An old skin track",
