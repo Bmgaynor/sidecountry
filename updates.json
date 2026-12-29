@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T07:40:00Z",
+      "version": "0.87",
+      "title": "Plan a line by key or controller",
+      "done": [
+        "Press an arrow key on the plan map and a cursor shows up. Enter taps, Shift goes further, Backspace takes the last point back",
+        "On a controller, press Y on the map. The stick moves the cursor, A taps and B takes a point back",
+        "Works for the way up, the way down, plan B, stops, and the map drills",
+        "Screen readers hear the altitude, the angle and which way the slope faces"
+      ]
+    },
+    {
       "time": "2026-12-29T07:06:00Z",
       "version": "0.86",
       "title": "Where am I?",

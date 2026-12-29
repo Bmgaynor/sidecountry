@@ -63,6 +63,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/stops.js` | The drill on picking a place to wait for your partner |
 | `js/setskin.js` | The drill on setting a skin track between two flags |
 | `js/bearing.js` | Skiing by compass and altimeter when cloud is down on the run |
+| `js/cursor.js` | The map cursor for arrow keys, controllers and screen readers |
 | `js/refix.js` | Stopping in the cloud to work out where you are |
 | `js/misses.js` | What the drills say you tend to miss, and which one to do next |
 | `js/paint.js` | The drill on coloring in the wind side |
