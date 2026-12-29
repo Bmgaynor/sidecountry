@@ -1087,6 +1087,41 @@ test('what the drills say: the reasons behind the answers, and one drill to do n
   for (let i = 0; i < 60; i++) all = M.add(all, 'steep', deg(true)); assert.equal(all.steep.length, M.KEEP); h = M.tally(all); assert.equal(h.worst, ''); assert.notEqual(h.next, 'steep'); assert.deepEqual(M.parse(JSON.stringify(all)), all); assert.deepEqual(M.parse('{"steep":[["angle","wind","zzz"]]}'), { steep: [['angle']] });
   for (const s of Object.values(M.SKILLS)) assert.doesNotMatch(s.tip, /\bsafe/);
 });
+test('mark up the forecast: the text to the letter, a fair spread of days, and reading beats marking everything', async () => {
+  const M = await import('../js/markup.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, list = playable(days, '2026-12-29').filter(d => nws[d]), of = d => M.sheet(read(days, d, 0, nws[d]));
+  const sets = [], sum = {}, how = { reads: l => l.say === 'yes', all: () => true, none: () => false, numbers: l => /\d/.test(l.text), wind: l => /wind|gust/i.test(l.text), snow: l => /accumulation|heavy|amounts/i.test(l.text) };
+  for (const d of list) {
+    const q = of(d); q.parts.forEach((p, i) => { assert.equal(p.name, nws[d].periods[i][0]); assert.equal(p.all.map(l => l.text).join(''), nws[d].periods[i][1]); });
+    for (const l of q.all) { assert.ok(l.why && ['yes', 'maybe', 'no'].includes(l.say)); assert.equal(!!l.kind, l.say === 'yes'); assert.doesNotMatch(l.why, /\bsafe|could go either way|Infinity|NaN/, l.text); } if (M.fair(q)) sets.push(q);
+  }
+  assert.ok(sets.length > 100); for (const q of sets) for (const k in how) sum[k] = (sum[k] || 0) + M.judge(q, new Set(q.all.map((l, i) => (how[k](l) ? i : -1)).filter(i => i >= 0))).points / sets.length;
+  assert.ok(sum.reads > 1.999 && sum.all < 0.2 && sum.none === 0 && sum.numbers < 1.1 && sum.wind < 0.6 && sum.snow < 1, JSON.stringify(sum));
+  const say = (s, all = s, loose = true) => M.weigh(s, all, loose).say, kind = (s, all = s) => M.weigh(s, all, true).kind;
+  assert.equal(kind('Snow accumulation of 3 to 8 inches.'), 'load'); assert.equal(say('Snow accumulation up to 1 inch.'), 'no'); assert.equal(say('No snow accumulation.'), 'no'); assert.equal(kind('Rainfall amounts one to three inches possible.'), 'load');
+  assert.equal(kind('West wind in the passes 20 to 30 mph with gusts to 50 mph.'), 'wind'); assert.equal(say('West wind 20 to 30 mph.', '', false), 'maybe'); assert.equal(say('Light wind in the passes.'), 'no'); assert.equal(say('West wind in the passes around 10 mph.'), 'maybe');
+  assert.equal(kind('Freezing level near 3000 feet increasing to 9000 feet in the afternoon.'), 'warm'); assert.equal(kind('Snow level near 6000 feet.', 'Rain and snow. Snow level near 6000 feet.'), 'warm'); assert.equal(say('Snow level near 6000 feet.', 'A slight chance of rain. Snow level near 6000 feet.'), 'maybe'); assert.equal(say('Snow level near 2000 feet.', 'Snow. Snow level near 2000 feet.'), 'no');
+  assert.equal(say('Patchy dense fog in the morning.'), 'no'); assert.equal(say('A chance of rain, snow and freezing rain.'), 'maybe'); assert.equal(kind('Rain, snow and freezing rain.'), 'warm');
+  // A set has weight, wind and warmth in it, five different days, and no day you have seen while there are others
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, kept = {}, sheet = d => kept[d] ||= of(d), seen = new Set(list.slice(0, 200));
+  for (let i = 0; i < 40; i++) { const g = M.deal(list, sheet, r, d => seen.has(d)); assert.equal(new Set(g.map(q => q.day)).size, M.ROUNDS); assert.ok(g.every(q => !seen.has(q.day) && M.fair(q))); for (const k of ['load', 'wind', 'warm']) assert.ok(g.some(q => q.kinds.includes(k)), k); }
+  assert.equal(M.deal(list.slice(0, 3), sheet, r), null);
+  const q = sets[0], j = M.judge(q, new Set()); assert.equal(j.title, 'Nothing marked'); assert.ok(M.notes(q, new Set()).every(n => n.how === 'missed')); assert.equal(M.endSay(Array(5).fill(M.judge(q, new Set(q.all.map((l, i) => (l.say === 'yes' ? i : -1)))))).sum, 10); assert.match(M.endSay(Array(5).fill(j)).text, /look for/);
+  assert.deepEqual(M.parse('[3,11,"x",10]'), [3, 10]); assert.deepEqual(M.parse('{'), []); assert.match(M.tallyText([3, 9]), /Best of 2 sets: 9 out of 10/);
+});
+test('one run, three kinds of day: real days of each kind, and a line that moves with the snow beats one that does not', async () => {
+  const T = await import('../js/threedays.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, o = load('obs-stevens.json'), obs = o.days || o, lines = load('lines.json'), rd = d => read(days, d, 0, nws[d], obs[d]);
+  const list = playable(days, '2026-12-29'), kind = d => T.kindOf(rd(d)), by = Object.fromEntries(T.KINDS.map(k => [k, list.filter(d => kind(d) === k)])); for (const k of T.KINDS) { assert.ok(by[k].length >= 8, `${k} ${by[k].length}`); for (const d of by[k]) assert.doesNotMatch(T.ask(k, rd(d)), /NaN|undefined|null|suspect|slab|\bsafe/, d); }
+  let seed = 11, asked = 0, tried = 0, moved = 0, stuck = 0; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, seen = new Set(by.storm.slice(1)); assert.equal(T.deal(list, kind, r, d => seen.has(d))[0], by.storm[0]); assert.equal(T.deal(by.wind, kind, r), null);
+  const raw = p => { const b = readFileSync(new URL('../data/lines/' + p, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  for (const l of lines) for (let n = 0; n < 2; n++) {
+    const ds = T.deal(list, kind, r), ts = ds.map((d, i) => new RealTerrain(l, new Uint16Array(raw(l.id + '.u16')), rd(d), raw(l.id + '.trees'), i === 2 ? T.HOUR : 0)), ways = ts.map((t, i) => T.best(t, T.survey(t, T.KINDS[i]))); tried++; assert.ok(ts[2].corn);
+    ways.forEach((w, i) => { assert.ok(T.done(ts[i], w)); assert.ok(w.every((p, k) => !k || p.z >= w[k - 1].z) && w.every(p => Math.abs(p.x) <= ts[i].half)); }); if (!T.fair(ts, ways)) continue; asked++;
+    const judge = p => p.map((q, i) => T.judge(ts[i], T.KINDS[i], q, ways[i])), good = judge(ways), down = [{ x: 0, z: 22 }, { x: 0, z: ts[0].length }], one = judge([down, down, down]), e = T.endSay(ts, ways, good), s = T.endSay(ts, [down, down, down], one);
+    assert.ok(good.every(v => v.grade === 'good')); assert.equal(e.sum, 3); assert.ok(s.same); assert.match(s.text, /same line three times/); assert.ok(s.sum < 3); moved += e.sum; stuck += s.sum; for (const t of [e, s, ...good, ...one]) assert.doesNotMatch(t.text, /\bsafe|NaN|undefined/);
+  }
+  assert.ok(asked >= tried / 3 && stuck < moved * 0.6, `${asked} of ${tried}, ${stuck} against ${moved}`); console.log('three days', asked, 'of', tried, 'moving', moved, 'straight', stuck);
+  assert.deepEqual(T.parse('[3,4,"x",1]'), [3, 1]); assert.deepEqual(T.parse('{'), []); assert.match(T.tallyText([3, 1]), /1 of 2 rounds/); assert.equal(T.apart({ length: 500 }, [{ x: 0, z: 22 }, { x: 0, z: 500 }], [{ x: 0, z: 22 }, { x: 0, z: 500 }]), 0);
+});
 test('where am I: a few places that fit, new bearings from the one you pick, and the way back up', async () => {
   const B = await import('../js/bearing.js'), R = await import('../js/refix.js'), { Recorder, recText, pack, unpack } = await import('../js/replay.js'), { STOCK } = await import('../js/skier.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, lines = load('lines.json'); let many = 0, n = 0;
   for (const l of lines) {

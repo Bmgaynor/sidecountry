@@ -14,6 +14,7 @@ import * as paint from './paint.js';
 import * as howlong from './howlong.js';
 import * as trail from './trail.js';
 import * as oldtrack from './oldtrack.js';
+import * as three from './threedays.js';
 import * as setskin from './setskin.js';
 import * as bearing from './bearing.js';
 import * as refix from './refix.js';
@@ -75,9 +76,33 @@ export class PlanMap {
   setPast(o) { this.past = o; if (!o || o.seen) return; o.seen = true; o.on = false; this.pts = [{ ...GATE }]; this.meets = []; this.ups = [upStart(this.t)]; }
   // Where would you stop? One slope with your partner's line on it. Everything else about the map steps aside until it is over
   openStop(t, q) { this.open(t, null); this.stop = { q, at: null, said: null }; this.draw(); const y = q.pts.reduce((s, p) => s + p.z, 0) / q.pts.length; $('mapBox').scrollTop = Math.max(0, y * this.k - $('mapBox').clientHeight * 0.5); }
-  stopTap(x, z) { const s = this.stop; if (!s.q || s.said) return; if (s.lay) { if (!setskin.there(s.q, s.pts)) { setskin.add(s.q, s.pts, Math.max(-this.t.half, Math.min(this.t.half, x)), Math.max(0, Math.min(this.t.length, z))); this.draw(); } return; } s.at = spot(this.t, x, z); this.draw(); }
+  // One run, three kinds of day: your way down on a map that keeps quiet, then all three lines together, one day's stripes at a time
+  openTrio(t, o) { this.open(t, null); this.stop = { trio: true, pts: [{ ...GATE }], ...o }; $('mapWind').textContent = `Wind from the ${t.forecast().windFrom}.`; this.draw(); $('mapBox').scrollTop = 0; }
+  trioDay(i) { const s = this.stop; s.day = i; this.t = s.ts[i]; $('mapWind').textContent = `${three.NAME[three.KINDS[i]]}. Wind from the ${this.t.forecast().windFrom}.`; this.draw(); }
+  drawTrio(g, line, X, Z, tag) {
+    const s = this.stop, k = this.k, dots = pts => pts.forEach((p, i) => { g.beginPath(); g.arc(X(p), Math.max(8, Z(p)), i ? 5.5 : 7, 0, 7); g.fillStyle = i ? '#f4c430' : INK; g.fill(); g.lineWidth = 2; g.strokeStyle = i ? INK : '#fff'; g.stroke(); });
+    if (s.pts && !s.says) { if (s.pts.length > 1) { line(s.pts, '#fff', 8); line(s.pts, INK, 4); } dots(s.pts); }
+    if (s.says) {
+      const v = s.says[s.day], bad = (s.marks ||= [])[s.day] ||= three.stripes(this.t, v.kind, whatif.GRID); this.patches(g, bad); g.fillStyle = '#ffffff80'; g.fill(); g.fillStyle = this.stripes ||= stripes(g); g.fill();
+      s.lines.forEach((p, i) => { if (i !== s.day) { line(p, '#fff', 6.5); line(p, '#6f7f9c', 3.5); } }); if (v.grade !== 'good') { line(s.ways[s.day], '#fff', 7); line(s.ways[s.day], '#2f62b8', 4, [9, 7]); }
+      line(s.lines[s.day], '#fff', 9); line(s.lines[s.day], INK, 5.5); for (let i = 1; i < v.all.length; i++) if (v.all[i].bad) line([v.all[i - 1], v.all[i]], '#d8432a', 5.5);
+      // A number on each line, each at its own height so they never sit on top of each other
+      for (const i of [0, 1, 2].sort((a, b) => (a === s.day) - (b === s.day))) { const z = this.t.length * (0.3 + i * 0.2), p = s.lines[i], n = Math.max(1, p.findIndex(q => q.z >= z)), a = p[n - 1], b = p[n], x = X({ x: a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z || 1) }), on = i === s.day; g.beginPath(); g.arc(x, z * k, 12, 0, 7); g.fillStyle = on ? '#f4c430' : '#fff'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.font = '800 17px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.fillText(i + 1, x, z * k + 6); }
+    }
+    tag('Top', X(GATE) + 13, Math.max(16, Z(GATE) + 5)); tag(this.t.meta.end, X(GATE), this.t.length * k - 7, 'center');
+  }
+  trioPanel() {
+    const s = this.stop, v = s.says?.[s.day], e = s.end, full = !!s.pts && !s.says && three.done(this.t, s.pts); $('stop').dataset.grade = e ? e.good ? 'good' : e.good === false ? 'stop' : 'fair' : '';
+    $('stopAt').textContent = s.head || ''; $('stopHead').textContent = e ? e.title : s.title || 'One run, three kinds of day'; $('stopText').textContent = e ? e.text : s.lost ? 'That run did not load.' : s.ask || 'Finding a storm, a windy day and a corn day.'; $('stopList').hidden = true; $('trio').hidden = !v;
+    if (v) { $('trioDays').replaceChildren(...s.says.map((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), m = document.createElement('i'); b.type = 'button'; n.textContent = `${i + 1} ${three.NAME[q.kind]}`; m.textContent = { good: 'Good line', fair: 'Could be better', poor: 'Too much' }[q.grade]; m.dataset.fit = { good: 'good', fair: 'care', poor: 'no' }[q.grade]; b.setAttribute('aria-pressed', i === s.day); b.append(n, m); b.onclick = () => { this.trioDay(i); $('trioDays').children[i].focus({ preventScroll: true }); }; return b; })); $('trioText').textContent = v.text; $('trioRule').textContent = three.RULE[v.kind]; }
+    $('stopNote').replaceChildren(...(s.note || (s.ask ? [s.pts.length < 2 ? 'Tap your way down, top to bottom. Slope colors show how steep it is.' : full ? 'Top to bottom. Happy with it?' : 'Keep going, all the way down.'] : [])));
+    $('stopGo').textContent = e ? 'Another run' : s.lost ? 'Try again' : 'Lock it in'; $('stopGo').disabled = !e && !s.lost && !full; $('stopUndo').hidden = !s.ask || !!e; $('stopUndo').disabled = !(s.pts?.length > 1); $('stopLeave').textContent = e ? 'Done' : 'Leave';
+  }
+  stopTap(x, z) {
+    const s = this.stop; if (s.trio) { if (!s.ask || s.says || three.done(this.t, s.pts)) return; if (addPoint(s.pts, Math.max(-this.t.half, Math.min(this.t.half, x)), z > this.t.length - 60 ? this.t.length : z, this.t)) this.draw(); else $('stopNote').textContent = 'Lines only go down. Tap below your last point.'; return; } if (!s.q || s.said) return; if (s.lay) { if (!setskin.there(s.q, s.pts)) { setskin.add(s.q, s.pts, Math.max(-this.t.half, Math.min(this.t.half, x)), Math.max(0, Math.min(this.t.length, z))); this.draw(); } return; } s.at = spot(this.t, x, z); this.draw(); }
   stopSaid(v) { this.stop.said = v; this.draw(); if (this.stop.lay) { this.aimLay(); return; } const box = $('mapBox'), zs = [this.stop.at, v.better || this.stop.at].map(p => p.z * this.k), lo = Math.min(...zs), hi = Math.max(...zs); if (lo < box.scrollTop + 40 || hi > box.scrollTop + box.clientHeight - 60) box.scrollTop = Math.max(0, (lo + hi) / 2 - box.clientHeight * 0.45); }
   drawStop(g, line, X, Z, tag) {
+    if (this.stop.trio) { this.drawTrio(g, line, X, Z, tag); return; }
     if (this.stop.lay) { this.drawLay(g, line, X, Z, tag); return; }
     const { q, at, said: v } = this.stop, k = this.k, dot = (p, c, r) => { g.beginPath(); g.arc(X(p), Z(p), r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); }, called = [], name = (s, p) => called.push({ s, x: X(p), y: Z(p) }); if (!q) return;
     if (v) {
@@ -115,7 +140,7 @@ export class PlanMap {
   // A cursor for the arrow keys and a controller. Enter or A taps, and Backspace takes the last point back
   get canCursor() { return !!this.t && !!this.k && !this.tint && !this.what && !this.climbing && !this.hole && !this.noting; }
   // The points in hand, and which way they go: down the map or up it
-  get hand() { const s = this.stop; return s ? s.lay ? { pts: s.pts, way: -1 } : null : this.you || this.site || this.idea ? null : this.mode === 'up' ? { pts: this.ups, way: -1 } : this.mode === 'draw' || this.mode === 'alt' ? { pts: this.drawing, way: 1 } : null; }
+  get hand() { const s = this.stop; return s ? s.lay ? { pts: s.pts, way: -1 } : s.trio && s.ask && !s.says ? { pts: s.pts, way: 1 } : null : this.you || this.site || this.idea ? null : this.mode === 'up' ? { pts: this.ups, way: -1 } : this.mode === 'draw' || this.mode === 'alt' ? { pts: this.drawing, way: 1 } : null; }
   wireCursor(e) {
     e.addEventListener('focus', () => { if (this.canCursor && e.matches(':focus-visible')) this.aimCursor(0, 0); }); e.addEventListener('blur', () => this.dropCursor()); e.addEventListener('pointerdown', () => this.dropCursor());
     e.addEventListener('keydown', ev => {
@@ -135,9 +160,9 @@ export class PlanMap {
   }
   tapCursor() {
     if (!this.cur) { this.aimCursor(0, 0); return; } const was = this.hand?.pts.length; this.tap(this.cur.x, this.cur.z); const h = this.hand, n = h?.pts.length; if (!h) return; if (n === was) return; const l = h.pts.at(-1); this.cur = { x: l.x, z: l.z }; this.aimCursor(0, 0);
-    const end = this.stop ? setskin.there(this.stop.q, h.pts) : h.way < 0 ? reached(h.pts) : l.z >= this.t.length - 1; this.tellCursor(`Point ${n - 1} is down.${end ? ` That's the ${h.way < 0 ? 'top' : 'bottom'}.` : ''} `);
+    const end = this.stop?.lay ? setskin.there(this.stop.q, h.pts) : h.way < 0 ? reached(h.pts) : l.z >= this.t.length - 1; this.tellCursor(`Point ${n - 1} is down.${end ? ` That's the ${h.way < 0 ? 'top' : 'bottom'}.` : ''} `);
   }
-  backCursor() { const b = $(this.stop?.lay ? 'stopUndo' : 'mUndo'); if (b.disabled || !b.getClientRects().length) return; b.click(); this.tellCursor('Last point taken back. '); }
+  backCursor() { const b = $(this.stop?.lay || this.stop?.trio ? 'stopUndo' : 'mUndo'); if (b.disabled || !b.getClientRects().length) return; b.click(); this.tellCursor('Last point taken back. '); }
   endTint() { this.tint = null; const box = $('mapBox'); if (!box.classList.contains('zoomed')) return; box.classList.remove('zoomed', 'roam'); box.scrollLeft = 0; }
   tintSaid(v) { Object.assign(this.tint, { said: v, ring: null, rub: false }); this.draw(); this.aimTint(); }   // the panel grew, so put the stretch back in the middle
   wireBrush(e) {
@@ -167,7 +192,7 @@ export class PlanMap {
   // `end` is the summary after the last slope, `note` the small print. main.js fills both in
   stopPanel() {
     const s = this.stop; $('stop').hidden = !s; if (!s) { $('stop').dataset.grade = ''; return; }   // a grade left behind would keep the map tools hidden on a phone
-    const { q, at, said: v, end } = s; $('stop').dataset.grade = end ? end.good ? 'good' : '' : v ? v.good ? 'good' : v.good === false ? 'stop' : 'fair' : '';
+    $('trio').hidden = true; if (s.trio) { this.trioPanel(); return; } const { q, at, said: v, end } = s; $('stop').dataset.grade = end ? end.good ? 'good' : '' : v ? v.good ? 'good' : v.good === false ? 'stop' : 'fair' : '';
     $('stopAt').textContent = s.head || ''; $('stopHead').textContent = end ? end.title : v ? v.title : s.lay ? setskin.ASK.title : ASK.title; $('stopUndo').hidden = !s.lay || !q || !!v || !!end; $('stopUndo').disabled = !(s.pts?.length > 1); $('stopText').textContent = end ? end.text : v ? v.text : s.lost ? 'That slope did not load.' : !q ? 'Off to the next slope.' : s.lay ? this.layText() : at ? `${Math.round(at.slope)}°, facing ${at.aspect}. Stop here, or tap somewhere else.` : ASK.text;
     $('stopList').hidden = !v || !!end; $('stopList').replaceChildren(...(v && !end ? v.rows : []).map(r => { const li = document.createElement('li'); li.dataset.ok = r.ok; li.textContent = r.text; return li; }));
     $('stopNote').replaceChildren(...(s.note || [])); $('stopGo').textContent = s.next || (s.lost ? 'Try again' : s.lay ? 'Check it' : 'Stop here'); $('stopGo').disabled = !s.lost && !v && !(s.lay ? q && setskin.there(q, s.pts) : at); $('stopLeave').textContent = end ? 'Done' : 'Leave';

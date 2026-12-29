@@ -10,6 +10,8 @@ export const SKILLS = {
   track: { name: 'A track that is easy to climb', drill: 'setskin', tip: 'Your skin tracks work too hard. Cross the lines on the map at a slant, in long legs.' },
   way: { name: 'Telling up from down on a map', drill: 'views', tip: 'Up and down get mixed up on the map. Read the heights on two thick lines first.' },
   shape: { name: 'Matching the shape of the ground', drill: 'where', tip: 'The shape of the ground is what gets past you most. Lines that bend uphill are a gully, downhill a ridge.' },
+  signal: { name: 'Catching what matters in a forecast', drill: 'marks', tip: 'The lines that matter in a forecast slip past you most. Look for inches, wind speed, and a snow or freezing level that climbs.' },
+  noise: { name: 'Skipping what does not', drill: 'marks', tip: 'You mark a lot in a forecast. Sky, fog and small amounts can stay blank.' },
   height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
 };
 const extra = (v, k) => v.why[k] > v.all * 0.2;
@@ -20,6 +22,7 @@ export const DRILLS = {
   paint: { name: 'Color in the wind side', of: ['angle', 'wind'], missed: { angle: v => extra(v, 'gentle'), wind: v => v.part < 0.6 || extra(v, 'wind') } },
   stops: { name: 'Where would you stop?', of: ['reach', 'sight'], missed: { reach: v => v.hit || v.over, sight: v => v.sight === 'no' || v.close === 'no' } },
   setskin: { name: 'Set a good skin track', of: ['reach', 'track'], missed: { reach: v => v.flags.under, track: v => v.flags.steep || v.flags.many || v.flags.late } },
+  marks: { name: 'Mark up the forecast', of: ['signal', 'noise'], missed: { signal: v => v.hit < v.of * 0.75, noise: v => v.over > 1 } },
   views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
   where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },
 };

@@ -62,6 +62,8 @@ import * as bearing from './bearing.js';
 import * as refix from './refix.js';
 import * as cursor from './cursor.js';
 import * as topcheck from './topcheck.js';
+import * as three from './threedays.js';
+import * as markup from './markup.js';
 import * as misses from './misses.js';
 import * as back from './lookback.js';
 import { Scope } from './scope.js';
@@ -134,7 +136,7 @@ function showTrek(b) {
   if (!done) { list.push(...trek.notes); if (n && !list.some(q => q.aspect)) $('trekText').textContent += ` ${quietText(trek)}`; } $('trekSaw').hidden = !(n && list.length) || done; $('trekSaw').textContent = `What you noticed on ${A}`;
   $('trekNotes').replaceChildren(...list.map(q => { const li = document.createElement('li'); li.dataset.bad = warns(q); li.textContent = (q.line !== st.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}: ` : '') + noteText(q); return li; }));
 }
-function title() { duoStop(); drill = waits = tints = sight = lost = map.stop = null; map.endTint(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); }
+function title() { duoStop(); drill = waits = tints = sight = lost = paper = trio = map.stop = null; map.endTint(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
   const c = b.forecast, seen = b.windBy === 'balloon' ? `The dawn balloon measured wind from the ${f.windFrom} up high.` : `The game assumes loading from the ${f.windFrom}.`, w = b.windBy === 'forecast' ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. ${seen}`;
@@ -200,7 +202,7 @@ function callMode(on, one = false) {
   title(); $('title').scrollTop = 0; if (one) $('day').closest('section').scrollIntoView({ block: 'start' }); $('levels').querySelector('button')?.focus({ preventScroll: true });
 }
 // Your best on each drill, on its button
-const drillKeys = [['blowGo', 'drill', way], ['eyeGo', 'steep', steep], ['tintsGo', 'paint', tinting], ['stopsGo', 'stops', stops], ['laysGo', 'setskin', setskin], ['viewsGo', 'views', which], ['whereGo', 'where', me]];
+const drillKeys = [['blowGo', 'drill', way], ['eyeGo', 'steep', steep], ['tintsGo', 'paint', tinting], ['stopsGo', 'stops', stops], ['laysGo', 'setskin', setskin], ['marksGo', 'marks', markup], ['viewsGo', 'views', which], ['whereGo', 'where', me]];
 // Why each answer went wrong, for the season log. Best scores alone don't say what to work on
 const drillLog = () => misses.parse(store.get('misses')), learn = (k, v) => store.set('misses', JSON.stringify(misses.add(drillLog(), k, v)));
 function showDrills() { const m = misses.tally(drillLog()); $('drillsSay').textContent = `A couple of minutes each.${m && !m.early ? ` Worth doing next: ${m.nextName}` : ''}`; for (const [id, key, m] of drillKeys) { const t = m.tallyText(m.parse(store.get(key))).match(/: (.+? out of \d+)/); $(id + 'Best').textContent = t ? `Best: ${t[1]}` : ''; } }
@@ -450,6 +452,27 @@ function stopOn() {
   if (q.says.length < q.set.length) { stopNext(); return; }
   const a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; Object.assign(s, { head: 'Five slopes, done', end: (q.lay ? setskin : stops).endSay(q.says), next: 'Five more', note: q.lay ? [`${setskin.tallyText(setskin.parse(store.get('setskin')))} Game practice, not avalanche training. Learn to choose a way up in `, a, '.'] : [`${stops.tallyText(stops.parse(store.get('stops')))} Game practice, not avalanche training. Learn to move as a group in `, a, '.'] }); map.draw(); $('stopGo').focus({ preventScroll: true });
 }
+// One run, three kinds of day: draw the same run for a storm, for wind and for spring sun. Nothing is said until all three are in
+let trio = null;
+async function openTrio(line) {
+  const kinds = {}, kind = d => (kinds[d] ??= three.kindOf(plainRead(d))), seen = calls(), had = new Set(log().map(e => e.day)), now = todays()?.day, skip = d => d === now || d in seen || had.has(d), ids = st.lines.map(l => l.id); audio.start(); undress(); r.setGhost(null); mapFrom = 'title'; map.flags = [];
+  const q = trio = { line, at: 0, lines: [] }, wait = (o = {}) => { map.stop = { trio: true, ...o }; map.draw(); }, gone = () => trio !== q || state !== 'map'; wait(); setState('map'); $('mapSide').scrollTop = 0;
+  for (let n = 0, id = line; n < three.TRIES * 2; n++) {
+    if (n >= 2) { const left = ids.filter(v => v !== id); id = left[Math.floor(Math.random() * left.length)]; } const days = three.deal(st.list, kind, Math.random, skip); if (!days) break; try { await st.fetch(id); } catch { if (!gone()) { q.bad = true; wait({ lost: true }); } return; }
+    const ts = [], ways = []; for (const [i, d] of days.entries()) { await new Promise(f => setTimeout(f, 20)); if (gone()) return; const t = new RealTerrain(st.lines.find(l => l.id === id), st.grids[id], plainRead(d), st.trees[id], i === 2 ? three.HOUR : 0); ts.push(t); ways.push(three.best(t, three.survey(t, three.KINDS[i]))); }
+    if (!three.fair(ts, ways)) continue; Object.assign(q, { line: id, days, ts, ways }); store.set('calls', JSON.stringify(days.reduce((a, d) => addCall(a, d, 0), calls()))); trioNext(); return;   // each morning is on show here, so the game never asks for your own call on them
+  }
+  if (!gone()) { q.bad = true; wait({ lost: true }); }
+}
+function trioNext() {
+  const q = trio, i = q.at, k = three.KINDS[i]; map.openTrio(q.ts[i], { head: `${st.lines.find(l => l.id === q.line).name}, morning ${i + 1} of 3: ${nice(q.days[i])}`, title: three.NAME[k], ask: three.ask(k, plainRead(q.days[i])) }); $('mapSide').scrollTop = 0; $('stopHead').scrollIntoView({ block: 'nearest' });
+}
+function trioOn() {
+  const q = trio, s = map.stop; if (q.bad) { openTrio(q.line); return; } if (s.end) { const left = st.lines.map(l => l.id).filter(id => id !== q.line); openTrio(left[Math.floor(Math.random() * left.length)]); return; } if (!s.ask || !three.done(map.t, s.pts)) return;
+  q.lines.push(s.pts); if (++q.at < 3) { audio.blip(520); trioNext(); return; }
+  const says = q.lines.map((p, i) => three.judge(q.ts[i], three.KINDS[i], p, q.ways[i])), end = three.endSay(q.ts, q.lines, says), day = says.findIndex(v => v.grade !== 'good'), a = made('a', 'a class'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; a.target = '_blank'; a.rel = 'noopener'; store.set('trio', JSON.stringify(three.add(three.parse(store.get('trio')), end.sum))); audio.blip(end.good ? 660 : 400);
+  map.openTrio(q.ts[0], { ts: q.ts, lines: q.lines, ways: q.ways, says, end, day: 0, pts: null, head: `${st.lines.find(l => l.id === q.line).name}, all three mornings`, note: [`Striped: ground to stay off that day. Red is your line on it. From the map, the wind side and the sun only, so it can be wrong. ${three.tallyText(three.parse(store.get('trio')))} Game practice, not avalanche training. Learn to match a line to the day in `, a, '.'] }); map.trioDay(Math.max(0, day)); $('mapSide').scrollTop = 0; $('stopHead').scrollIntoView({ block: 'nearest' }); $('trioDays').children[map.stop.day].focus({ preventScroll: true });
+}
 // Color in the wind side: five stretches of topo map, a finger for a brush, then the map's own stripes over it
 let tints = null;
 function openTint() {
@@ -646,9 +669,9 @@ function pads(dt) {
     const on = document.activeElement === map.top; if (hit('map')) { if (on) $('mapEnd').getClientRects().length ? $('mapEnd').focus() : map.top.blur(); else { map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); } $('mapKeys').textContent = PADKEYS; padNap = 0.2; return; }
     if (on) { $('mapKeys').textContent = PADKEYS; if (hit('a')) { map.tapCursor(); padNap = 0.2; } else if (hit('back')) { map.backCursor(); padNap = 0.2; } else if (pad.steer || pad.tilt) map.aimCursor(pad.steer * cursor.SPEED * dt, -pad.tilt * cursor.SPEED * dt); return; }
   }
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', where: 'where', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', note: 'fieldnote', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', where: 'where', marks: 'marks', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', note: 'fieldnote', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary,[role=checkbox]')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
-  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'glass') glassLeave(); else if (state === 'log' || state === 'closet' || state === 'pair' || state === 'week' || state === 'views' || state === 'where' || state === 'drill') title(); else if (state === 'settings') setState(setFrom); else if (state === 'note') setState('over'); }
+  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'glass') glassLeave(); else if (state === 'log' || state === 'closet' || state === 'pair' || state === 'week' || state === 'views' || state === 'where' || state === 'marks' || state === 'drill') title(); else if (state === 'settings') setState(setFrom); else if (state === 'note') setState('over'); }
 }
 function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
@@ -787,7 +810,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(week|misses|setskin|views|where|drill|steep|stops|paint|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(week|misses|setskin|views|where|marks|trio|drill|steep|stops|paint|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 function backup() {
   const o = { sidecountry: 1, saved: new Date().toISOString(), data: {} }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('sidecountry.') && k !== 'sidecountry.gpx') o.data[k.slice(12)] = localStorage.getItem(k); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = `sidecountry-backup-${iso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -922,6 +945,30 @@ async function nextRun(q, find, here, show) {
   }
   q.at--; q.step = 'lost'; show(); return null;
 }
+// Mark up the forecast: five real forecasts, as issued. Tap the lines that matter, then see what each one means
+let paper = null;
+function openMarks() {
+  const seen = calls(), had = new Set(log().map(e => e.day)), day = pickDaily(iso(), st.list, st.lines.map(l => l.id))?.day, kept = {}, set = markup.deal(st.list.filter(d => st.nws[d]), d => kept[d] ||= markup.sheet(plainRead(d)), Math.random, d => d === day || d in seen || had.has(d)); if (!set) return;
+  audio.start(); paper = { set, at: 0, mine: new Set(), says: [], step: 'look' }; setState('marks'); showMarks(); $('marks').scrollTop = 0; $('mkHead').focus({ preventScroll: true });
+}
+function showMarks() {
+  const q = paper, s = q.set[q.at], b = plainRead(s.day), end = q.step === 'end', said = q.step === 'said', v = said ? q.says.at(-1) : end ? markup.endSay(q.says) : null; $('marks').dataset.step = q.step;
+  $('mkRound').textContent = end ? 'Five forecasts, done' : `Forecast ${q.at + 1} of ${q.set.length}`; $('mkDay').textContent = end ? '' : nice(s.day); $('mkAsk').hidden = !!v; $('mkText').textContent = 'Tap the lines that matter for avalanches. Leave the rest.'; $('mkPaper').hidden = end; $('mkNotes').hidden = !said;
+  $('mkSaid').hidden = !v; if (v) { $('mkSaid').dataset.good = end ? v.good : v.points === 2 ? true : v.points ? null : false; $('mkTitle').textContent = v.title; $('mkWhy').textContent = v.text; $('mkLump').innerHTML = lump($('mkSaid').dataset.good === 'true' ? 'happy' : $('mkSaid').dataset.good === 'false' ? 'side' : 'neutral', end ? 96 : 64); }
+  if (!end) {
+    $('mkIssued').textContent = `Stevens Pass, issued at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(s.issued + 'Z'))}`; $('mkWarn').textContent = b.forecast.headline; $('mkGround').textContent = `On the ground at the pass: ${Math.round(b.depth)} in. of snow, ${b.new72 >= 1 ? `${Math.round(b.new72)} in. of it new in three days` : 'none of it new in three days'}.`; let i = 0;
+    $('mkLines').replaceChildren(...s.parts.map(p => { const e = made('p'); e.append(made('b', p.name), ' '); for (const l of p.all) { const at = i++, c = made('span', l.text.trimEnd()), on = q.mine.has(at); if (said) { const how = l.say === 'yes' ? on ? 'hit' : 'missed' : on && l.say === 'no' ? 'over' : ''; if (how) { c.dataset.how = how; c.append(made('i', { hit: ' Matters. You marked it.', missed: ' Matters. You missed it.', over: ' You could have skipped it.' }[how])); } } else { c.setAttribute('role', 'checkbox'); c.tabIndex = 0; c.setAttribute('aria-checked', on); c.onclick = () => { q.mine.has(at) ? q.mine.delete(at) : q.mine.add(at); c.setAttribute('aria-checked', q.mine.has(at)); audio.blip(q.mine.has(at) ? 560 : 420); }; c.onkeydown = o => { if (o.code === 'Space' || o.code === 'Enter') { o.preventDefault(); o.stopPropagation(); c.click(); } }; } e.append(c, l.text.slice(l.text.trimEnd().length)); } return e; }));
+  }
+  if (said) { $('mkList').replaceChildren(...markup.notes(s, q.mine).map(n => { const li = made('li'); li.dataset.how = n.how; li.append(made('b', n.line), made('span', n.why)); return li; })); $('mkDid').replaceChildren(made('b', 'How the day went. '), mornings.after(b).did); }
+  $('mkGo').textContent = end ? 'Five more' : !said ? 'Check my marks' : q.at === q.set.length - 1 ? 'How did I do?' : 'Next forecast'; $('mkLeave').textContent = end ? 'Done' : 'Leave';
+  if (end) { const a = made('a', 'a class'), f = made('a', 'the current avalanche forecast'); a.href = 'https://nwac.us/avalanche-awareness-classes/'; f.href = 'https://nwac.us/avalanche-forecast/'; for (const e of [a, f]) { e.target = '_blank'; e.rel = 'noopener'; } $('mkNote').replaceChildren(`${markup.tallyText(markup.parse(store.get('marks')))} A weather forecast is not an avalanche forecast. For a real day, read `, f, '. This is game practice, not avalanche training. Learn the real thing in ', a, '.'); } else $('mkNote').textContent = said ? "The game's own reading of the text. Lines left plain could go either way, or can be skipped. A quiet forecast never makes a slope safe." : '';
+}
+function marksOn() {
+  const q = paper; if (q.step === 'end') { openMarks(); return; }
+  if (q.step === 'look') { const s = q.set[q.at], v = markup.judge(s, q.mine); q.says.push(v); learn('marks', v); q.step = 'said'; audio.blip(v.points > 1 ? 660 : v.points ? 500 : 330); store.set('calls', JSON.stringify(addCall(calls(), s.day, 0))); if (q.says.length === q.set.length) store.set('marks', JSON.stringify(markup.add(markup.parse(store.get('marks')), markup.endSay(q.says).sum))); }   // how the day went is out now, so the game never asks for your own call on it
+  else if (q.at === q.set.length - 1) q.step = 'end'; else { q.at++; q.mine = new Set(); q.step = 'look'; }
+  showMarks(); $('marks').scrollTop = 0; $(q.step === 'look' ? 'mkHead' : 'mkGo').focus({ preventScroll: true });
+}
 // Which view is this map? A dot and an arrow on a piece of topo map, and three stills of the real hill to choose from
 let sight = null;
 function openViews() { const set = which.deal(st.lines.map(l => l.id)); if (!set) return; audio.start(); undress(); r.setGhost(null); sight = { set, at: -1, says: [], step: 'wait', skip: [] }; setState('views'); viewNext(); $('vwHead').focus({ preventScroll: true }); }
@@ -990,11 +1037,11 @@ function loop(now) {
   const ms = Math.min(100, now - last); last = now; tick(ms / 1000); if (state === 'play' || state === 'hike' || state === 'drill') r.adapt(ms);
 }
 // Panels that all but hide the mountain. It still moves behind them, at a third of the frames
-const STILL = /^(pause|log|settings|week|pair|report|note)$/; let nap = 0, rest = 0;
+const STILL = /^(pause|log|settings|week|pair|marks|report|note)$/; let nap = 0, rest = 0;
 function tick(dt, forced) {
   pads(dt); if (duo) { duoTick(dt, forced); return; }
   if (state === 'hike') { hikeTick(dt); audio.update(hiker, state === 'hike'); r.frame(dt, { calm, paused: state !== 'hike' }); return; }
-  if (state === 'drill') { drillTick(dt); return; } if (state === 'glass') { glassTick(dt); return; } if (state === 'views' || state === 'where') return;
+  if (state === 'drill') { drillTick(dt); return; } if (state === 'glass') { glassTick(dt); return; } if (state === 'views' || state === 'where' || state === 'marks') return;
   const inp = forced || input();
   if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (sim.nav?.step(sim.p, sim.heading, Math.min(0.1, dt)) && !sim.over) { toast(bearing.turnText(sim.nav.leg), 'info', 2600); audio.blip(620); navigator.vibrate?.(30); } if (sim.nav) sim.sure.step(sim); if (sim.meets) relay(Math.min(0.1, dt)); if (pal && !sim.over) { const d = Math.min(0.1, dt); const lost = pal.lost; pal.step(d); if (pal.lost && !lost) toast(`${NAME}: "Where did you want me to stop?"`, 'info', 2600); const m = pal.say(d); if (m) toast(`${NAME}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
@@ -1082,7 +1129,7 @@ if (r) {
     if (state === 'settings') { setState(setFrom); return; }
     if (state === 'map' && e.code.startsWith('Arrow')) { $('mapKeys').textContent = MAPKEYS; if (map.canCursor && !e.altKey && /^(BUTTON|BODY|A)$/.test(document.activeElement?.tagName)) { e.preventDefault(); map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); return; } }
     if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else closeMap(false); }
-    else if (e.code === 'Escape' && (state === 'pair' || state === 'week' || state === 'views' || state === 'where' || state === 'drill')) title();
+    else if (e.code === 'Escape' && (state === 'pair' || state === 'week' || state === 'views' || state === 'where' || state === 'marks' || state === 'drill')) title();
     else if (e.code === 'Escape' && state === 'glass') { if ($('glEnd').hidden) glassDone(); else glassLeave(); }
     else if (e.code === 'Escape' && state === 'note') $('fnNo').click();
     else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
@@ -1115,8 +1162,8 @@ if (r) {
   lookPad($('hikeLook'), hikeTurn, snowRead, on => { if (hiker) hiker.drag = on; }); lookPad($('drLook'), drillTurn, drillRead); lookPad($('glLook'), glassTurn, glassAt);
   $('mGlass').onclick = $('glassGo').onclick = openGlass; $('glAsk').onclick = () => glassAt(); $('glZoom').onclick = glassZoom; $('glDone').onclick = glassDone; $('backGo').onclick = openBack; $('glPic').onclick = backPicture; $('glBack').onclick = glassLeave; $('glAgain').onclick = () => { $('glEnd').hidden = true; glassText('Take another look.'); $('glAsk').focus({ preventScroll: true }); };
   $('tintsGo').onclick = openTint; $('tintGo').onclick = tintOn; $('tintLeave').onclick = title;
-  $('viewsGo').onclick = openViews; $('vwNext').onclick = viewOn; $('vwLeave').onclick = title; whereSetup();
-  $('stopsGo').onclick = openStops; $('laysGo').onclick = openLays; $('stopGo').onclick = stopOn; $('stopLeave').onclick = title;
+  $('viewsGo').onclick = openViews; $('vwNext').onclick = viewOn; $('vwLeave').onclick = title; $('marksGo').onclick = openMarks; $('mkGo').onclick = marksOn; $('mkLeave').onclick = title; whereSetup();
+  $('stopsGo').onclick = openStops; $('laysGo').onclick = openLays; $('stopGo').onclick = () => (trio ? trioOn() : stopOn()); $('trioGo').onclick = () => openTrio(st.line); $('stopLeave').onclick = title;
   $('eyeGo').onclick = openEye; $('eyDeg').oninput = () => eyeDeg(); $('eyLess').onclick = () => eyeDeg(-1); $('eyMore').onclick = () => eyeDeg(1); $('eyYes').onclick = () => eyeSay(true); $('eyNo').onclick = () => eyeSay(false);
   $('blowGo').onclick = openDrill; $('drGo').onclick = drillPoint; $('drRead').onclick = () => drillRead(); $('drNext').onclick = drillOn; $('drAgain').onclick = drillBack; $('drLeave').onclick = $('drQuit').onclick = title; $('drRose').replaceChildren(...SIDES.map((n, i) => { const e = made('button', n); e.type = 'button'; e.dataset.at = n; e.setAttribute('aria-label', `${COMPASS[i]}-facing`); e.onclick = () => drillSide(i); return e; }));
   $('dayPrev').onclick = () => newDay(-1); $('dayNext').onclick = () => newDay(1); $('mode').onclick = () => { st.on = !st.on && st.lines.length > 0; title(); if (!st.on) history.replaceState(null, '', link()); };
@@ -1144,5 +1191,5 @@ if (r) {
   const mute = () => { $('bMute').setAttribute('aria-pressed', audio.muted); $('bMute').textContent = audio.muted ? 'Sound off' : 'Sound on'; }; mute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); mute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, get lost() { return lost; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, get paper() { return paper; }, get trio() { return trio; }, get lost() { return lost; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

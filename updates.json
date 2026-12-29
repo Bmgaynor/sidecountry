@@ -19,6 +19,30 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T10:58:00Z",
+      "version": "0.91",
+      "title": "One run, three days",
+      "done": [
+        "New on the start screen: draw your way down the same run on three real mornings, a storm, a windy day and a spring corn day",
+        "Nothing is said until all three lines are in. Then they sit on one map",
+        "Tap a day to see the ground to stay off, and how much of your line crossed it",
+        "It says whether your line changed when the snow did, and whether it needed to",
+        "If the map finds a better way, it's drawn beside yours in dashed blue"
+      ]
+    },
+    {
+      "time": "2026-12-29T10:57:00Z",
+      "version": "0.90",
+      "title": "Mark up the forecast",
+      "done": [
+        "New drill: a real National Weather Service forecast from a past morning, word for word. Tap the lines that matter for avalanches",
+        "Then every line that matters is explained, and you find out how the day went",
+        "Marking everything doesn't work. Neither does marking nothing",
+        "Five forecasts, two points each, and your best score is kept",
+        "The season log now says if you miss the big lines or mark too many"
+      ]
+    },
+    {
       "time": "2026-12-29T09:20:00Z",
       "version": "0.89",
       "title": "Your first season",

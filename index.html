@@ -75,6 +75,7 @@
   <section id="ways" aria-labelledby="waysHead"><h3 id="waysHead">More ways to play</h3><div>
     <button id="pairGo" type="button"><b>Which morning?</b><span>Two mornings, one run. Pick the better one.</span></button>
     <button id="weekGo" type="button"><b>One run, one week</b><span>Seven mornings in a row. You may ski once.</span></button>
+    <button id="trioGo" type="button"><b>One run, three days</b><span>A storm, wind and spring sun. Same line?</span></button>
     <button id="days2" type="button"><b id="days2Name"></b><span>What you see on day one shapes day two.</span></button>
     <button id="two" type="button"><b>Two players</b><span>Race a friend on a split screen.</span></button>
     <button id="mode" type="button"><b id="modeName"></b><span id="modeSay"></span></button></div>
@@ -84,6 +85,7 @@
     <button id="tintsGo" type="button"><b>Color in the wind side</b><span>Paint what the wind loaded on the map.</span><small id="tintsGoBest"></small></button>
     <button id="stopsGo" type="button"><b>Where would you stop?</b><span>Pick the place to wait for your partner.</span><small id="stopsGoBest"></small></button>
     <button id="laysGo" type="button"><b>Set a good skin track</b><span>Draw a way up between two flags.</span><small id="laysGoBest"></small></button>
+    <button id="marksGo" type="button"><b>Mark up the forecast</b><span>Find the lines that matter in a real one.</span><small id="marksGoBest"></small></button>
     <button id="viewsGo" type="button"><b>Which view is this map?</b><span>One piece of map, three real views.</span><small id="viewsGoBest"></small></button>
     <button id="whereGo" type="button"><b>Where are you?</b><span>Look around, then find yourself on the map.</span><small id="whereGoBest"></small></button>
     <a href="beacon/index.html"><b>Beacon practice</b><span>Find the practice beacon in the bag.</span></a></div><button id="pathOn" type="button" hidden><b>Not sure where to start?</b><span>Bring back the eight steps of a first season.</span></button></section>
@@ -109,7 +111,7 @@
       <small>Drag the yellow dot. Let go and it swings back to the day's wind. Long petals are bad winds for your line. Just a what-if, from the map and slope angle. The day you ski stays the same.</small><div class="acts"><button id="whatDone" class="main" type="button">Back to planning</button></div></div>
     <div id="meet" role="group" aria-labelledby="meetHead" hidden><small id="meetAt"></small><h3 id="meetHead"></h3><p id="meetText" role="status"></p><ul id="meetList" aria-label="What the map says about this stop"></ul><small>From the map and the wind side only, so it can be wrong.</small>
       <div class="acts"><button id="meetGo" type="button">Move it somewhere better</button><button id="meetOut" type="button">Take it out</button><button id="meetOk" class="main" type="button">Keep it</button></div></div>
-    <div id="stop" role="group" aria-labelledby="stopHead" hidden><small id="stopAt"></small><h3 id="stopHead"></h3><p id="stopText" role="status"></p><ul id="stopList" aria-label="What the map says about your spot"></ul><small id="stopNote"></small>
+    <div id="stop" role="group" aria-labelledby="stopHead" hidden><small id="stopAt"></small><h3 id="stopHead"></h3><p id="stopText" role="status"></p><ul id="stopList" aria-label="What the map says about your spot"></ul><div id="trio" hidden><div id="trioDays" role="group" aria-label="Which day to show on the map"></div><p id="trioText" role="status"></p><p id="trioRule"></p></div><small id="stopNote"></small>
       <div class="acts"><button id="stopGo" class="main" type="button">Stop here</button><button id="stopUndo" type="button" hidden>Undo</button><button id="stopLeave" type="button">Leave</button></div></div>
     <div id="tint" role="group" aria-labelledby="tintHead" hidden><small id="tintAt"></small><h3 id="tintHead"></h3><p id="tintText" role="status"></p><ul id="tintList" aria-label="Your paint against the map"></ul><small id="tintNote"></small>
       <div class="acts"><button id="tintGo" class="main" type="button">Check it</button><button id="tintRub" type="button" aria-pressed="false">Rub out</button><button id="tintClear" type="button">Start over</button><button id="tintShade" type="button" aria-pressed="false">Slope color</button><button id="tintLeave" type="button">Leave</button></div></div>
@@ -205,6 +207,12 @@
     <div id="vwSaid" role="status" hidden><span id="vwLump"></span><div><h3 id="vwTitle"></h3><p id="vwWhy"></p></div></div>
     <div id="vwPics"></div>
     <div class="acts"><button id="vwNext" class="main" type="button">Next map</button></div><small id="vwNote"></small></div></section>
+<section id="marks" class="panel" aria-labelledby="mkHead"><div id="mkTop"><p><b id="mkRound"></b><span id="mkDay"></span></p><button id="mkLeave" type="button">Leave</button></div>
+  <div id="mkBox"><div id="mkAsk"><h2 id="mkHead" tabindex="-1">Mark up the forecast</h2><p id="mkText"></p></div>
+    <div id="mkSaid" class="said2" role="status" hidden><span id="mkLump"></span><div><h3 id="mkTitle"></h3><p id="mkWhy"></p></div></div>
+    <div id="mkPaper"><p id="mkIssued"></p><p id="mkWarn"></p><div id="mkLines"></div><p id="mkGround"></p><small>National Weather Service, Seattle. A past forecast, from the Iowa Environmental Mesonet archive.</small></div>
+    <div id="mkNotes" hidden><h3>What they mean</h3><ul id="mkList"></ul><p id="mkDid"></p></div>
+    <div class="acts"><button id="mkGo" class="main" type="button">Check my marks</button></div><small id="mkNote"></small></div></section>
 <section id="where" class="panel" aria-labelledby="waHead"><div id="waTop"><p><b id="waRound"></b><span id="waName"></span></p><button id="waLeave" type="button">Leave</button></div>
   <div id="waBox"><div id="waLook"><canvas id="waView" tabindex="0" role="img" aria-label="What you see from where you stand. Left and right arrow keys turn you around"></canvas><b id="waFt"></b><button id="waL" type="button" aria-label="Look left">‹</button><button id="waR" type="button" aria-label="Look right">›</button></div>
     <div id="waAsk"><h2 id="waHead" tabindex="-1">Where are you?</h2><p id="waText" role="status"></p></div>

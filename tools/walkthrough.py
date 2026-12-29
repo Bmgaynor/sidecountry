@@ -461,6 +461,40 @@ async def main():
             await pg.click('#plan'); await pg.wait_for_function("__game.state==='map'&&!__game.map.tint"); await pg.wait_for_selector('#mapBase[data-ready]', timeout=60000); check(await pg.is_visible('#mDraw') and not await pg.is_visible('#tint') and await pg.evaluate("(m=>Math.abs(m.w-document.getElementById('mapBox').clientWidth)<2)(__game.map)"), 'and the map is back to its own size: ' + str(await pg.evaluate("(m=>[m.w,document.getElementById('mapBox').clientWidth,m.mode,document.getElementById('mDraw').hidden,!!m.tint])(__game.map)"))); a = await pg.evaluate('__game.r.gl.info.render.frame'); await pg.wait_for_timeout(300); check(await pg.evaluate('__game.r.gl.info.render.frame') == a, 'nothing is drawn behind the map'); await pg.click('#mapBack')
             await pg.click('#tintsGo'); await pg.wait_for_function('__game.map.tint?.q', timeout=60000); await pg.keyboard.press('Escape'); check(await pg.evaluate("__game.state") == 'title', 'Escape leaves the paint')
             # Which view is this map? Three real stills, one right, five times
+            # One run, three kinds of day: a line for each, nothing said until the third, then all three on one map
+            await pg.click('#trioGo')
+            for i in range(3):
+                await pg.wait_for_function("i=>__game.trio?.at===i&&__game.map.stop?.ask", arg=i, timeout=120000); await pg.wait_for_selector('#mapBase[data-ready]')
+                if not i: check(await pg.is_disabled('#stopGo') and await pg.is_disabled('#stopUndo') and not await pg.is_visible('#trio') and not await pg.is_visible('#mapEnd') and not await pg.is_visible('#mDraw') and 'Expect slab' not in await pg.inner_text('#mapWind') and await fits(), 'three days: a storm to draw for, and nothing given away'); await pg.screenshot(path=f'{OUT}/walk_{size}_trio.png')
+                if i == 1:   # with the keyboard alone, straight down
+                    await pg.focus('#mapTop')
+                    for _ in range(200):
+                        if await pg.is_enabled('#stopGo'): break
+                        for _ in range(4): await pg.keyboard.press('Shift+ArrowDown')
+                        await pg.keyboard.press('Enter')
+                    check(await pg.is_enabled('#stopGo'), 'the keyboard draws one too')
+                else:   # the first one bends around, the last goes where the map would
+                    for p in await pg.evaluate("i=>{const w=__game.trio.ways[i];return w.filter((p,n)=>n&&n%2===0||n===w.length-1)}", i):
+                        b = await pg.evaluate("p=>{const m=__game.map,b=document.getElementById('mapBox');b.scrollTop=Math.max(0,p.z*m.k-b.clientHeight*.4);const r=m.top.getBoundingClientRect();return [r.left+(p.x+m.t.half)*m.k,r.top+Math.min(m.t.length-2,p.z)*m.k]}", p); await pg.mouse.click(*b)
+                    check(await pg.is_enabled('#stopGo'), 'a line, top to bottom')
+                await pg.click('#stopGo')
+            check(await pg.is_visible('#trio') and await pg.locator('#trioDays button').count() == 3 and await pg.evaluate("__game.map.stop.says[0].grade==='good'&&__game.map.stop.says[2].grade==='good'") and await pg.locator('#stopNote a').count() == 1 and await fits(), 'all three lines on one map: ' + await pg.inner_text('#stopText')); await pg.evaluate("document.getElementById('mapBox').scrollTop=0"); await pg.screenshot(path=f'{OUT}/walk_{size}_trio2.png')
+            for i in range(3): await pg.locator('#trioDays button').nth(i).click(); check(await pg.evaluate('i=>__game.map.stop.day===i&&__game.map.t===__game.trio.ts[i]', i) and len(await pg.inner_text('#trioText')) > 20, 'day by day: ' + await pg.inner_text('#trioText')); await pg.screenshot(path=f'{OUT}/walk_{size}_trio{i + 3}.png')
+            check(await pg.evaluate("JSON.parse(localStorage['sidecountry.trio']).length") == 1, 'and it is kept'); await pg.click('#stopLeave'); check(await pg.evaluate("__game.state==='title'&&!__game.trio&&!__game.map.stop"), 'back to the start'); await pg.click('#plan'); await pg.wait_for_selector('#mapBase[data-ready]'); check(await pg.is_visible('#mDraw') and not await pg.is_visible('#stop') and await pg.evaluate('__game.map.pts.length') == 1, 'and your own plan is untouched'); await pg.click('#mapBack')
+            # Mark up the forecast: tap the lines, check, five of them, and the score is kept
+            await pg.click('#marksGo')
+            for i in range(5):
+                as_issued = await pg.evaluate("(async()=>{const q=__game.paper.set[__game.paper.at],n=(await(await fetch('data/nws-stevens.json')).json()).days[q.day].periods.slice(0,2);return [...document.querySelectorAll('#mkLines p')].map(p=>p.textContent.trim()).join('|')===n.map(([k,t])=>k+' '+t).join('|')})()")
+                if not i:
+                    check(as_issued and await fits() and not await pg.is_visible('#mkNotes') and 'issued at' in await pg.inner_text('#mkIssued') and 'Iowa Environmental Mesonet' in await pg.inner_text('#mkPaper'), 'the forecast drill: the text as issued, with its time and credit')
+                    await pg.locator('#mkLines [role=checkbox]').first.focus(); await pg.keyboard.press('Space'); check(await pg.get_attribute('#mkLines [role=checkbox] >> nth=0', 'aria-checked') == 'true', 'a key marks a line'); await pg.keyboard.press('Enter'); check(await pg.evaluate('__game.paper.mine.size') == 0, 'and unmarks it')
+                want = await pg.evaluate("__game.paper.set[__game.paper.at].all.map((l,i)=>l.say==='yes'?i:-1).filter(i=>i>=0)"); spare = await pg.evaluate("__game.paper.set[__game.paper.at].all.findIndex(l=>l.say==='no')")
+                for k in want[1:] + [spare] if i == 1 else want: await pg.locator('#mkLines [role=checkbox]').nth(k).click()
+                if i < 2: await pg.screenshot(path=f'{OUT}/walk_{size}_marks{i + 1}.png')
+                await pg.click('#mkGo')
+                if i < 2: check(await fits() and await pg.locator('#mkLines [data-how=hit]').count() == len(want) - i and await pg.locator('#mkLines [data-how=missed]').count() == i and await pg.locator('#mkLines [data-how=over]').count() == i and await pg.is_visible('#mkList li') and 'How the day went' in await pg.inner_text('#mkDid') and (i or await pg.inner_text('#mkTitle') == 'You read it like a skier'), 'every line that matters is explained'); await pg.screenshot(path=f'{OUT}/walk_{size}_marks{i + 3}.png', full_page=True)
+                await pg.click('#mkGo')
+            got = await pg.evaluate("JSON.parse(localStorage['sidecountry.marks'])"); check(len(got) == 1 and 8 <= got[0] <= 10 and f'{got[0]} points out of 10' in await pg.inner_text('#mkWhy') and await pg.locator('#mkNote a').count() == 2 and await fits(), 'five forecasts, and the score is kept'); await pg.screenshot(path=f'{OUT}/walk_{size}_marks5.png'); await pg.click('#mkLeave'); check(await pg.inner_text('#marksGoBest') == f'Best: {got[0]} out of 10' and await pg.evaluate("__game.state==='title'&&!__game.paper"), 'with your best on its button'); await pg.click('#marksGo'); await pg.keyboard.press('Escape'); check(await pg.evaluate('__game.state') == 'title', 'Escape leaves the forecast')
             await pg.click('#viewsGo')
             for i in range(5):
                 await pg.wait_for_function("i=>__game.sight.at===i&&__game.sight.step==='look'", arg=i, timeout=90000); right = await pg.evaluate('__game.sight.q.right')
