@@ -27,7 +27,7 @@ function around(t, me, pal, q) {
   for (const out of [18, 30, 42]) { const pts = Array.from({ length: 13 }, (_, i) => at(i / 12, Math.sin(i / 12 * Math.PI) * out)); if (pts.every((p, i) => { if (!on(t, p.x, p.z, 10)) return false; const k = spot(t, p.x, p.z); return k.slope < 38 && !k.suspect && k.cover < 0.55 && (!i || Math.hypot(p.x - q.x, p.z - q.z) > 24); })) return pts; } return null;
 }
 // One round. `skip` are the kinds this set has had, left for last
-export function find(t, r = Math.random, skip = [], tries = 60000) {
+export function find(t, r = Math.random, skip = [], tries = 30000) {
   const room = t.half - 50; let spare = null, last = null; for (let i = 0; i < tries; i++) {
     const me = { x: (r() * 2 - 1) * room, z: 160 + r() * (t.length - 190) }; if (steep(t, me.x, me.z) > 27 || cover(t, me.x, me.z) > 0.4 || near(t, me.x, me.z, 9)) continue;
     const far = 100 + r() * 110, a = (r() - 0.5) * 1.2, pal = { x: me.x + Math.sin(a) * far, z: me.z - Math.cos(a) * far }; if (!on(t, pal.x, pal.z, 16) || t.height(pal.x, pal.z) - t.height(me.x, me.z) < 28 || steep(t, pal.x, pal.z) > 34 || spot(t, pal.x, pal.z).suspect || near(t, pal.x, pal.z, 3) || spot(t, me.x, me.z).suspect) continue;

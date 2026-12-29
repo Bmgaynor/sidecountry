@@ -378,5 +378,15 @@
   "title": "Pack for the day",
   "body": "Before you leave the car, choose what goes in the pack for that morning: skins, spare layers, headlamp, map and compass, repair kit, food and water. Each has a weight and a reason, and the brief says which matter today (cloud on the run, a late start, a cold wind). What you left behind can cost minutes on the clock and nothing else. Beacon, shovel and probe are always in, and nobody can take them out. Builds on js/change.js and js/daylight.js.",
   "label": "idea"
+ },
+ {
+  "title": "Read a stranger's trip report",
+  "body": "A short drill on other people's notes. Three made-up reports from the days before a real past morning: one with a date, a place and what the snow did, one that is all opinion (\"stable, sent it\"), one from the other side of the mountain. Mark which lines tell you something about today's run and which don't, then see why: how old it is, which way the slope faced, how high, and whether it's something seen or something felt. Judged on the words, the map and the brief, never on how the day turned out. The reports are always labelled as made up, never look like a real site's, and never read as a reason to go. The end links to a real class. Builds on js/markup.js and js/fieldnote.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Turn around here?",
+  "body": "Five moments part way up a real run on past mornings. Each shows where you are on the track, the clock against your own turnaround time, what you've met so far and what is still above. Go on, take the gentler way, or head down, and say which one thing decided it. Judged only on what was in front of you, never on luck, and turning around is never the wrong answer without a reason given. The signs are made up and say so, no choice reads as safe, and the end links to a real class. Builds on js/climb.js, js/planb.js and js/daylight.js.",
+  "label": "idea"
  }
 ]
