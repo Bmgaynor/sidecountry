@@ -4,7 +4,7 @@ import { Sim, DT } from './sim.js';
 import { clamp } from './terrain.js';
 import { RIDES, gear } from './gear.js';
 import { SWATCH, HATS, PACKS, clean } from './skier.js';
-export const HZ = 3; const MAX = 420 * HZ, STEP = 0.1, PLAN_MAX = 10000, MAX_RELEASES = 12, EVENTS = ['crash', 'whumpf', 'release', 'airbag', 'pop'], RELEASE = EVENTS.indexOf('release'), ENDS = ['road', 'buried'];
+export const HZ = 3, MAX = 420 * HZ; const STEP = 0.1, PLAN_MAX = 10000, MAX_RELEASES = 12, EVENTS = ['crash', 'whumpf', 'release', 'airbag', 'pop'], RELEASE = EVENTS.indexOf('release'), ENDS = ['road', 'buried'];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), C = Object.keys(SWATCH), H = Object.keys(HATS), P = Object.keys(PACKS);
 const ORDER = [['hat', H], ['hatColor', C], ['jacket', C], ['pants', C], ['pack', P], ['packColor', C], ['skis', C], ['ride', Object.keys(RIDES)]];
 export const lookCode = l => ORDER.map(([k, o]) => Math.max(0, o.indexOf(l[k]))).join('');

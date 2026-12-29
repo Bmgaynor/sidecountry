@@ -348,5 +348,15 @@
   "title": "What you tend to miss, from the drills",
   "body": "The drills each keep a best score and nothing else. Keep the reasons as well (too steep, wrong side of the wind, out of sight, right height but wrong place), add them up in the season log next to the field note habits, and suggest the one drill worth doing next. On this device only. It must say it is practice, not a measure of real skill. Builds on js/habits.js.",
   "label": "idea"
+ },
+ {
+  "title": "Plan a line without a mouse or a finger",
+  "body": "The plan map only works by tapping or dragging on it. Let the arrow keys and a controller move a cursor over the map, read the slope under it aloud for screen readers, and drop points for the way up, the way down and stops. The drills that use the map should work the same way. Test it with the keyboard alone, from the brief to the bottom.",
+  "label": "idea"
+ },
+ {
+  "title": "A first season: what to do next",
+  "body": "There are a lot of drills and tools now, and a new player can't tell where to start. A short path on the start screen, one step at a time: read a brief, find the loaded side, set a skin track, plan stops, ski a real day, then the harder things. Each step opens the right screen and ticks off when done, on this device only. It can be put away, and never locks anything. Builds on js/guide.js and js/misses.js.",
+  "label": "idea"
  }
 ]
