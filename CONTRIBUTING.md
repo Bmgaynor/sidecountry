@@ -74,6 +74,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/carpark.js` | The drill on hearing the worry in the car |
 | `js/radio.js` | The drill on telling your partner what they can't see |
 | `js/misses.js` | What the drills say you tend to miss, and which one to do next |
+| `js/drivehome.js` | Three questions on the drive home |
 | `js/mixed.js` | A mixed bag: five questions from five drills |
 | `js/paint.js` | The drill on coloring in the wind side |
 | `js/trail.js` | Breaking trail in new snow, and swapping leads with Robin |

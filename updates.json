@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-29T19:21:00Z",
+      "version": "0.101",
+      "title": "Three questions on the drive home",
+      "done": [
+        "After a real day out, Robin has three questions: when were we closest to trouble, what surprised you, and what would you do again?",
+        "You pick from things that really happened that day. Robin might have seen it another way",
+        "Next time you open that run, your own answers are the first thing on the plan map",
+        "The season log keeps what you called the closest moment"
+      ]
+    },
+    {
       "time": "2026-12-29T19:20:00Z",
       "version": "0.100",
       "title": "A mixed bag",
