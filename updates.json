@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T07:26:00Z",
+      "version": "0.117",
+      "title": "Race a friend, live",
+      "done": [
+        "New under More ways to play: race a friend down the same run, each on your own screen",
+        "Send an invite, paste in the code they send back, and go on the same count. No account needed",
+        "First one down wins, or play Down together, where you both have to make it",
+        "A slide you set off comes down on your friend's hill too, so leave room",
+        "Your two browsers talk straight to each other. Same wifi uses no outside server. Over the internet, a free Google server helps them connect, and the game tells you who sees your IP address first"
+      ]
+    },
+    {
       "time": "2026-12-30T05:44:00Z",
       "version": "0.116",
       "title": "Two winters side by side",

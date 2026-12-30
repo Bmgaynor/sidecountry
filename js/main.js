@@ -56,6 +56,8 @@ import * as tinting from './paint.js';
 import * as which from './whichview.js';
 import * as profiles from './whichtrack.js';
 import * as sketch from './sketch.js';
+import * as race2 from './live.js';
+import { Wire, able } from './wire.js';
 import * as winters from './winter.js';
 import { Vista, drawAround, drawPatch, drawSelf, drawStretch, drawView, drawRadio, drawTurn, drawHeads, drawTracks, drawClimb, drawSketch, drawPlot, plotAt, plotPart, plotHeight, TINTS } from './vista.js';
 import * as me from './whereami.js';
@@ -161,7 +163,7 @@ function showTrek(b) {
   $('trekNotes').replaceChildren(...list.map(q => { const li = document.createElement('li'); li.dataset.bad = warns(q); li.textContent = (q.line !== st.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}: ` : '') + noteText(q); return li; }));
 }
 function sweep() { drill = waits = tints = sight = shape = plot = cold = lost = paper = tale = eve = pep = overdue = lift = moment = onAir = trio = map.stop = null; map.endTint(); }
-function title() { duoStop(); bag = null; sweep(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); }
+function title() { duoStop(); liveStop(); bag = null; sweep(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
   const c = b.forecast, seen = b.windBy === 'balloon' ? `The dawn balloon measured wind from the ${f.windFrom} up high.` : `The game assumes loading from the ${f.windFrom}.`, w = b.windBy === 'forecast' ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. ${seen}`;
@@ -292,7 +294,7 @@ function bump() { audio.start(); undress(); ghost = rival = pal = rec = saved = 
 function bumped() { const s = sim, n = bumpBonus(s.time); climb = null; drop(); sim.score = sim.bank = n; toast(n ? `Up in ${s.time.toFixed(0)} s. +${n} to start` : 'Up you go. Quicker next time for a head start', n ? 'good' : 'info', 3200); }
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
-  if (duo || sim?.sled || sim?.replay || !['title', 'play', 'pause', 'over'].includes(state) || state === 'title' && waiting()) return;
+  if (duo || live || sim?.sled || sim?.replay || !['title', 'play', 'pause', 'over'].includes(state) || state === 'title' && waiting()) return;
   mapFrom = state === 'play' ? 'pause' : state; if (mapFrom !== 'pause') unsettle(); setState('map'); map.flags = sim.t.old && trek ? trek.notes : []; const old = past()?.look || null; lastWord();
   map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail, ...(sim.nav && { ft: sim.nav.ft, leg: sim.nav.at, legs: sim.nav.legs, ask: refix.canAsk(sim) ? { p: { x: sim.p.x, z: sim.p.z }, sure: sim.sure.at, ft: bearing.altitude(sim.t, sim.p) } : null }) } : null, old, !!sim.nav); $('mapEnd').focus({ preventScroll: true });
 }
@@ -630,6 +632,77 @@ function duoEnd() {
   $('duoTitle').textContent = lost === 2 ? 'Neither of you made it down' : lost ? 'Only one of you made it down' : a === b ? 'A dead heat' : `${a > b ? 'Left' : 'Right'} side wins`; const tell = s => (s.over === 'road' ? `${n(Math.round(s.score))} points in ${secs(s.time)}` : 'buried');
   $('duoText').textContent = `Left: ${tell(sim)}. Right: ${tell(two)}.${lost ? ' The slope let go. Look at the slope lens together before the next one.' : ''}`; $('duoGo').textContent = 'Go again'; $('duoKeys').hidden = true; setState('duo'); $('duoGo').focus();
 }
+// Live racing: a friend on their own screen, same run and same day. live.js has the codes and the marking, wire.js the connection. Nothing is saved and nobody is judged on the day
+let live = null; const invited = location.hash.match(/^#race=(.+)$/)?.[1] || '', liveClock = () => (performance.now() - live.t0) / 1000, foe = () => live?.name || 'Your friend';
+const livePlace = () => (st.on ? { line: st.line, day: st.day, mine: +store.get('rating.' + st.day) || 0, hour: sim?.t.hour ? Math.round(sim.t.hour * 10) / 10 : 0 } : { seed, kind });
+function liveAsk() { $('lvName').value = store.get('who') || ''; live = { step: 'ask', far: true, mode: 'first', place: livePlace(), host: true }; setState('live'); showLive(); $('lvHead').focus({ preventScroll: true }); }
+function liveOpened() {
+  if (!invited) return; $('lvName').value = store.get('who') || ''; const v = race2.open(invited), ok = v?.place && (!v.place.line || st.lines.some(l => l.id === v.place.line) && st.list.includes(v.place.day)) && (v.place.line || kindOf(v.place.kind) === v.place.kind);
+  live = ok ? { step: 'join', far: v.far, mode: v.mode, place: v.place, name: v.name, theirs: v.wire, host: false } : { step: 'bad', why: v?.old ? 'That invite is from another version of the game. Refresh this page, then ask for a new one.' : 'That invite did not come through whole. Ask for it again.' }; setState('live'); showLive(); $('lvHead').focus({ preventScroll: true });
+}
+function liveWire() {
+  const q = live; q.wire?.close(); const w = q.wire = new Wire(q.far, { open: () => liveUp(q), message: m => { if (live === q && q.wire === w) liveHear(m); }, lost: () => { if (live === q && q.wire === w) liveLost(); } }); return w;
+}
+// The host makes the invite. The friend's answer is a code too, because there is no server to carry it back
+async function liveMake() {
+  const q = live; audio.start(); $('lvPaste').value = $('lvPasteSay').textContent = ''; store.set('who', race2.cleanName($('lvName').value)); q.step = 'wait'; showLive();
+  try { const wire = await liveWire()[q.host ? 'offer' : 'answer'](q.theirs); if (live !== q) return; q.me = wire; const v = { name: store.get('who') || '', wire }; q.seen = wire.c.some(c => c[0] > 0); q.code = race2.seal(q.host ? { ...v, place: q.place, mode: q.mode, far: q.far } : { ...v, reply: q.theirs.u }); q.step = q.host ? 'invite' : 'reply'; }
+  catch { if (live !== q) return; q.wire?.close(); q.step = 'bad'; q.why = 'This browser could not get ready to connect. A strict network or a privacy setting can block it.'; }
+  showLive(); ($('lvSend').hidden ? $('lvHead') : $('lvSend')).focus({ preventScroll: true });
+}
+const liveText = () => { const q = live, u = new URL(location.href); u.search = ''; u.hash = 'race=' + q.code; return q.host ? u.href : `Sidecountry reply: ${q.code}`; };
+async function liveSend(copy) {
+  const b = $(copy ? 'lvCopy' : 'lvSend'), text = liveText(); try { if (!copy && navigator.share) { await navigator.share(live.host ? { title: 'Sidecountry', text: 'Race me in Sidecountry. Open this, then send me the reply code.', url: text } : { text }); live.sent = true; } else { await navigator.clipboard.writeText(text); live.sent = true; const was = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = was; }, 2000); } } catch (e) { if (e?.name !== 'AbortError') { $('lvCode').focus(); $('lvCode').select(); $('lvNote').textContent = 'Copying did not work here. Select the text above and copy it yourself.'; } }
+}
+function livePaste() {
+  const q = live, text = $('lvPaste').value; if (q?.step !== 'invite' || !text.trim()) return; const v = race2.open(text), bad = !v ? "That isn't a whole reply code. Copy the entire message." : v.old ? 'Your friend has another version of the game. Both refresh, then start over.' : !v.reply ? "That's an invite. You need the reply your friend gets after opening yours." : v.reply !== q.me.u ? 'That reply is for another invite. Send this one and use the new reply.' : '';
+  $('lvPasteSay').textContent = bad; if (bad) return; q.name = v.name; q.step = 'link'; showLive(); q.wire.accept(v.wire).catch(() => { if (live === q) liveLost(); });
+}
+async function liveUp(q) {
+  if (live !== q) return; q.up = true; q.step = 'load'; q.wire.send(race2.hello(store.get('who'), look)); livePing(); showLive();
+  try { await goTo(q.place); } catch { if (live === q) { q.wire.send('{"k":"bye"}'); q.wire.close(); q.step = 'bad'; q.why = 'The run did not load. Check your connection and try again.'; showLive(); } return; }
+  if (live !== q || q.step !== 'load') return; q.step = 'linked'; audio.blip(780); showLive(); $('lvGo').focus({ preventScroll: true });
+}
+function livePing() { const q = live; for (let i = 0; i < 4; i++) setTimeout(() => { if (live === q) q.wire?.send(JSON.stringify({ k: 'ping', t: Math.round(performance.now()) })); }, i * 250); }
+function liveHear(m) {
+  const q = live; if (m.k === 'pos') { q.rival?.tell(m); return; } if (m.k === 'ping') { q.wire.send(JSON.stringify({ k: 'pong', t: m.t })); return; } if (m.k === 'pong') { const d = performance.now() - m.t; if (d >= 0 && d < 5000) q.lag = Math.min(q.lag ?? 5000, d); return; }
+  if (m.k === 'hi') { q.name = m.name || q.name; q.look = m.look; showLive(); } else if (m.k === 'ready') { q.theyGo = true; showLive(); liveStart(); }
+  else if (m.k === 'go' && !q.host && q.iGo && !q.race) liveDrop(m.in); else if (m.k === 'bye') { q.left = true; q.wire.drop(); }
+  else if (!q.race) return; else if (m.k === 'slide') { sim.snow.push(...m.snow); audio.thump(44, 1.2, 0.7); toast(`${foe()} set off a slide. Look up!`, 'bad', 3000); } else if (m.k === 'end') { if (!q.you) { q.you = { ...m, slides: q.theirSlides || 0 }; if (!q.mine) toast(m.how === 'road' ? `${foe()} is down` : `${foe()} was buried`, m.how === 'road' ? 'info' : 'bad', 3000); liveDone(); } }
+  else if (m.k === 'away') toast(`${foe()} stopped for a moment`, 'info', 2400); else if (m.k === 'back') toast(`${foe()} is skiing again`, 'info', 1800); if (m.k === 'slide') q.theirSlides = (q.theirSlides || 0) + 1;
+}
+function liveReady() { const q = live; if (q?.step !== 'linked' && q?.step !== 'end' || q.iGo) return; audio.start(); q.iGo = true; q.wire.send('{"k":"ready"}'); showLive(); liveStart(); }
+// The host says go, a little early by the time a message takes, so both start on the same count
+function liveStart() { const q = live; if (!q.host || !q.iGo || !q.theyGo || q.race) return; const early = Math.min(1, (q.lag ?? 0) / 2000); q.wire.send(JSON.stringify({ k: 'go', in: race2.HOLD - early })); liveDrop(race2.HOLD); }
+function liveDrop(wait) {
+  const q = live; undress(); ghost = rival = pal = rec = saved = climb = null; Object.assign(q, { race: true, iGo: false, theyGo: false, mine: null, you: null, theirSlides: 0, gone: false, told: '', next: 0, t0: performance.now() + wait * 1000 });
+  const t = terrainFor(q.place, { mine: q.place.mine, hour: q.place.hour }); sim = new Sim(t.seed, t); sim.setGear(gear(look)); sim.setSpots(safeSpots(t)); const side = q.host ? 1 : -1; sim.p.x += side * race2.SIDE; sim.p.y = t.height(sim.p.x, sim.p.z); q.rival = new race2.Rival(t, q.look || SECOND, -side); q.rival.p.z = sim.p.z; q.rival.start.z = sim.p.z; r.setGhost(null); r.load(sim); r.setGhost(q.rival, q.look || SECOND, true); acc = 0; lensLock = false; q.step = 'race'; body.classList.add('live'); setState('play');
+}
+// Runs every frame, paused or not: your friend's clock doesn't stop when yours does
+function liveTick() {
+  const q = live, t = liveClock(); if (t < 0) { const n = String(Math.min(3, Math.ceil(-t))); if ($('lvCount').textContent !== n) { $('lvCount').textContent = n; audio.blip(440); } return; }
+  if (q.told !== 'go') { q.told = 'go'; $('lvCount').textContent = ''; audio.blip(880); toast('Go!', 'good', 1100); }
+  for (let n = 0; q.rival.clock < t && n < 1200; n++) q.rival.step(); if (q.rival.clock < t) q.rival.clock = t;
+  if (state === 'play' && !sim.over && t >= q.next) { q.next = t + 1 / race2.RATE; q.wire.place(race2.posOf(sim, t)); }
+}
+const liveGap = () => { const q = live, d = Math.round((sim.p.z - q.rival.p.z) * 3.28); return q.gone ? 'Racing alone' : q.mine ? `Waiting for ${foe()}` : q.you ? `${foe()} is down` : `${foe()}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; };
+function liveDown(how) { const q = live; if (q.mine) return; q.mine = { how, t: Math.max(0, liveClock()), score: Math.max(0, Math.round(sim.score)), slides: sim.slides }; q.wire.send(JSON.stringify({ k: 'end', how, t: q.mine.t, score: q.mine.score })); toast(how === 'road' ? 'Down. Nice.' : 'Buried', how === 'road' ? 'good' : 'bad', 2400); liveDone(); }
+function liveDone() { const q = live; if (!q.race || !q.mine || !q.you && !q.gone) return; const job = q.t0; setTimeout(() => { if (live !== q || q.t0 !== job || !q.race) return; q.race = false; body.classList.remove('live'); q.step = 'end'; setState('live'); showLive(); $('live').scrollTop = 0; $(q.gone ? 'lvLeave' : 'lvGo').focus({ preventScroll: true }); }, 1400); }
+function liveLost() {
+  const q = live; q.gone = true; if (q.race) { if (!q.you) toast(`Lost touch with ${foe()}. Finish your run.`, 'bad', 3200); liveDone(); return; }
+  if (q.step === 'end') { q.iGo = false; showLive(); return; } q.why = q.up ? `${foe()} left.` : q.far ? 'Your browsers could not reach each other. Some mobile and office networks block direct connections. Try home wifi, or start over with a new invite.' : 'Your browsers could not reach each other. Check you are both on the same wifi. Guest networks often keep devices apart.'; q.step = 'bad'; showLive();
+}
+function liveStop() { const q = live; if (!q) return; live = null; body.classList.remove('live'); $('lvCount').textContent = ''; if (q.wire) { q.wire.send('{"k":"bye"}'); const w = q.wire; w.shut = true; clearInterval(w.nudge); clearTimeout(w.late); setTimeout(() => w.close(), 300); } if (q.rival) r.setGhost(null); }
+function showLive() {
+  const q = live; if (!q) return; const { step } = q, is = (...a) => a.includes(step), where = q.place ? whereText(q.place) : '', v = step === 'end' && q.you && q.mine ? race2.verdict(q.mode, q.mine, q.you, q.name) : null, one = step === 'end' && !v; $('live').dataset.step = step;
+  $('lvHead').textContent = { ask: 'Race a friend', join: `${foe()} wants to race`, wait: 'Getting ready', invite: 'Send the invite', reply: `Send this back to ${q.name || 'your friend'}`, link: 'Connecting', load: 'Connected', linked: `You and ${q.name || 'your friend'}`, end: v ? v.title : 'You raced on alone', bad: 'No race this time' }[step] || '';
+  $('lvText').textContent = { ask: `${where}. You each ski on your own screen, and see each other on the hill.`, join: `${where}. ${race2.MODES[q.mode]}. You each ski on your own screen, and see each other on the hill.`, wait: 'A few seconds.', invite: 'Your friend opens it and sends you back a reply code. Paste that below. Keep this page open.', reply: 'They paste it into their game and the race is on. Keep this page open.', link: 'This can take half a minute.', load: 'Loading the run.', linked: `${where}. ${q.mode === 'both' ? 'You both have to make it to the road. ' : 'First one to the road wins. '}A slide you set off can catch your friend too, so leave room.`, end: v ? v.text : `${foe()} dropped out. ${q.mine?.how === 'road' ? `You got down in ${race2.secs(q.mine.t)}.` : 'The slope let go. Look at the wind side before the next one.'}`, bad: q.why }[step] || '';
+  const mood = v && !v.grim ? v.good ? 'happy' : 'neutral' : ''; $('lvLump').innerHTML = mood ? lump(mood, 96) : ''; $('lvLump').hidden = !mood; $('lvLines').hidden = !v; if (v) $('lvLines').replaceChildren(...v.lines.map(s => made('li', s)));
+  $('lvOpts').hidden = !is('ask'); $('lvNameBox').hidden = !is('ask', 'join'); if (is('ask')) for (const b of $('lvOpts').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.far ? (b.dataset.far === '1') === q.far : b.dataset.mode === q.mode);
+  $('lvCodeBox').hidden = !is('invite', 'reply'); if (is('invite', 'reply')) { $('lvCode').value = liveText(); $('lvCode').setAttribute('aria-label', q.host ? 'Your invite link' : 'Your reply code'); $('lvSend').textContent = navigator.share ? q.host ? 'Send the invite' : 'Send the reply' : q.host ? 'Copy the invite' : 'Copy the reply'; $('lvCopy').hidden = !navigator.share; } $('lvPasteBox').hidden = !is('invite');
+  $('lvGo').hidden = !is('ask', 'join', 'linked', 'end') || step === 'end' && q.gone; $('lvGo').disabled = !!q.iGo; $('lvGo').textContent = is('ask') ? 'Make an invite' : is('join') ? "I'm in" : q.iGo ? `Waiting for ${q.name || 'your friend'}` : step === 'end' ? 'Race again' : "I'm ready"; $('lvThey').hidden = !(is('linked', 'end') && q.theyGo && !q.iGo); $('lvThey').textContent = `${foe()} is ready.`; $('lvLeave').textContent = is('ask', 'bad') ? 'Back' : is('join') ? 'Not now' : 'Leave';
+  $('lvNote').textContent = is('ask', 'join') ? race2.PRIVATE[q.far ? 'far' : 'wifi'] : is('invite', 'reply') ? `${q.far && !q.seen ? 'No address came back from the outside, so this may only work on the same wifi. ' : ''}The ${q.host ? 'invite' : 'code'} works once, and has your network address in it. Send it to your friend only.` : is('linked') ? 'Pausing stops you, not the race. Nothing is saved.' : v?.grim ? 'This is a game, not avalanche training.' : '';
+}
 // Which morning would you pick? Two past days you have not seen through, the same run, and the estimates covered until you choose
 let round = null; const made = (tag, text = '', name = '') => { const e = document.createElement(tag); e.textContent = text; if (name) e.className = name; return e; };
 function pairUp(line) {
@@ -713,7 +786,7 @@ function pads(dt) {
     const on = document.activeElement === map.top; if (hit('map')) { if (on) $('mapEnd').getClientRects().length ? $('mapEnd').focus() : map.top.blur(); else { map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); } $('mapKeys').textContent = PADKEYS; padNap = 0.2; return; }
     if (on) { $('mapKeys').textContent = PADKEYS; if (hit('a')) { map.tapCursor(); padNap = 0.2; } else if (hit('back')) { map.backCursor(); padNap = 0.2; } else if (pad.steer || pad.tilt) map.aimCursor(pad.steer * cursor.SPEED * dt, -pad.tilt * cursor.SPEED * dt); return; }
   }
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', climbs: 'climbs', sketch: 'sketch', winter: 'winter', where: 'where', marks: 'marks', tales: 'tales', overnight: 'overnight', car: 'car', turns: 'turns', radio: 'radio', briefing: 'briefing', heads: 'heads', mixed: 'mixed', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', note: 'fieldnote', ride: 'ride', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : map.packing ? 'pack' : map.telling ? 'tell' : map.asking ? 'friend' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary,[role=checkbox]')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', climbs: 'climbs', sketch: 'sketch', winter: 'winter', where: 'where', marks: 'marks', tales: 'tales', overnight: 'overnight', car: 'car', turns: 'turns', radio: 'radio', briefing: 'briefing', heads: 'heads', mixed: 'mixed', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', live: 'live', guest: 'guest', report: 'report', note: 'fieldnote', ride: 'ride', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : map.packing ? 'pack' : map.telling ? 'tell' : map.asking ? 'friend' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary,[role=checkbox]')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   if (document.activeElement?.dataset.dot && pad.steer && !hit('a')) { sketchNudge(+document.activeElement.dataset.dot, Math.sign(pad.steer) * 10); padNap = 0.09; return; }
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
   else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) leaveScreen();
@@ -740,12 +813,12 @@ function events() {
     if (e.type === 'bank') { audio.blip(880); r.bankSpot(sim.spots); toast(`Regrouped. ${e.n.toLocaleString()} banked`, 'good', 2000); navigator.vibrate?.(30); }
     if (e.type === 'crash') { r.burst(110, 7); r.shake = 0.6; audio.thump(70, 0.35, 0.8); toast(e.why === 'tree' ? 'Tree. Shake it off.' : e.why === 'rock' ? 'Found a rock' : 'Yard sale', 'bad'); }
     if (e.type === 'whumpf' && !sim.replay && sim.t.real) (sim.felt ||= []).push(note(sim.t, 'whumpf', sim.p.x, sim.p.z));
-    if (e.type === 'whumpf' && !sim.replay && sim.t.real && !rival) takeNotes([note(sim.t, 'whumpf', sim.p.x, sim.p.z)]);
+    if (e.type === 'whumpf' && !sim.replay && sim.t.real && !rival && !live) takeNotes([note(sim.t, 'whumpf', sim.p.x, sim.p.z)]);
     if (e.type === 'whumpf') { audio.thump(52, 0.9, 1); r.shake = 0.7; toast('WHUMPF. Get off this slope.', 'bad', 2200); navigator.vibrate?.(120); }
-    if (e.type === 'release') { sim.slid ||= { x: e.x, z: e.z }; audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
+    if (e.type === 'release') { if (live?.race) live.wire.send(race2.slideOf(sim)); sim.slid ||= { x: e.x, z: e.z }; audio.thump(40, 1.6, 1); r.shake = 1; toast('AVALANCHE. Ride out to the side!', 'bad', 3000); navigator.vibrate?.([80, 40, 200]); }
     if (e.type === 'airbag') { r.burst(160, 9); audio.thump(120, 0.5, 1); toast(e.lost ? `Airbag out. ${sim.airbag ? 'One left' : 'Last one'}.  −${e.lost}` : 'Airbag out', 'bad', 3000); }
     if (e.type === 'bank' && !sim.meets?.holding || e.type === 'over' && e.how === 'road') robin();
-    if (e.type === 'over') over(e.how);
+    if (e.type === 'over') { if (live) liveDown(e.how); else over(e.how); }
   }
   sim.ev.length = 0;
 }
@@ -1056,7 +1129,7 @@ function over(how) {
 function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
   $('speed').textContent = Math.round(sim.speed * 2.237); if (sim.nav) needle();
-  if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = sim.sled ? `${sim.time.toFixed(1)} s` : '';
+  if (live?.rival) $('gap').textContent = liveGap(); else if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = sim.sled ? `${sim.time.toFixed(1)} s` : '';
   if (sim.speed > 15.5 && !sim.replay && !sim.sled && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : `Too fast? Press ${keyName(set.keys.skid)} to skid.`, 'info', 3000); }
   const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: sim.sled ? sim.p.x : 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), own = !gate && sim.meets?.next, sight = sim.nav ? bearing.NEAR : 160, to = own && Math.hypot(own.x - sim.p.x, own.z - sim.p.z) < sight ? own : q, far = to ? Math.hypot(to.x - sim.p.x, to.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < sight);
   if (far < sight) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(to.x - sim.p.x, to.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = to === own ? far < meet.RADIUS ? 'Stop here' : `Your stop ${Math.round(far * 3.28)} ft` : sim.sled ? `Top ${Math.round(far * 3.28)} ft` : gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
@@ -1489,8 +1562,8 @@ function tick(dt, forced) {
   pads(dt); if (duo) { duoTick(dt, forced); return; }
   if (state === 'hike') { hikeTick(dt); audio.update(hiker, state === 'hike'); r.frame(dt, { calm, paused: state !== 'hike' }); return; }
   if (state === 'drill') { drillTick(dt); return; } if (state === 'glass') { glassTick(dt); return; } if (PAGE.test(state)) return;
-  const inp = forced || input();
-  if (state === 'play') { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (sim.nav?.step(sim.p, sim.heading, Math.min(0.1, dt)) && !sim.over) { toast(bearing.turnText(sim.nav.leg), 'info', 2600); audio.blip(620); navigator.vibrate?.(30); } if (sim.nav) sim.sure.step(sim); if (sim.meets) relay(Math.min(0.1, dt)); if (pal && !sim.over) { const d = Math.min(0.1, dt); const lost = pal.lost; pal.step(d); if (pal.lost && !lost) toast(`${mateName()}: "Where did you want me to stop?"`, 'info', 2600); const m = pal.say(d); if (m) toast(`${mateName()}: "${m}"`, 'info', 2200); } events(); hud(); }
+  const inp = forced || input(); if (live?.race) liveTick();
+  if (state === 'play' && !(live?.race && liveClock() < 0)) { acc += dt * (fly && sim.replay ? 4 : 1); while (acc >= DT) { if (rec && !sim.over) rec.see(sim); sim.step(inp); if (ghost && !ghost.over) { ghost.step(); ghost.ev.length = 0; } acc -= DT; } if (sim.nav?.step(sim.p, sim.heading, Math.min(0.1, dt)) && !sim.over) { toast(bearing.turnText(sim.nav.leg), 'info', 2600); audio.blip(620); navigator.vibrate?.(30); } if (sim.nav) sim.sure.step(sim); if (sim.meets) relay(Math.min(0.1, dt)); if (pal && !sim.over) { const d = Math.min(0.1, dt); const lost = pal.lost; pal.step(d); if (pal.lost && !lost) toast(`${mateName()}: "Where did you want me to stop?"`, 'info', 2600); const m = pal.say(d); if (m) toast(`${mateName()}: "${m}"`, 'info', 2200); } events(); hud(); }
   audio.update(sim, state === 'play');
   // The plan map covers the whole screen: get the ground ready behind it and draw nothing
   if (state === 'map') { r.stream(false); return; } if (!forced && STILL.test(state) && ++nap % 3) { rest += dt; return; } dt = Math.min(0.1, dt + rest); rest = 0;
@@ -1560,7 +1633,7 @@ function coach() {
   }
   const c = callSay(trip.how, trip.good); say(head, trip.good === false ? c.text : `${c.text} ${NEXT}`, '', [['Pick my own day', () => { title(); $('title').scrollTop = 0; }]], ''); place($('call'));
 }
-function pause(on) { if (on && state === 'hike' && hiker.going && $('hikeAsk').hidden) { hiker.going = false; hikeHud(); } if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') { if (sim?.over && !duo && !sim.replay && !sim.sled) ended(); else setState('play'); } }
+function pause(on) { if (on && state === 'hike' && hiker.going && $('hikeAsk').hidden) { hiker.going = false; hikeHud(); } if (on && state === 'play') { if (live?.race) live.wire.send('{"k":"away"}'); setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') { if (live?.race) { live.wire.send('{"k":"back"}'); setState('play'); } else if (sim?.over && !duo && !sim.replay && !sim.sled) ended(); else setState('play'); } }
 function leaveScreen() {
   if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else if (map.asking) map.closeFriend(); else if (map.packing) map.closePack(); else if (map.telling) map.closeTell(); else closeMap(false); }
   else if (state === 'pause') pause(false);
@@ -1570,7 +1643,7 @@ function leaveScreen() {
   else if (state === 'note') $('fnNo').click();
   else if (state === 'ride') rideOut();
   else if (state === 'guest') { rival = null; title(); }
-  else if (state === 'log' || state === 'closet' || state === 'duo' || state === 'drill' || PAGE.test(state)) title();
+  else if (state === 'log' || state === 'closet' || state === 'duo' || state === 'live' || state === 'drill' || PAGE.test(state)) title();
 }
 
 if (r) {
@@ -1595,18 +1668,18 @@ if (r) {
     if (state === 'drill') { if (code === 'KeyE') drillRead(); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (drill.step === 'look') drillPoint(); } return; }
     if (code === 'KeyF') askWait();
     if (code === 'KeyM' && !map.hole && !map.noting && !map.packing && !map.telling && !map.asking) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
-    if (code === 'KeyR' && !sim?.replay && !sim?.sled && (state === 'play' || state === 'over')) { if (state === 'over' && $('final').hidden) title(); else { climb = null; drop(); } }
+    if (code === 'KeyR' && !live && !sim?.replay && !sim?.sled && (state === 'play' || state === 'over')) { if (state === 'over' && $('final').hidden) title(); else { climb = null; drop(); } }
   });
   addEventListener('keyup', e => { held.delete(e.code); keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
   apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('oTime').onclick = () => change({ time: !set.time }); $('oReal').onclick = () => change({ real: !set.real }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
-  addEventListener('hashchange', () => { if (/^#(watch|call)=/.test(location.hash)) location.reload(); });
+  addEventListener('hashchange', () => { if (/^#(watch|call|race)=/.test(location.hash)) location.reload(); });
   const viewEl = $('view'), pinch = new Map(); let pinchGap = 0;
   viewEl.addEventListener('wheel', e => { if (state !== 'play' || !sim?.replay || !fly) return; e.preventDefault(); zoomFly(r.flyZoom * (1 + Math.max(-240, Math.min(240, e.deltaY)) * 0.0015)); }, { passive: false });
   viewEl.addEventListener('pointerdown', e => { if (state !== 'play' || !sim?.replay || !fly) return; try { viewEl.setPointerCapture(e.pointerId); } catch {} pinch.set(e.pointerId, [e.clientX, e.clientY]); pinchGap = 0; });
   viewEl.addEventListener('pointermove', e => { if (!pinch.has(e.pointerId)) return; pinch.set(e.pointerId, [e.clientX, e.clientY]); if (pinch.size === 2) { const [a, b] = [...pinch.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinchGap > 0 && d > 0) zoomFly(r.flyZoom * pinchGap / d); pinchGap = d; } });
   const dropPinch = e => { pinch.delete(e.pointerId); if (pinch.size < 2) pinchGap = 0; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) viewEl.addEventListener(t, dropPinch);
-  addEventListener('blur', () => { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); pause(true); });
+  addEventListener('blur', () => { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); if (!live) pause(true); }); addEventListener('pagehide', liveStop);
   document.addEventListener('visibilitychange', () => { audio.suspend(document.hidden); if (document.hidden) { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); pause(true); } });
   addEventListener('resize', () => { r.resize(); if (state === 'glass') { glassMask(); glass.scope?.resize(); } if (duo) r2.resize(); if (state === 'views') showViews(); if (state === 'climbs') showClimbs(); if (state === 'sketch') showSketch(); if (state === 'winter') showWinter(); if (state === 'where') showWhere(); });
   const hold = (id, k) => {
@@ -1648,11 +1721,11 @@ if (r) {
   map.noSkin = () => !!guide; map.run = () => (rival || past() ? null : { ...st.runs[st.line], walk: sim.t.meta?.walk || 0 }); map.snowSay = snowLine; map.partner = () => map.friend?.name || (store.get('partner') !== '0' ? NAME : ''); $('wordTell').onclick = () => { $('wordTell').textContent = TOLD; $('wordTell').disabled = true; audio.blip(660); };
   map.layersOf = t => (t.real ? layersIn(tenDays(st.days, t.dayInfo.day)) : null);
   map.knock = (n, broke) => { audio.start(); audio.thump(broke ? 60 : 150 - n * 2, broke ? 0.5 : 0.09, broke ? 0.9 : 0.25 + n * 0.012); if (broke) navigator.vibrate?.(60); };
-  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchOut').onclick = () => zoomFly(r.flyZoom * 1.35); $('watchIn').onclick = () => zoomFly(r.flyZoom / 1.35); $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
+  $('rewatch').onclick = () => { if (saved) watch(saved, unpack(pack(saved))); }; $('bump').onclick = bump; $('two').onclick = duoAsk; $('liveGo').hidden = !able(); $('liveGo').onclick = liveAsk; $('lvLeave').onclick = title; $('lvGo').onclick = () => (live.step === 'ask' || live.step === 'join' ? liveMake() : liveReady()); $('lvSend').onclick = () => liveSend(false); $('lvCopy').onclick = () => liveSend(true); $('lvPaste').oninput = livePaste; $('lvJoin').onclick = livePaste; for (const b of $('lvOpts').querySelectorAll('button')) b.onclick = () => { if (b.dataset.far) live.far = b.dataset.far === '1'; else live.mode = b.dataset.mode; showLive(); }; $('duoGo').onclick = duoStart; $('duoNo').onclick = title; $('flyover').onclick = () => { if (saved) watch(saved, unpack(pack(saved)), true); }; $('watchOut').onclick = () => zoomFly(r.flyZoom * 1.35); $('watchIn').onclick = () => zoomFly(r.flyZoom / 1.35); $('watchCam').onclick = () => fromAbove(!fly); $('watchStop').onclick = () => guest(show.q, show.run, true); $('guestWatch').onclick = () => watch(show.q, show.run, fly); $('guestRace').onclick = () => race(show.q, show.run); $('guestNo').onclick = () => { rival = null; title(); };
   $('who').onchange = e => store.set('who', e.target.value.trim().slice(0, 16)); $('backup').onclick = backup; $('restore').onclick = () => $('file').click(); $('file').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
   $('share').onclick = async () => { if (saved) { shareRun(saved, $('share')); return; } const u = new URL(location.href); u.search = link(); u.hash = ''; const text = st.on ? `${sim.score.toLocaleString()} on ${sim.t.meta.name}, ${nice(st.day)}, in Sidecountry` : `${sim.score.toLocaleString()} on Sidecountry mountain ${seed}`; try { if (navigator.share) await navigator.share({ title: 'Sidecountry', text, url: u.href }); else { await navigator.clipboard.writeText(`${text} ${u.href}`); $('share').textContent = 'Link copied'; } } catch { /* cancelled */ } };
   showMute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); showMute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, title, get bag() { return bag; }, get ride() { return ride; }, get paper() { return paper; }, get onAir() { return onAir; }, get tale() { return tale; }, get eve() { return eve; }, get overdue() { return overdue; }, get pep() { return pep; }, get lift() { return lift; }, get moment() { return moment; }, get trio() { return trio; }, get lost() { return lost; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get shape() { return shape; }, get plot() { return plot; }, get cold() { return cold; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (able()) liveOpened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, title, get bag() { return bag; }, get ride() { return ride; }, get paper() { return paper; }, get onAir() { return onAir; }, get tale() { return tale; }, get eve() { return eve; }, get overdue() { return overdue; }, get pep() { return pep; }, get lift() { return lift; }, get moment() { return moment; }, get trio() { return trio; }, get lost() { return lost; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get shape() { return shape; }, get plot() { return plot; }, get live() { return live; }, get cold() { return cold; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }
