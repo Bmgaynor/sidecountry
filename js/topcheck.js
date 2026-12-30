@@ -21,11 +21,11 @@ export class TopCheck {
     if (!this.has('wave')) meets.unsure = UNSURE; if (!this.has('first')) { meets.early = true; pal.release(); pal.solo = 0; }
   }
 }
-// Three small skiers and what each arm signal means
-export function picture() {
-  const arm = { up: 'M-9-34-22-62M9-34 22-62', out: 'M-9-34-14-14M9-34 38-34', head: 'M-9-34-14-14M9-34 26-52 8-66' };
-  return `<svg viewBox="0 18 300 100" role="img" aria-label="${WAVES.map(([k, s]) => `${{ up: 'Both arms up', out: 'One arm out', head: 'A hand on your head' }[k]}: ${s.toLowerCase()}`).join('. ')}">${WAVES.map(([k, s], i) => `<g transform="translate(${50 + i * 100} 92)" stroke="#14202e" stroke-linecap="round" stroke-linejoin="round"><path d="M-7-14-9 0M7-14 9 0" stroke-width="9"/><path d="M-20 1H20" stroke="#d8432a" stroke-width="5"/><rect x="-13" y="-42" width="26" height="30" rx="8" fill="#f07a1c" stroke-width="3"/><circle cy="-55" r="11" fill="#f5f1e6" stroke-width="3"/><path d="${arm[k]}" fill="none" stroke-width="10"/><path d="${arm[k]}" fill="none" stroke="#f07a1c" stroke-width="5"/><text y="22" text-anchor="middle" font-size="19" font-weight="700" stroke="none" fill="#14202e">${s}</text></g>`).join('')}</svg>`;
-}
+// Small skiers and what each arm signal means. `wide` is only used in a live race (signals.js)
+const ARM = { up: 'M-9-34-22-62M9-34 22-62', out: 'M-9-34-14-14M9-34 38-34', head: 'M-9-34-14-14M9-34 26-52 8-66', wide: 'M-9-34-38-34M9-34 38-34' }, HOW = { up: 'Both arms up', out: 'One arm out', head: 'A hand on your head', wide: 'Both arms out' };
+const skier = k => `<path d="M-7-14-9 0M7-14 9 0" stroke-width="9"/><path d="M-20 1H20" stroke="#d8432a" stroke-width="5"/><rect x="-13" y="-42" width="26" height="30" rx="8" fill="#f07a1c" stroke-width="3"/><circle cy="-55" r="11" fill="#f5f1e6" stroke-width="3"/><path d="${ARM[k]}" fill="none" stroke-width="10"/><path d="${ARM[k]}" fill="none" stroke="#f07a1c" stroke-width="5"/>`, LINE = 'stroke="#14202e" stroke-linecap="round" stroke-linejoin="round"';
+export const figure = k => `<svg viewBox="-44 -70 88 76" aria-hidden="true"><g ${LINE}>${skier(k)}</g></svg>`;
+export const picture = (rows = WAVES) => `<svg viewBox="0 18 ${rows.length * 100} 100" role="img" aria-label="${rows.map(([k, s]) => `${HOW[k]}: ${s.toLowerCase()}`).join('. ')}">${rows.map(([k, s], i) => `<g transform="translate(${50 + i * 100} 92)" ${LINE}>${skier(k)}<text y="22" text-anchor="middle" font-size="19" font-weight="700" stroke="none" fill="#14202e">${s}</text></g>`).join('')}</svg>`;
 // The end of the day. `lost`: Robin pulled up short. `asked`: Robin wasn't sure about a wave
 export function said(c, how, { lost = false, asked = false } = {}, who = 'Robin') {
   if (!c || how !== 'road') return null; const n = c.have.length, bad = [];

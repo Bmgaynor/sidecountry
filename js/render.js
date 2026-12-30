@@ -26,6 +26,11 @@ function disposeGroup(obj) {
   for (const t of texs) t.dispose();
 }
 
+// An arm signal (signals.js): both arms up, one out, or both out. Eased in from whatever the skier was doing
+const SIGN = { up: [2.6, 2.6], out: [0, 1.5], wide: [1.5, 1.5] };
+function signal(q, { pose, k }) {
+  q.torso.rotation.x = lerp(q.torso.rotation.x, 0.08, k); q.arms.forEach((a, i) => { const z = SIGN[pose][i]; if (!z) return; const o = a.rotation, f = q.forearms?.[i]?.rotation; o.set(lerp(o.x, 0, k), lerp(o.y, 0, k), lerp(o.z, (i ? 1 : -1) * z, k)); f?.set(lerp(f.x, 0, k), lerp(f.y, 0, k), lerp(f.z, 0, k)); });
+}
 export class Renderer {
   constructor(canvas) {
     this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -328,7 +333,7 @@ export class Renderer {
     const mat = this.real ? (this.ghostRealMat ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, transparent: true, opacity: 0.52, emissive: 0x2f5fc4, emissiveIntensity: 0.45, depthWrite: false }))
       : (this.ghostMat ??= new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.55, emissive: 0x2f5fc4, emissiveIntensity: 0.45, depthWrite: false }));
     if (!solid) g.traverse(m => { if (m.isMesh && m !== this.bag) { m.material = mat; m.castShadow = false; } });
-    this.ghostLean = this.leanG; this.ghostParts = Object.fromEntries(parts.filter(k => k !== 'skierLook').map(k => [k, this[k]])); this.torso.rotation.x = 0.45; for (const a of this.arms) a.rotation.x = -0.35; Object.assign(this, keep);
+    this.ghostLean = this.leanG; this.ghostParts = Object.fromEntries(parts.filter(k => k !== 'skierLook').map(k => [k, this[k]])); this.torso.rotation.x = 0.45; for (const a of this.arms) a.rotation.x = -0.35; this.ghostRest = [this.torso, ...this.arms, ...this.forearms || []].map(q => [q, q.rotation.clone()]); Object.assign(this, keep);
   }
   poseGhost() {
     const s = this.ghostSim, g = this.ghost; if (!g) return; const n = this.t.grad(s.p.x, s.p.z), { up, nrm, yaw } = this._f; g.position.set(s.p.x, s.p.y, s.p.z);
@@ -340,6 +345,7 @@ export class Renderer {
       this.ghostParts.skis.forEach(k => { k.rotation.z = edge * 0.22; });
     } else this.ghostLean.rotation.z = s.steer * 0.45;
     if (s.hike) { const keep = {}, seen = this.blob.visible; for (const k in this.ghostParts) { keep[k] = this[k]; this[k] = this.ghostParts[k]; } if (this.real) poseRealHiker(this, s); else this.poseHiker(s); Object.assign(this, keep); this.blob.visible = seen; }
+    if (s.arms) { this.ghostRest.forEach(([q, was], i) => { if (i || !this.real) q.rotation.copy(was); }); if (s.arms.k) signal(this.ghostParts, s.arms); }
     const d = Math.hypot(s.p.x - this.cam.position.x, s.p.z - this.cam.position.z); g.visible = d > 3.2;
   }
 
@@ -682,11 +688,12 @@ export class Renderer {
       const tum = s.tumble > 0 ? s.tumble * 9 : 0, crouch = s.grounded ? (o.tuck ? 0.75 : 0.22 + Math.abs(this.lean) * 0.25 + s.kick * 0.5) : 0.5;
       this.leanG.rotation.set(tum, 0, this.lean * 0.62 * (1 - s.kick) + kick * 0.5 + tum * 0.6); this.leanG.position.y = tum ? 0.4 : 0;
       this.body.position.y = -crouch * 0.22; this.torso.rotation.set(0.32 + crouch * 0.75, -this.lean * 0.35 + kick * 0.75, -this.lean * 0.3 - kick * 0.25);
-      this.arms.forEach((a, i) => { a.rotation.x = -0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5); });
+      this.arms.forEach((a, i) => { a.rotation.set(-0.35 - crouch * 0.3 + (s.grounded ? Math.sin(s.time * 6 + i * 3) * 0.05 : -0.5), 0, (i ? 1 : -1) * 0.28); });
       this.skis.forEach((k, i) => { k.rotation.y = o.brake ? (i ? -0.32 : 0.32) : 0; k.position.x = (i ? 1 : -1) * (o.brake ? 0.3 : 0.17 - s.kick * 0.045); });
       if (s.sled) { this.leanG.rotation.set(0, 0, this.lean * 0.3); this.body.position.set(0, 0.02, -0.28); this.torso.rotation.set(0.42, -this.lean * 0.2, -this.lean * 0.3); this.arms.forEach(a => { a.rotation.x = -0.75; }); } else this.body.position.z = 0;
     }
     if (s.hike) { if (this.real) poseRealHiker(this, s); else this.poseHiker(s); }
+    if (s.arms?.k) signal(this, s.arms);
     this.skier.visible = !s.still; this.bag.visible = !!s.popped; this.poseGhost();
     this.blob.position.set(p.x, t.height(p.x, p.z) + 0.1, p.z); this.blob.quaternion.copy(tilt); const gap = p.y - t.height(p.x, p.z); this.blob.scale.setScalar(1 / (1 + gap * 0.12));
     this.blob.material.opacity = this.real ? 0.12 * (1 - this.open * 0.7) * (1 - this.night.value) : this.shadowMat.opacity;

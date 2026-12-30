@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T10:31:00Z",
+      "version": "0.120",
+      "title": "Wave to your friend",
+      "done": [
+        "In a live race, stop and three arm signals turn up: Come down, Wait and Stop here",
+        "Your skier makes the signal. Your friend sees it on the hill and reads it on screen",
+        "Down together now tells you how much of the steep ground you skied one at a time",
+        "Both players need this version, so refresh before you send an invite"
+      ]
+    },
+    {
       "time": "2026-12-30T09:38:00Z",
       "version": "0.119",
       "title": "Scan to race",
