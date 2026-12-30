@@ -508,5 +508,15 @@
   "title": "The forecast missed",
   "body": "Real mornings when the snow on the ground did not match what the forecast had said the evening before. Before you leave the car you see both side by side, forecast and dawn readings, and pick what changes in your plan: another line, an earlier turnaround, home, or nothing. Marked on what was known before 7 AM only, never on how the day turned out. Some mornings match, so always changing the plan doesn't score. Builds on js/overnight.js and the forecasts already in the game.",
   "label": "idea"
+ },
+ {
+  "title": "When does it turn to corn?",
+  "body": "A new drill in the Practice half. Five real slopes on real spring mornings after a freeze: a piece of topo map, the overnight low, the sky and the sunrise. Slide the clock to the hour you'd drop in. Then see the slope hour by hour, from ice to corn to slush, how long the good window lasted, and which way it faces decided it. Too late costs more than too early, because soaked snow slides. The hours are the game's own estimate and say so, no hour may read as safe, and the end links to NWAC and a real class. Pure, from js/corn.js, the brief and lidar only. Best sets stay on the device.",
+  "label": "idea"
+ },
+ {
+  "title": "Keep three lines for a run",
+  "body": "The plan map keeps one line for each run, so trying a new one means losing the old one. Keep up to three, with a tap to swap between them, and show them side by side: how steep, how long up, how much suspect slope under today's wind and how many safe spots. The map says which is calmer today, never which is safe. Saved on the device and in the backup, and old saved plans keep working. Builds on js/planmap.js and versus() in js/runs.js.",
+  "label": "idea"
  }
 ]

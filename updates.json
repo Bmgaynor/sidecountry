@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T19:42:00Z",
+      "version": "0.128",
+      "title": "Drills on a phone held sideways",
+      "done": [
+        "Phone on its side: How steep is it no longer covers the slope you're judging",
+        "Phone on its side: Where are you and Which view is this map fit the map and the view on one screen",
+        "Phone on its side: see your whole skier while you pick their clothes",
+        "Live races: the corner of the screen says when your friend has stopped, and when there's been no word for a few seconds",
+        "Live races: if the link breaks for good, New invite sets up the same race again, with the same run, morning and rules"
+      ]
+    },
+    {
       "time": "2026-12-30T19:10:00Z",
       "version": "0.127",
       "title": "Phones that wander off",

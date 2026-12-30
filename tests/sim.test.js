@@ -1585,3 +1585,9 @@ test('live racing: a phone that goes quiet is waited for, and picked up again wh
   assert.equal(L.absent({}, 'Sam'), ''); assert.match(L.absent({ off: true }, 'Sam'), /won't start without/); assert.match(L.absent({ off: true, quiet: true }, 'Sam'), /Can't reach Sam/);
   assert.equal(L.slept(1000, 1100), 0, 'the clock on the wall is never exact'); assert.equal(L.slept(1000, 31000), 30000); assert.equal(L.slept(31000, 1000), 0); assert.equal(L.slept(0, 9e9), 0, 'someone changed the date');
 });
+test('live race: silence is told apart from a stop, and a broken link can start over', async () => {
+  const L = await import('../js/live.js'), at = { line: 'licht-s', day: '2025-12-26', mine: 0, hour: 0 };
+  assert.equal(L.word({ heard: 10 }, 12), ''); assert.equal(L.word({ heard: 10 }, 15), 'quiet'); assert.equal(L.word({ heard: 10, away: true }, 40), 'away'); assert.equal(L.word({ heard: 13.5 }, 10), '', 'nothing is late during the count');
+  const q = { step: 'bad', place: { ...at, junk: 1 }, mode: 'both', far: false, up: true }, n = L.again(q); assert.deepEqual(n, { step: 'ask', far: false, mode: 'both', place: at, host: true }); assert.ok(L.okPlace(n.place));
+  assert.equal(L.again({ ...q, left: true }), null, 'nobody is chased after leaving'); assert.equal(L.again({ step: 'bad' }), null); assert.equal(L.again({ ...q, step: 'end' }), null); assert.ok(L.again({ ...q, step: 'end', gone: true })); assert.equal(L.again({ ...q, step: 'race' }), null); assert.equal(L.again(null), null); assert.equal(L.again({ ...q, mode: 'x' }).mode, 'first');
+});

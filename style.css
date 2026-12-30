@@ -427,3 +427,11 @@ button.ovRow{box-shadow:0 3px 0 #b9c9e6}.quiz .ovRow[aria-pressed=true]{backgrou
 :is(#live[data-step=ask],#live[data-step=join])>.acts{order:1}
 /* The smallest phones: nothing runs off the side */
 @media(max-width:350px){#title h1{font-size:min(54px,14.4vw)!important}#day{min-width:0}#endBest{flex-basis:100%}.final{flex-wrap:wrap}#title .acts #plan{font-size:19px;padding-left:14px;padding-right:14px}}
+/* A phone on its side: whatever you're judging stays in view, with the answers beside or under it */
+@media(max-height:500px) and (min-width:640px){
+#drTop{grid-template-columns:auto minmax(0,1fr) auto}#drTop p{white-space:nowrap}#drTop #drStrip{width:100%;max-width:240px;justify-self:center}#drill #drSay{top:calc(var(--t) + 64px)}#drill[data-kind=eye] #drSay{top:var(--t);left:calc(50% + 65px);max-width:300px}
+#drGuess{grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:8px 16px;padding:10px 16px 14px}#drGuess>p{text-align:left;font-size:17px;line-height:1.1;max-width:112px}#eyNum{font-size:42px;line-height:1}#drGuess .acts button{min-height:46px;font-size:19px;padding:6px 10px}
+#where:not([data-step=end]) #waBox{display:grid;grid-template-columns:minmax(0,1fr) min(50vw,calc(100vh - 92px));gap:8px 14px;align-items:start}#where #waMap,#where[data-step=said] #waMap{width:100%;margin:0}#where #waView{height:clamp(130px,calc(100vh - 218px),240px)}#where[data-step=said] #waView{height:110px}#waAsk p{min-height:0;font-size:17px}#where .acts{position:static;background:none;padding:0}
+#views:is([data-step=look],[data-step=said],[data-step=wait]) #vwBox{display:grid;grid-template-columns:minmax(0,1fr) max(250px,calc((100vh - 116px)*.96));gap:10px 14px;align-items:start}#views .acts{position:static;background:none;padding:0}#views:not([data-step=said]) #vwAsk{align-items:start}#vwMap{max-width:calc(100vh - 92px)}#views[data-step=said] #vwAsk{grid-template-columns:minmax(0,130px);justify-content:start}#vwSaid{padding:8px 12px;font-size:17px;line-height:1.2}#vwSaid h3{font-size:21px}#vwSaid svg{width:46px;height:auto}
+}
+@media(max-height:500px) and (min-width:640px) and (max-width:859px){#closet{top:0;border-radius:0;background:linear-gradient(90deg,#e4ecf9 0,#e4ecf9e0 48%,#0000 64%)}#closet #racks{width:52vw}}

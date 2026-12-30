@@ -77,6 +77,10 @@ export class Rival extends Sim {
     const l = this.trail.at(-1); if (!l || Math.hypot(x - l.x, z - l.z) > 6) this.trail.push({ x, z });
   }
 }
+// No word for a few seconds: their phone may be asleep or out of signal. The link itself can take half a minute to give up
+export const HUSH = 4, word = (q, now) => (q.away ? 'away' : now - q.heard > HUSH ? 'quiet' : '');
+// A race that broke off without anyone leaving: a fresh invite with the same place and rules. Null when a friend left on purpose, or the invite never named a place
+export const again = q => (q?.place && !q.left && (q.step === 'bad' || q.step === 'end' && q.gone) ? { step: 'ask', far: !!q.far, mode: Object.hasOwn(MODES, q.mode) ? q.mode : 'first', place: placeOf(q.place), host: true } : null);
 export const secs = s => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return m ? `${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}` : `${n.toFixed(1)} s`; };
 // A phone that opens its messages app stops answering, and comes back. off: they told us they left the page. quiet: nothing gets through right now
 export const PATIENT = 45, SLOW = 20;   // seconds to wait at the road for someone who can't be reached, and before saying that connecting is taking long
