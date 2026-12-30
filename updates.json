@@ -19,6 +19,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T13:07:00Z",
+      "version": "0.124",
+      "title": "Tidier live races",
+      "done": [
+        "I'm ready and Race again stay at the bottom of the screen on a phone, so there's no scrolling to find them",
+        "Watch it back now shows the stops you agreed on as big blue flags"
+      ]
+    },
+    {
       "time": "2026-12-30T12:51:00Z",
       "version": "0.123",
       "title": "Best of three",

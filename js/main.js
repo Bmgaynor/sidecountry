@@ -705,7 +705,7 @@ function liveTick() {
 }
 // The race just run, from out over the valley at four times the speed: both lines, on one clock. Both tracks are only in this page
 function liveBack() {
-  const q = live; if (!liveBacked()) return; audio.start(); undress(); ghost = rival = pal = rec = null; show = null; const theirs = q.look || SECOND; sim = new raceback.Rewind(sim.t, { ...q.mine, look }, { ...q.you, look: theirs }, q.mineAt, q.theirAt, foe()); ghost = sim.twin; acc = 0; r.setGhost(null); r.load(sim); r.setGhost(ghost, theirs, true); r.setFlyZoom(Math.max(1, Math.min(2.4, sim.wide / 150))); fromAbove(true); lensLock = false;
+  const q = live; if (!liveBacked()) return; audio.start(); undress(); ghost = rival = pal = rec = null; show = null; const theirs = q.look || SECOND; sim = new raceback.Rewind(sim.t, { ...q.mine, look }, { ...q.you, look: theirs }, q.mineAt, q.theirAt, foe()); sim.stops = q.stops; ghost = sim.twin; acc = 0; r.setGhost(null); r.load(sim); r.setGhost(ghost, theirs, true); r.setFlyZoom(Math.max(1, Math.min(2.4, sim.wide / 150))); fromAbove(true); lensLock = false;
   $('watchText').replaceChildren(...['You', foe()].map((s, i) => { const b = made('span', s, i ? 'theirs' : 'mine'); b.prepend(made('i')); return b; })); setState('play'); $('watchStop').focus({ preventScroll: true });
 }
 const liveBacked = () => live?.step === 'end' && !live.iGo && raceback.offered(live.mineAt, live.theirAt, live.mine, live.you);

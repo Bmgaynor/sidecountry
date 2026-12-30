@@ -500,7 +500,10 @@ export class Renderer {
   // A race watched back: a ball where someone stood still, a yellow diamond where one went by, a dark block where a slide let go
   drawMoments(sim) {
     const G = this.notes = new T.Group(), ink = [0xd8432a, 0x2f62b8], shape = { stop: [T.SphereGeometry, 2.1, 12, 8], pass: [T.OctahedronGeometry, 2.8], slide: [T.BoxGeometry, 4, 4, 4] };
-    for (const e of sim.moments) { const k = shape[e.kind]; if (!k) continue; const m = new T.Mesh(new k[0](...k.slice(1)), new T.MeshBasicMaterial({ color: e.kind === 'pass' ? 0xf4c430 : e.kind === 'slide' ? 0x14202e : ink[e.side], fog: false })); m.position.set(e.x, this.t.height(e.x, e.z) + 2.2, e.z); m.userData.t = e.t; G.add(m); } this.scene.add(G);
+    for (const e of sim.moments) { const k = shape[e.kind]; if (!k) continue; const m = new T.Mesh(new k[0](...k.slice(1)), new T.MeshBasicMaterial({ color: e.kind === 'pass' ? 0xf4c430 : e.kind === 'slide' ? 0x14202e : ink[e.side], fog: false })); m.position.set(e.x, this.t.height(e.x, e.z) + 2.2, e.z); m.userData.t = e.t; G.add(m); }
+    // The stops you agreed on before the race (pact.js), big enough to see from out there
+    if (sim.stops?.length) { const pole = new T.BoxGeometry(0.7, 17, 0.7), flag = new T.BoxGeometry(7, 4.2, 0.5); pole.translate(0, 8, 0); flag.translate(3.6, 14.4, 0); const g = T.mergeGeometries([pole, flag]); pole.dispose(); flag.dispose(); for (const q of sim.stops) { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x2f62b8, fog: false })); m.position.set(q.x, this.t.height(q.x, q.z), q.z); m.userData.t = 0; G.add(m); } }
+    this.scene.add(G);
   }
   // Your whole line as a ribbon on the snow, for looking at from above. It is drawn as the skier gets there
   drawLine(pts, ink = 0xd8432a, tip = 0xf4c430, of = null) {
