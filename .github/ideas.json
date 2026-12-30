@@ -438,5 +438,15 @@
   "title": "Two doors on the start screen",
   "body": "The start screen has grown long on a phone: today's day, the brief, six ways to play, sixteen drills. Split it into two tabs, Ski a day and Practice, with Plan a line still in reach at the bottom of the first. The one drill worth doing next stays visible on both. Nothing is removed, links from elsewhere open the right tab, and a first-time player only sees the first one until they've finished a day.",
   "label": "idea"
+ },
+ {
+  "title": "What you keep leaving out of the talk",
+  "body": "The season log adds up what you tell Robin before a real day. After three talks it says what you tend to bring up, and which kind of thing you met out there that nobody had mentioned: the wind, the clock, your own line. One line of advice, and one drill that practices it. Only days that ended well enough to have a card count, and it says it is practice, not a measure of skill. Builds on js/tell.js, js/habits.js and js/misses.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Which track is this profile?",
+  "body": "A quick drill in Practice under Read the map. You get one elevation profile from a real run and three skin tracks on the topo map. Which one climbs like that? Then the game marks the flat bench, the steep step or the long traverse that gave it away. From lidar height only, with no slab, and no track may read as a safe one. Reading a profile against a map is how people check a plan before they leave home. Builds on js/setskin.js, js/whichview.js and js/tour.js.",
+  "label": "idea"
  }
 ]

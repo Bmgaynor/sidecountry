@@ -19,6 +19,29 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T01:49:00Z",
+      "version": "0.110",
+      "title": "Ski a day, or practice",
+      "done": [
+        "The start screen splits in two: Ski a day, and Practice for all the quick drills",
+        "The drill worth doing next shows on both",
+        "A first visit stays simple. The tabs turn up once you have a day or a drill behind you",
+        "How to play links straight to the drills"
+      ]
+    },
+    {
+      "time": "2026-12-30T01:48:00Z",
+      "version": "0.109",
+      "title": "Tell Robin what matters",
+      "done": [
+        "New on the plan map: once your way up and your line are drawn, tell Robin the three things that matter today",
+        "Seven true lines to pick from, about that morning and your own plan",
+        "Robin brings one of them back up on the climb, right where it counts",
+        "The end of the day shows which ones you met out there, and what nobody mentioned",
+        "It costs no time and no points"
+      ]
+    },
+    {
       "time": "2026-12-29T23:15:00Z",
       "version": "0.108",
       "title": "A shorter start screen",

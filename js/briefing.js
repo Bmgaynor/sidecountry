@@ -45,7 +45,7 @@ export function deal(runs, days, day, r = Math.random, skip = () => false) {
     if (!(q ||= spare)) return null; top[q.lead] = (top[q.lead] || 0) + 1; had.add(q.day); out.push(q);
   } return out;
 }
-const NAMES = { rain: 'the rain', snow: 'the new snow', due: 'the snow on its way', wind: 'the wind', temp: 'the warm night', storm: 'three days of snow', steep: 'the steep part', clock: 'the clock' }, list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`), up1 = s => s[0].toUpperCase() + s.slice(1);
+export const NAMES = { rain: 'the rain', snow: 'the new snow', due: 'the snow on its way', wind: 'the wind', temp: 'the warm night', storm: 'three days of snow', steep: 'the steep part', clock: 'the clock' }, list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`), up1 = s => s[0].toUpperCase() + s.slice(1);
 // `mine` is what you said, in order. A point for three that matter, with room for one that could go either way, and a point for the opener
 export function judge(q, mine) {
   const of = k => q.lines.find(v => v.key === k), hit = q.want.filter(k => mine.includes(k)), left = q.want.filter(k => !mine.includes(k)), over = mine.filter(k => of(k).say === 'no'), full = !over.length && hit.length >= SAY - 1, led = q.opens.includes(mine[0]), points = (full ? 1 : 0) + (led ? 1 : 0), first = NAMES[q.lead], why = of(q.lead).why;

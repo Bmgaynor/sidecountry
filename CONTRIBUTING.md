@@ -49,6 +49,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/howlong.js` | Guessing how long the climb will take |
 | `js/trail.js`, `js/oldtrack.js` | Breaking trail, swapping leads, and the old skin track somebody left |
 | `js/packing.js` | What goes in the pack, what it weighs and what leaving it costs |
+| `js/tell.js` | What you tell Robin before you go, and what nobody mentioned |
 | `js/word.js` | The note you leave at home |
 | `js/days.js` | Turns a past day into a morning brief |
 | `map/`, `js/atlas.js`, `js/runs.js` | The big map, the 3D mountains, ratings and the aspect dial |

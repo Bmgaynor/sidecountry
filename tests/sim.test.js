@@ -1345,3 +1345,21 @@ test('planning for a friend: every run asks for a better plan than the lazy one,
   assert.equal(M.longest([{ x: 0, z: 0 }, { x: 0, z: 1000 }], []), 1000); assert.ok(Math.abs(M.longest([{ x: 0, z: 0 }, { x: 0, z: 1000 }], [{ x: 10, z: 400 }]) - 600) < 8);
   const lone = slope('licht-s', '2026-04-25'); assert.ok(lone.hour && F.kinds(lone).join() === 'skins', 'on a corn day the hour is set, so nobody asks for an earlier start');
 });
+test('a morning talk of your own: true lines about the day and the plan, one that comes back on the climb, and what nobody mentioned', async () => {
+  const T = await import('../js/tell.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), raw = p => { const b = readFileSync(new URL('../data/lines/' + p, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, days = load('snotel-791.json').days, nws = load('nws-stevens.json').days, o = load('obs-stevens.json'), obs = o.days || o, runs = load('map/runs.json').runs, lines = load('lines.json'), list = playable(days, '2026-12-29'), came = {}, heard = {};
+  for (const [n, l] of lines.entries()) for (let i = n; i < list.length; i += 23) {
+    const day = list[i], b = read(days, day, 0, nws[day], obs[day]), make = q => new RealTerrain(l, new Uint16Array(raw(l.id + '.u16')), q, raw(l.id + '.trees')), t = make(b), c = new Climb(t, analyseUp(t, suggest(t))), pts = [{ x: 0, z: 22 }, { x: 0, z: t.length }], run = { ...runs[l.id], walk: l.walk || 0 }, p = { up: c.up, down: analyse(t, pts), day: outing(c), turn: 0 }, all = T.talk(t, run, p), key = v => v.key, yes = all.filter(v => v.say === 'yes'), no = all.filter(v => v.say === 'no');
+    assert.ok(all.length >= 5 && all.length <= T.SHOWN); assert.equal(new Set(all.map(key)).size, all.length); assert.ok(no.length >= 1, `${day} ${l.id}`); assert.ok(all.every(v => T.NAMES[v.key])); assert.deepEqual(T.talk(t, run, p), all);
+    // How the day turned out and where the slab is change nothing
+    const u = make({ ...b, k: 9, reveal: { ...b.reveal, level: 4, missed: 'more', fell: 40 } }); assert.deepEqual(T.talk(u, run, p), all); assert.equal(all.some(v => v.key === 'up'), c.up.exposed >= T.MET); assert.equal(all.some(v => v.key === 'wind') && b.windBy === 'guess', false);
+    const trail = Array.from({ length: Math.floor((t.length - 22) / 6) }, (_, k) => ({ x: 0, z: 22 + k * 6 })), d = { walked: c.S, trail, met: c.ev, day: p.day, passed: null }, got = T.met(t, d), words = [T.reply(all, all.slice(0, 3).map(key))];
+    for (const said of [yes.map(key).slice(0, 3), no.map(key).slice(0, 2), all.map(key).slice(0, 3)]) { if (!said.length) continue;
+      const at = c.ev.map(e => [e.at, e.text]), h = c.hourAt(9), v = T.bring(all, said, c); if (v) { assert.ok(said.includes(v.key) && v.at > 0 && v.at < c.last); came[v.key] = 1; words.push(v.text(c)); } assert.deepEqual(c.ev.map(e => [e.at, e.text]), at); assert.equal(c.hourAt(9), h);
+      for (const good of [true, false, null]) { const e = T.card(t, { lines: all, said }, d, 'road', good); words.push(e.title, e.text, ...e.rows.map(r => r.head + r.text)); assert.equal(e.rows.filter(r => r.mark !== 'missed').length, said.length); assert.notEqual(e.good, false); if (good === false) assert.notEqual(e.good, true); heard[e.title] = 1; }
+      const miss = T.card(t, { lines: all, said }, d, 'road').rows.filter(r => r.mark === 'missed').map(key); assert.ok(miss.length <= 2 && miss.every(k => !said.includes(k) && yes.some(v => v.key === k)));
+      for (const how of ['caught', 'buried', 'home']) assert.equal(T.card(t, { lines: all, said }, d, how), null);
+    }
+    assert.doesNotMatch([...all.map(v => v.text), ...words].join(' '), /\bsafe|NaN|undefined|null|slab/); if (no.length) assert.equal(T.bring(all, no.map(key), c), null); assert.doesNotMatch(words.slice(1).join(' '), /\b(north|south|east|west)/, 'the field note asks which side the wind loaded'); assert.equal(typeof got, 'object');
+  }
+  for (const k of ['up', 'clock', 'down']) assert.ok(came[k], `${k} comes back up`); assert.ok(Object.keys(heard).length >= 4, Object.keys(heard).join()); assert.deepEqual(T.tick(T.tick(['a', 'b', 'c'], 'd'), 'a'), ['b', 'c']); assert.equal(T.card(null, null, null, 'road'), null);
+});

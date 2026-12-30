@@ -20,6 +20,7 @@ import * as bearing from './bearing.js';
 import * as refix from './refix.js';
 import * as cursor from './cursor.js';
 import * as packing from './packing.js';
+import * as tell from './tell.js';
 import * as friend from './friend.js';
 import { head as faceOf } from './carpark.js';
 import { STOP, TITLE, afterText, best, match, worth } from './standin.js';
@@ -59,14 +60,14 @@ export class PlanMap {
     $('trkUse').onclick = () => { const p = this.parts && wayDown(this.parts, this.t); if (p) { this.pts = p; this.pick = null; this.setMode('draw'); } };
     $('pastGo').onclick = () => { this.past.on = true; this.pick = null; this.setMode(this.past.climb && this.past.how !== 'buried' ? 'up' : 'draw'); };
     $('mPit').onclick = () => { if (this.you) this.openPit(); else this.openSite(); }; $('siteGo').onclick = () => this.openPit(this.site.at); $('siteTop').onclick = () => this.openPit(); $('siteNo').onclick = () => this.closeSite(); $('siteBack').onclick = () => { this.site = { want: null, at: null, miss: 0 }; this.draw(); }; $('siteHint').onclick = () => this.siteHint(); $('pitTap').onclick = () => this.tapPit(); $('pitDone').onclick = () => this.closePit();
-    $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('mFor').onclick = $('frChange').onclick = () => this.openFriend(); $('frKeep').onclick = () => { this.friend = this.asking; this.closeFriend(); }; $('frNext').onclick = () => { const all = friend.kinds(this.t); this.showFriend(all[(all.indexOf(this.asking.kind) + 1) % all.length]); $('frNext').focus({ preventScroll: true }); }; $('frNo').onclick = () => { this.friend = null; this.closeFriend(); }; $('packGo').onclick = () => this.openPack(); $('packKeep').onclick = () => { this.bag = this.packing; this.closePack(); }; $('packNo').onclick = () => { this.bag = null; this.closePack(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
+    $('wSlack').append(...SLACKS.map(([h, n]) => new Option(n, h))); $('wSlack').onchange = e => { this.slack = +e.target.value; this.showWord(); }; $('mFor').onclick = $('frChange').onclick = () => this.openFriend(); $('frKeep').onclick = () => { this.friend = this.asking; this.closeFriend(); }; $('frNext').onclick = () => { const all = friend.kinds(this.t); this.showFriend(all[(all.indexOf(this.asking.kind) + 1) % all.length]); $('frNext').focus({ preventScroll: true }); }; $('frNo').onclick = () => { this.friend = null; this.closeFriend(); }; $('tellGo').onclick = () => this.openTell(); $('tellKeep').onclick = () => { this.told = this.telling.said; this.closeTell(); }; $('tellNo').onclick = () => { this.told = null; this.closeTell(); }; $('packGo').onclick = () => this.openPack(); $('packKeep').onclick = () => { this.bag = this.packing; this.closePack(); }; $('packNo').onclick = () => { this.bag = null; this.closePack(); }; $('wordGo').onclick = () => this.openWord(); $('wordKeep').onclick = () => { this.note = this.noting; this.closeWord(); }; $('wordNo').onclick = () => { this.note = null; this.closeWord(); };
     $('mActs').addEventListener('scroll', () => this.fade(), { passive: true });
     new ResizeObserver(() => { if (this.t && this.base.clientWidth && Math.abs(this.base.clientWidth - this.w) > 4) { this.paint(); if (this.tint?.q) this.aimTint(); if (this.stop?.lay && this.stop.q) this.aimLay(); } }).observe($('mapBox'));
   }
   // you: { x, z, heading, trail } when opened in the middle of a run
   open(t, you, past = null, blind = false) {
     this.blind = !!you && blind;
-    if (this.t !== t) { if (this.seed !== t.seed) { this.guess = null; this.leave = SET_OFF; this.turn = 0; this.note = null; this.bag = null; this.friend = this.friends = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
+    if (this.t !== t) { if (this.seed !== t.seed) { this.guess = null; this.leave = SET_OFF; this.turn = 0; this.note = null; this.bag = this.told = null; this.friend = this.friends = null; { const old = this.recall?.(t); this.pts = old?.pts || [{ ...GATE }]; this.alt = old?.alt || [{ ...GATE }]; this.meets = old?.meets || []; this.ups = t.real ? old?.ups || [upStart(t)] : []; } } this.t = t; this.seed = t.seed; }
     this.site = this.stop = this.what = this.fix = null; this.endTint(); this.dropCursor(); this.you = you; this.setPast(past); this.setTrack(this.track); this.pick = you && !blind ? spot(t, you.x, you.z) : null; this.idea = null; this.climbing = null; this.setMode('look'); $('choice').hidden = true;
     const f = t.forecast(); $('mapWind').textContent = `Wind from the ${f.windFrom}. Expect slab on ${f.faces}-facing slopes, 30° to 50°.${t.corn ? ` You drop in at ${clock(t.hour)}. East softens first, then south, then west.` : ''}${t.old ? ` ${weekday(t.old.day)}'s wind left some on ${compass(t.old.windFrom + 180)}-facing slopes too.` : ''}`;
     $('north').style.transform = `rotate(${180 - t.azimuth}deg)`;
@@ -141,7 +142,7 @@ export class PlanMap {
   aimTint() { const { q } = this.tint, box = $('mapBox'); box.scrollLeft = (q.left + this.t.half) * this.k; box.scrollTop = Math.max(0, (q.from + q.to) / 2 * this.k - (box.clientHeight - this.lip) / 2); }
   get lip() { return innerWidth < 860 && !(innerHeight <= 500 && innerWidth > innerHeight) ? 18 : 0; }   // on a phone the panel's round corners sit over the foot of the map
   // A cursor for the arrow keys and a controller. Enter or A taps, and Backspace takes the last point back
-  get canCursor() { return !!this.t && !!this.k && !this.tint && !this.what && !this.climbing && !this.hole && !this.noting && !this.packing && !this.asking; }
+  get canCursor() { return !!this.t && !!this.k && !this.tint && !this.what && !this.climbing && !this.hole && !this.noting && !this.packing && !this.telling && !this.asking; }
   // The points in hand, and which way they go: down the map or up it
   get hand() { const s = this.stop; return s ? s.lay ? { pts: s.pts, way: -1 } : s.trio && s.ask && !s.says ? { pts: s.pts, way: 1 } : null : this.you || this.site || this.idea ? null : this.mode === 'up' ? { pts: this.ups, way: -1 } : this.mode === 'draw' || this.mode === 'alt' ? { pts: this.drawing, way: 1 } : null; }
   wireCursor(e) {
@@ -276,6 +277,19 @@ export class PlanMap {
     for (const b of $('packList').children) b.setAttribute('aria-checked', bag.includes(b.dataset.thing)); $('packSay').textContent = packing.weightText(bag, this.upSaid.hours - (this.t.meta.walk || 0) * 1.609 / 4);
   }
   closePack() { this.packing = null; $('pack').hidden = true; this.panel(); $('packGo').focus({ preventScroll: true }); }
+  // Tell Robin what matters today: up to three lines, true this morning and about this plan. Said once for the visit, and it changes nothing about the climb
+  get canTell() { return !this.friend && !!this.partner?.() && !!this.run?.() && !this.noSkin?.() && !this.covered && this.upDone && this.pts.length > 1 && analyse(this.t, this.pts).complete; }
+  talkNow(day) { return tell.talk(this.t, this.run(), { up: this.upSaid, down: analyse(this.t, this.pts), day, turn: this.turn }); }
+  openTell() {
+    const all = this.talkNow(this.day), said = (this.told || []).filter(k => all.some(l => l.key === k)); this.telling = { all, said }; $('tellNo').textContent = this.told ? 'Take it back' : 'Not today';
+    $('tellList').replaceChildren(...all.map(l => { const b = document.createElement('button'), i = document.createElement('i'); b.type = 'button'; b.dataset.k = l.key; b.append(i, l.text); b.onclick = () => { this.telling.said = tell.tick(this.telling.said, l.key); this.showTell(); }; return b; })); $('tell').hidden = false; this.showTell(); $('tell').scrollTop = 0; $('tellList').firstElementChild.focus({ preventScroll: true });
+  }
+  showTell() {
+    const said = this.telling.said, full = said.length >= tell.MOST; for (const b of $('tellList').children) { const i = said.indexOf(b.dataset.k); b.setAttribute('aria-pressed', i >= 0); b.setAttribute('aria-disabled', full && i < 0); b.firstChild.textContent = i < 0 ? '' : i + 1; }
+    $('tellKeep').disabled = !said.length; $('tellSay').textContent = full ? "That's three. Tap one again to swap it." : said.length ? `${said.length} of ${tell.MOST}. Fewer is fine, if that's all there is.` : 'Tap up to three. Start with the big one.';
+  }
+  closeTell() { this.telling = null; $('tell').hidden = true; this.panel(); $('tellGo').focus({ preventScroll: true }); }
+  tellPanel(on) { $('tellGo').hidden = !on; $('tellSaid').hidden = !on || !this.told; if (!on) return; const all = this.told && this.talkNow(this.day), n = all ? this.told.filter(k => all.some(l => l.key === k)).length : 0; if (!n) $('tellSaid').hidden = true; $('tellGo').textContent = n ? 'Change what you told Robin' : 'Tell Robin what matters today'; if (n) $('tellSaid').textContent = `Robin: "${tell.reply(all, this.told)}"`; }
   // Plan for someone else: a card about them first, then their needs stay beside the map with what the plan says now. For this visit only
   openFriend() { this.showFriend(this.friend?.kind || friend.first(this.t)); $('frNo').textContent = this.friend ? `Leave ${this.friend.name} at home` : 'Not today'; $('friend').hidden = false; $('friend').scrollTop = 0; $('frKeep').focus({ preventScroll: true }); }
   showFriend(kind) {
@@ -515,7 +529,7 @@ export class PlanMap {
   // Robin's line beside yours, until you have settled on one
   ask(line) { this.setMode('look'); this.idea = line; this.pick = null; this.draw(); }
   get upDone() { return this.t?.real && reached(this.ups); }
-  newClimb() { if (this.skin === null) this.laySkin(); const c = new Climb(this.t, analyseUp(this.t, this.ups, this.legs, this.snow), 1, this.leave); this.shoulder(c, true); c.turnBy(this.turn); if (this.skin) c.up.skin = { pts: this.skin, exposed: this.skinUp.exposed }; return (this.lastClimb = c); }
+  newClimb() { if (this.skin === null) this.laySkin(); const c = new Climb(this.t, analyseUp(this.t, this.ups, this.legs, this.snow), 1, this.leave); this.shoulder(c, true); c.turnBy(this.turn); if (this.told && this.canTell) { const all = this.talkNow(outing(c)), said = this.told.filter(k => all.some(l => l.key === k)); c.told = { lines: all, said }; c.recall = tell.bring(all, said, c); } if (this.skin) c.up.skin = { pts: this.skin, exposed: this.skinUp.exposed }; return (this.lastClimb = c); }
   // Guess the climb first, if you asked for it in the settings. Until you have, every time that depends on the climb stays covered
   get covered() { return !!this.guessing && !!this.t?.real && !this.you && this.guess?.seed !== this.seed; }
   longPanel() {
@@ -528,13 +542,14 @@ export class PlanMap {
   times(on) {
     $('times').hidden = !on; if (!on) return; this.longPanel(); const both = this.pts.length > 1 && analyse(this.t, this.pts).complete, c = this.shoulder(new Climb(this.t, this.upSaid, 1, this.leave)), o = this.day = outing(c), fixed = !!this.t.hour, v = planSay(o, this.turn, fixed), fits = TURNS.filter(h => h > c.from), key = fits.join();
     $('leaveBox').hidden = fixed; $('tLeave').value = this.leave; if ($('tTurn').dataset.key !== key) { $('tTurn').dataset.key = key; $('tTurn').replaceChildren(new Option('No set time', 0), ...fits.map(h => new Option(clock(h), h))); } $('tTurn').value = fits.includes(this.turn) ? this.turn : 0; if (!fits.includes(this.turn)) this.turn = 0; $('timeSay').textContent = v.text; $('timeSay').dataset.bad = v.bad; $('timeSay').hidden = this.covered;
-    $('packGo').hidden = this.covered || !!this.noSkin?.(); $('packGo').textContent = this.bag ? `Packed: ${+packing.pounds(this.bag).toFixed(2)} lb` : 'Pack for the day';
+    $('packGo').hidden = this.covered || !!this.noSkin?.(); $('packGo').textContent = this.bag ? `Packed: ${+packing.pounds(this.bag).toFixed(2)} lb` : 'Pack for the day'; this.tellPanel(this.canTell);
     const n = this.note, ok = both && sameplan(n, this.t, o, this.pts, this.backup); $('wordGo').hidden = !both || this.covered; $('wordGo').dataset.old = !!n && !ok; $('wordGo').textContent = !n ? 'Leave word at home' : ok ? `Word left: worry after ${clock(n.by)}` : 'Your plan changed. Update the note';
   }
   // Walk the track on the map, in fast time. Stops where there is something to decide. `hike` can be a climb already under way
   climb(done, hike = this.newClimb()) {
     const S = hike.S, me = hike.skiers[0], sec = Math.min(14, 5 + S.length * 0.03), here = () => S[Math.floor(me.i)]; let last = 0, asked = null; if (hike.leads) hike.leads.auto = true; const day = outing(hike), c = this.climbing = { pos: here() }; this.pick = null; this.setMode('look'); $('spot').textContent = '';
-    const show = () => { c.pos = here(); const box = $('mapBox'); $('spot').textContent = `${hike.time}, ${Math.round(c.pos.ft).toLocaleString()} ft. ${leftText(day, hike.hour)}.`; this.draw(); return box; }, finish = () => { this.climbing = null; $('choice').hidden = true; done(hike.over, hike.result); };
+    const back = hike.recall; let heard = '';
+    const show = () => { c.pos = here(); const box = $('mapBox'); if (back && !heard && hike.fate == null && me.i >= back.at) heard = ` Robin: "${back.text(hike)}"`; $('spot').textContent = `${hike.time}, ${Math.round(c.pos.ft).toLocaleString()} ft. ${leftText(day, hike.hour)}.${heard && hike.fate == null && me.i < back.at + hike.last * 0.25 ? heard : ''}`; this.draw(); return box; }, finish = () => { this.climbing = null; $('choice').hidden = true; done(hike.over, hike.result); };
     const ask = e => { asked = e; $('choice').hidden = false; $('choiceText').textContent = e.text; $('choice').querySelector('small')?.toggleAttribute('hidden', !!e.clock); $('goOn').textContent = e.cross ? 'Cross it' : 'Keep going'; $('goOn').onclick = () => { $('choice').hidden = true; hike.answer(true); if (hike.fate != null) { hike.walk(Infinity, 0, true); show(); finish(); } }; $('goBack').onclick = () => { hike.answer(false); finish(); }; $('goBack').focus({ preventScroll: true }); };
     const step = now => {
       if (this.climbing !== c) return; const dt = Math.min(0.1, (now - (last || now)) / 1000) * (window.__fast || 1); last = now;
