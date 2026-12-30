@@ -10,6 +10,7 @@ import { Scope, tree } from './scope.js';
 import { EYE, NAMES as SHAPES, SIZE, WIDE } from './whichview.js';
 import { NAMES as THINGS, SIZE as SPAN } from './radio.js';
 import { LETTERS, NAMES as BITS, SIZE as SQUARE } from './whichtrack.js';
+import { PARTS } from './sketch.js';
 const NAMES = { ...SHAPES, ...THINGS }, CELL = 5, FAR = 25, OUT = 450, INK = '#14202e', ROPE = '#f4c430', SUN = [-0.62, 0.58, 0.53], TREES = 14000, R = 560, HIGH = 0.95, TURN = Math.PI * 2;
 // Grid lines: close together on the survey, wide apart past its edge
 const lines = (lo, hi) => { const a = []; for (let v = lo - OUT; v < lo; v += FAR) a.push(v); for (let v = lo; v < hi; v += CELL) a.push(v); for (let v = hi; v <= hi + OUT; v += FAR) a.push(v); return a; };
@@ -174,4 +175,27 @@ export function drawClimb(c, q, pick = null) {
   if (pick != null) { path(a.S.slice(a.tell.from, a.tell.to + 1), true); g.fillStyle = ROPE; g.fill(); } path(a.S); g.strokeStyle = pick == null ? INK : TINTS[q.right]; g.lineWidth = 4; g.stroke();
   if (b) { path(b.S); g.setLineDash([7, 7]); g.strokeStyle = TINTS[pick]; g.lineWidth = 3; g.stroke(); g.setLineDash([]); }
   if (pick != null) { const p = a.S[Math.round((a.tell.from + a.tell.to) / 2)], s = BITS[a.tell.kind]; g.font = '800 19px "Barlow Condensed",sans-serif'; const half = g.measureText(s).width / 2 + 5; const x = clamp(X(p.d), L + half, w - 14 - half), roof = Math.min(...[a, b].flatMap(v => (v ? v.S.filter(e => Math.abs(X(e.d) - x) < half + 4).map(e => Y(e.h)) : []))); word(g, s, x, roof < 36 ? h - B - 9 : 24, 19); }
+}
+
+// For "Sketch the profile" (sketch.js): one way up on the map with a dot at every line of the chart, and the chart to draw on. `v` is null until the answer is in
+const BOX = { l: 48, r: 16, t: 14, b: 26 }, partX = (w, i) => BOX.l + i / PARTS * (w - BOX.l - BOX.r), partY = (h, q, m) => h - BOX.b - m / q.gain * (h - BOX.b - BOX.t);
+export const plotAt = (c, q, i, m) => [partX(c.clientWidth, i), partY(c.clientHeight, q, m)], plotPart = (c, x) => (x - BOX.l) / (c.clientWidth - BOX.l - BOX.r) * PARTS, plotHeight = (c, q, y) => (c.clientHeight - BOX.b - y) / (c.clientHeight - BOX.b - BOX.t) * q.gain;
+const MINE = '#c8321f', REAL = '#1a57b8';
+function pin(g, x, y, r, s, fill) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = r * 0.2; g.stroke(); g.font = `800 ${r * 1.5}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(s, x, y + r * 0.52); }
+export function drawSketch(c, t, q, v = null) {
+  const w = c.clientWidth || 340, d = Math.min(devicePixelRatio || 1, 2), k = w / SQUARE, g = c.getContext('2d'), o = q.patch, X = p => (p.x - o.x) * k, Z = p => (p.z - o.z) * k, s = clamp(w / 420, 0.85, 1.15); c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0);
+  const near = [...q.S.filter((_, i) => i % 4 === 0), ...q.dots]; heights(g, topo(g, t, o, SQUARE, w), w, w * 0.12, (u, y) => near.every(p => Math.hypot(X(p) - u, Z(p) - y) > 30)); g.lineCap = g.lineJoin = 'round';
+  const line = (S, col, l) => { g.beginPath(); S.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p), Z(p))); g.strokeStyle = col; g.lineWidth = l * s; g.stroke(); }, S = q.S, e = S.at(-1), b = S.at(-5), turn = Math.atan2(Z(e) - Z(b), X(e) - X(b));
+  if (v && !v.spotOn) { const cut = S.filter(p => p.d >= q.len * v.worst / PARTS - 3 && p.d <= q.len * (v.worst + 1) / PARTS + 3); line(cut, INK, 22); line(cut, ROPE, 18); } line(S, '#fff', 8); line(S, REAL, 4.5);
+  g.save(); g.translate(X(e), Z(e)); g.rotate(turn); g.beginPath(); g.moveTo(13 * s, 0); g.lineTo(-5 * s, -9 * s); g.lineTo(-5 * s, 9 * s); g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = 5 * s; g.stroke(); g.fillStyle = REAL; g.fill(); g.restore();
+  g.beginPath(); g.arc(X(S[0]), Z(S[0]), 7 * s, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = REAL; g.lineWidth = 4 * s; g.stroke(); q.dots.forEach((p, i) => pin(g, X(p), Z(p), 9.5 * s, i + 1, REAL)); word(g, 'Start', X(S[0]), Z(S[0]) + 26 * s, 18 * s);
+}
+export function drawPlot(c, q, mine, v = null) {
+  const w = c.clientWidth || 340, h = c.clientHeight || 190, d = Math.min(devicePixelRatio || 1, 2), g = c.getContext('2d'), X = i => partX(w, i), Y = m => partY(h, q, m); c.width = Math.round(w * d); c.height = Math.round(h * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineJoin = g.lineCap = 'round'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  if (v && !v.spotOn) { g.fillStyle = '#f4c43066'; g.fillRect(X(v.worst), 0, X(v.worst + 1) - X(v.worst), h - BOX.b); }
+  if (v) { g.beginPath(); q.S.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p.d / q.len * PARTS), Y(p.h))); g.strokeStyle = REAL; g.lineWidth = 4; const real = new Path2D(); q.S.forEach((p, i) => real[i ? 'lineTo' : 'moveTo'](X(p.d / q.len * PARTS), Y(p.h))); real.lineTo(X(PARTS), Y(0)); real.lineTo(X(0), Y(0)); g.fillStyle = '#c9d9f3aa'; g.fill(real); g.stroke(); }
+  g.font = '600 15px "Barlow Condensed",sans-serif'; g.fillStyle = INK; for (let n = 0; n * 40 / FT <= q.gain; n++) { const y = Y(n * 40 / FT), big = n % 5 === 0; g.beginPath(); g.moveTo(X(0), y); g.lineTo(X(PARTS), y); g.strokeStyle = '#4b3c33'; g.globalAlpha = big ? 0.55 : 0.25; g.lineWidth = big ? 1.4 : 1; g.stroke(); g.globalAlpha = 1; g.textAlign = 'right'; if (n % 2 === 0) g.fillText(n ? `+${n * 40} ft` : 'Start', BOX.l - 7, y + 5); }
+  for (let i = 1; i < PARTS; i++) { g.beginPath(); g.moveTo(X(i), Y(q.gain)); g.lineTo(X(i), Y(0)); g.strokeStyle = REAL; g.globalAlpha = 0.25; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1; pin(g, X(i), h - 11, 9, i, REAL); }
+  g.beginPath(); mine.forEach((m, i) => g[i ? 'lineTo' : 'moveTo'](X(i), Y(m))); if (v) g.setLineDash([7, 7]); g.strokeStyle = MINE; g.lineWidth = v ? 3 : 4; g.stroke(); g.setLineDash([]);
+  if (!v) mine.forEach((m, i) => { const fix = i === 0 || i === PARTS; g.beginPath(); g.arc(X(i), Y(m), fix ? 5 : 9, 0, 7); g.fillStyle = fix ? INK : MINE; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); });
 }

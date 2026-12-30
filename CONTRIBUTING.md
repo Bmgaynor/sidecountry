@@ -61,6 +61,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/steep.js` | The drill on judging slope angle by eye |
 | `js/whichview.js`, `js/whereami.js` | The two drills on matching a map to a view, with pictures from `js/vista.js` |
 | `js/whichtrack.js` | The drill on matching a climb's profile to a track on the map |
+| `js/sketch.js` | The drill on drawing a climb's profile from the map |
+| `js/winter.js` | One winter on one page, to pick a morning from |
 | `js/leftout.js` | What you keep leaving out of the talk with Robin, in the season log |
 | `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |
 | `js/lookback.js` | Looking back up at your tracks from the bottom |

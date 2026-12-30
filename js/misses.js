@@ -47,6 +47,7 @@ export const DRILLS = {
   heads: { name: 'Count heads', of: ['sit', 'rush'], missed: { sit: v => !!v.sit, rush: v => !!v.rush } },
   views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
   climbs: { name: 'Which track is this profile?', of: ['climb'], missed: { climb: v => !v.good } },
+  sketch: { name: 'Sketch the profile', of: ['climb'], missed: { climb: v => v.points < 2 } },
   where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },
 };
 // What one answer missed, from what the drill's own judge said about it

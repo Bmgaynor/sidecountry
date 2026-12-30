@@ -458,5 +458,15 @@
   "title": "Sketch the profile",
   "body": "The other way round from Which track is this profile? One track on the topo map and an empty chart. Drag the line up and down to draw how the climb goes, then see the real one behind yours and the stretch you got most wrong. The end of the climb is given, so it is about where it is steep and where it is flat. From lidar height only, with no slab, and no words may call a track safe. Works with a finger, a mouse or arrow keys. Builds on js/whichtrack.js.",
   "label": "idea"
+ },
+ {
+  "title": "Which day left the weak layer?",
+  "body": "A quick drill on the ten days before. Five real mornings, each with its ten-day chart and no words on it. Tap the day or the spell that most likely left something bad in the snow: rain then a freeze, a long cold spell, or a big dump. Then the game's own reading lights up, with how much snow has landed on it since. Mornings where nothing stands out turn up too, and saying so is the right answer. From station readings up to that midnight only, always called a guess, and a quiet chart never reads as safe. Builds on js/tendays.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Two winters side by side",
+  "body": "On the winter page, lay one winter over the other: the second as a dotted line behind the first, on the same dates. See which one started late, which one had the big March storm, and how the depth compared on the morning you're looking at. Past winters only, the same readings as now, and nothing about how a day turned out. Builds on js/winter.js.",
+  "label": "idea"
  }
 ]

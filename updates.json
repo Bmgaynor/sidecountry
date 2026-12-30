@@ -19,6 +19,28 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T05:19:00Z",
+      "version": "0.115",
+      "title": "Sketch the profile",
+      "done": [
+        "New quick drill: one track on a real piece of the topo map, and an empty chart. Drag seven dots to draw how the climb goes",
+        "Count the lines between two dots on the map: each one is 40 ft up",
+        "Then the real climb shows up behind yours, with the stretch you got most wrong marked on the map too",
+        "Works with a finger, a mouse, arrow keys or a controller. It's in the mixed bag and the season log as well"
+      ]
+    },
+    {
+      "time": "2026-12-30T05:18:00Z",
+      "version": "0.114",
+      "title": "One winter on one page",
+      "done": [
+        "New in the morning brief: See the whole winter. Snow depth, every storm, rain, thaws, likely corn days and your own days in one picture",
+        "Slide along it and read what was known each morning, then take the one you like",
+        "Buttons jump to the next storm, the next corn day or the next day in your log",
+        "It never says how a day turned out, and the estimate stays covered if you call the danger yourself"
+      ]
+    },
+    {
       "time": "2026-12-30T03:40:00Z",
       "version": "0.113",
       "title": "A shorter season log",
