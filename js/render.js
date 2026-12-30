@@ -484,10 +484,11 @@ export class Renderer {
       const tall = new T.BoxGeometry(0.13, 5.6, 0.13), flag = new T.BoxGeometry(1.5, 0.85, 0.06); tall.translate(0, 2.7, 0); flag.translate(0.8, 5, 0); const sign = T.mergeGeometries([tall, flag]), G = this.meetFlags = new T.Group(); tall.dispose(); flag.dispose();
       for (const q of sim.meets.list) { const f = new T.Mesh(sign, new T.MeshBasicMaterial({ color: 0x2f62b8 })); f.position.set(q.x, this.t.height(q.x, q.z), q.z); G.add(f); } this.scene.add(G);
     }
-    if (this.line) { this.scene.remove(this.line, this.pin); this.line.geometry.dispose(); this.pin?.geometry.dispose(); this.line = this.pin = null; }
+    for (const q of this.lines || []) { this.scene.remove(q.line, q.pin); q.line.geometry.dispose(); q.pin.geometry.dispose(); } this.lines = [];
+    if (this.notes) { this.scene.remove(this.notes); disposeGroup(this.notes); this.notes = null; }
     this.skis.forEach(k => { k.visible = !sim.sled; }); this.thighs.forEach(k => { k.visible = !sim.sled; }); if (this.sledMesh) this.sledMesh.removeFromParent(); if (sim.sled) { this.leanG.add(this.makeSled()); this.camYaw = Math.PI; this.climbY = null; }
     this.skis.forEach(k => { k.position.set(k.position.x, 0, 0); k.rotation.y = 0; }); this.body.rotation.x = 0; this.thighs.forEach(k => { k.rotation.x = -0.35; }); this.body.visible = this.blob.visible = true; this.crack(null);
-    if (sim.replay) this.drawLine(sim.run.pts);
+    if (sim.replay) { this.drawLine(sim.run.pts, 0xd8432a, sim.twin ? 0xd8432a : 0xf4c430); if (sim.twin) { this.drawLine(sim.twin.run.pts, 0x2f62b8, 0x2f62b8, sim.twin); this.drawMoments(sim); } }
     this.stream(true);
   }
   // Two skis, a tunnel, a nose and a seat, in one draw
@@ -496,14 +497,19 @@ export class Renderer {
     const D = 0x20242e, Y = 0xf4c430; const g = T.mergeGeometries([B(0.5, 0.26, 2, D, 0, 0.18, -0.55), B(0.46, 0.2, 1.15, 0x39404f, 0, 0.62, -0.45, 0.06), B(0.7, 0.36, 1, Y, 0, 0.5, 0.72, 0.16), B(0.56, 0.24, 0.5, Y, 0, 0.72, 0.42, 0.45), B(0.5, 0.3, 0.05, 0x9fc3e8, 0, 0.98, 0.42, -0.5), B(0.84, 0.05, 0.05, D, 0, 1.02, 0.14), B(0.16, 0.05, 1.15, 0xd8432a, -0.48, 0.06, 1.05), B(0.16, 0.05, 1.15, 0xd8432a, 0.48, 0.06, 1.05), B(0.05, 0.4, 0.05, D, -0.44, 0.26, 0.95), B(0.05, 0.4, 0.05, D, 0.44, 0.26, 0.95), B(0.34, 0.1, 0.06, 0xf5f1e6, 0, 0.62, 1.24), B(0.4, 0.1, 0.3, 0xd8432a, 0, 0.5, -1.5)]); g.computeVertexNormals();
     this.legs = null; return (this.sledMesh = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   }
+  // A race watched back: a ball where someone stood still, a yellow diamond where one went by, a dark block where a slide let go
+  drawMoments(sim) {
+    const G = this.notes = new T.Group(), ink = [0xd8432a, 0x2f62b8], shape = { stop: [T.SphereGeometry, 2.1, 12, 8], pass: [T.OctahedronGeometry, 2.8], slide: [T.BoxGeometry, 4, 4, 4] };
+    for (const e of sim.moments) { const k = shape[e.kind]; if (!k) continue; const m = new T.Mesh(new k[0](...k.slice(1)), new T.MeshBasicMaterial({ color: e.kind === 'pass' ? 0xf4c430 : e.kind === 'slide' ? 0x14202e : ink[e.side], fog: false })); m.position.set(e.x, this.t.height(e.x, e.z) + 2.2, e.z); m.userData.t = e.t; G.add(m); } this.scene.add(G);
+  }
   // Your whole line as a ribbon on the snow, for looking at from above. It is drawn as the skier gets there
-  drawLine(pts) {
+  drawLine(pts, ink = 0xd8432a, tip = 0xf4c430, of = null) {
     const t = this.t, P = [], q = []; pts.forEach((p, i) => { const n = pts[i + 1]; if (!n) { q.push([p.x, p.z, i]); return; } const k = Math.max(1, Math.ceil(Math.hypot(n.x - p.x, n.z - p.z) / 2)); for (let j = 0; j < k; j++) q.push([p.x + (n.x - p.x) * j / k, p.z + (n.z - p.z) * j / k, i + j / k]); });
     const at = [], idx = []; q.forEach(([x, z, i], n) => { const a = q[Math.max(0, n - 1)], b = q[Math.min(q.length - 1, n + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, w = 0.75; for (const s of [-1, 1]) { const X = x + dz / l * w * s, Z = z - dx / l * w * s; P.push(X, t.height(X, Z) + 0.7, Z); } at.push(i); if (n) idx.push(n * 2 - 2, n * 2 - 1, n * 2, n * 2 - 1, n * 2 + 1, n * 2); });
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(idx); this.lineAt = at;
-    this.line = new T.Mesh(g, this.lineMat ??= new T.MeshBasicMaterial({ color: 0xd8432a, side: T.DoubleSide, fog: false })); this.line.frustumCulled = false;
-    const under = new T.Mesh(g, this.underMat ??= new T.MeshBasicMaterial({ color: 0xd8432a, side: T.DoubleSide, fog: false, transparent: true, opacity: 0.34, depthTest: false, depthWrite: false })); under.frustumCulled = false; under.renderOrder = 4; this.line.add(under);   // shows faintly through the trees
-    const c = new T.ConeGeometry(2, 5, 4); c.rotateX(Math.PI); this.pin = new T.Mesh(c, this.pinMat ??= new T.MeshBasicMaterial({ color: 0xf4c430, fog: false })); this.scene.add(this.line, this.pin);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(idx); const mats = (this.inks ??= {})[ink + '.' + tip] ??= [new T.MeshBasicMaterial({ color: ink, side: T.DoubleSide, fog: false }), new T.MeshBasicMaterial({ color: ink, side: T.DoubleSide, fog: false, transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }), new T.MeshBasicMaterial({ color: tip, fog: false })];
+    const line = new T.Mesh(g, mats[0]); line.frustumCulled = false;
+    const under = new T.Mesh(g, mats[1]); under.frustumCulled = false; under.renderOrder = 4; line.add(under);   // shows faintly through the trees
+    const c = new T.ConeGeometry(2, 5, 4); c.rotateX(Math.PI); const pin = new T.Mesh(c, mats[2]); this.scene.add(line, pin); this.lines.push({ line, pin, at, of, n: 0, was: 0 });
   }
   // Looking back up at the slope needs the ground above you, not below
   setFly(on) { if (this.flying === !!on) return; this.flying = !!on; this.first = true; if (on) this.flyZ = this.flyZoom; if (this.sim) this.stream(true); }
@@ -769,7 +775,7 @@ export class Renderer {
       this.cam.position.set(p.x, Y + 1.5, p.z + R); this.cam.fov = 45; this.cam.lookAt(p.x + (tall ? 0 : -1.25), tall ? Y - 0.55 : Y + 0.95, p.z); this.first = true;
     } else if (o.fly) {
       this.flyZ = this.first || o.calm ? this.flyZoom : this.flyZ + (this.flyZoom - this.flyZ) * Math.min(1, dt * 8);
-      const Z = this.flyZ, a = o.calm ? 0.25 : Math.sin(this.clock.value * 0.16) * 0.75, R = 120 * Z, k = this.first ? 1 : Math.min(1, dt * 2.6), f = this.eye ??= new T.Vector3(); f.lerp(P.set(p.x, p.y, p.z), k); this.first = false;
+      const Z = this.flyZ, a = o.calm ? 0.25 : Math.sin(this.clock.value * 0.16) * 0.75, R = 120 * Z, k = this.first ? 1 : Math.min(1, dt * 2.6), f = this.eye ??= new T.Vector3(); const w = s.twin?.p, m = w ? Math.min(0.5, 130 / Math.max(1, Math.hypot(w.x - p.x, w.z - p.z))) : 0; f.lerp(w ? P.set(p.x + (w.x - p.x) * m, p.y + (w.y - p.y) * m, p.z + (w.z - p.z) * m) : P.set(p.x, p.y, p.z), k); this.first = false;
       const cx = f.x + Math.sin(a) * R, cz = f.z + Math.cos(a) * R, up = (this.cam.aspect < 1 ? 62 : 46) * Z; this.cam.position.set(cx, Math.max(f.y + up, t.height(cx, cz) + 40 * Math.min(Z, 2.2)), cz); this.cam.lookAt(f.x, f.y - 4, f.z); this.cam.fov = this.cam.aspect < 1 ? 62 : 48;
     } else if (s.hike) this.hikeCam(s, dt, o); else if (o.title) {
       const a = Math.PI + Math.sin(this.clock.value * 0.11) * 0.5, R = 15; const cx = p.x + Math.sin(a) * R, cz = p.z + Math.cos(a) * R;
@@ -797,9 +803,10 @@ export class Renderer {
       this.cam.rotateZ(-this.lean * (o.calm ? 0 : this.real ? 0.055 : 0.045));
       this.cam.fov += (this.baseFov + clamp(sp - 8, 0, 22) * 0.55 + steep * 3.5 - this.cam.fov) * Math.min(1, dt * 3);
     }
-    if (this.line) {
-      this.line.visible = this.pin.visible = !!o.fly; if (o.fly) { let n = this.lineN = s.at < this.lineWas ? 0 : this.lineN || 0; while (n < this.lineAt.length - 1 && this.lineAt[n] < s.at) n++; this.lineN = n; this.lineWas = s.at; this.line.geometry.setDrawRange(0, n * 6); const ps = 0.4 + 0.6 * this.flyZ; this.pin.scale.setScalar(ps); this.pin.position.set(p.x, p.y + 5 + 2 * ps + (o.calm || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8 * ps), p.z); }
+    for (const q of this.lines || []) {
+      const w = q.of || s; q.line.visible = q.pin.visible = !!o.fly; if (!o.fly) continue; let n = w.at < q.was ? 0 : q.n; while (n < q.at.length - 1 && q.at[n] < w.at) n++; q.n = n; q.was = w.at; q.line.geometry.setDrawRange(0, n * 6); const ps = 0.4 + 0.6 * this.flyZ; q.pin.scale.setScalar(ps); q.pin.position.set(w.p.x, w.p.y + 5 + 2 * ps + (o.calm || w.run.how === 'buried' || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8 * ps), w.p.z);
     }
+    if (this.notes) { this.notes.visible = !!o.fly; for (const q of this.notes.children) { q.visible = q.userData.t <= s.time; q.scale.setScalar(0.5 + 0.5 * this.flyZ); } }
     this.reach.value = o.fly || o.title || o.closet || s.first ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
     this.cam.updateProjectionMatrix();
     this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);

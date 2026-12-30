@@ -478,5 +478,15 @@
   "title": "Watch a live race back from above",
   "body": "After a live race, both lines drawn down the mountain together from out over the valley, at four times the speed: where you passed each other, where you stopped, and where a slide went if there was one. Each browser already hears where the other skier is ten times a second, so it can keep both tracks until you leave. Nothing saved and nothing sent. No jokes when someone was buried. Builds on js/live.js and the fly over.",
   "label": "idea"
+ },
+ {
+  "title": "Agree before you race",
+  "body": "In a live race set to Down together, both of you look at the map first and agree on one or two places to stop. Each taps a spot, the other sees it and says yes or picks another. The spots both said yes to become blue flags on the hill, and the end page says whether you both pulled up at them. The checks on each spot come from js/meet.js: map and wind side only, never where the slab really is, and no word may call a spot safe. No free text. Builds on js/live.js, js/meet.js and js/signals.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Best of three with a friend",
+  "body": "After a live race, both of you can keep going without swapping codes again. Race again already works on the same run. Add a small button to pick another run or morning for the next one, taking turns to choose, with the count so far on the end page. Nobody gets a point for a race where someone was buried, and nothing is saved. The other side checks the place it is sent the same way it checks an invite. Builds on js/live.js.",
+  "label": "idea"
  }
 ]

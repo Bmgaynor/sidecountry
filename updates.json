@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T11:02:00Z",
+      "version": "0.121",
+      "title": "Watch the race back",
+      "done": [
+        "After a live race, tap Watch it back: both lines come down the mountain together, seen from above, at four times the speed",
+        "A ball where someone stopped, a yellow diamond where one of you went by, a dark block where a slide let go",
+        "Follow puts you behind your own skis, with your friend alongside",
+        "Nothing is saved or sent. It's gone when you leave the race",
+        "Your phone's screen now stays on while you wait for a friend's reply or watch a run, so the connection doesn't drop"
+      ]
+    },
+    {
       "time": "2026-12-30T10:31:00Z",
       "version": "0.120",
       "title": "Wave to your friend",
