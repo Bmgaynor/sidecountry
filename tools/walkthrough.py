@@ -96,7 +96,22 @@ async def main():
             # Settings: colors, size, keys
             await pg.goto('about:blank'); await pg.goto(URL + 'index.html?line=licht-s&day=2026-02-15'); await pg.wait_for_function('window.__game'); await pg.click('#opts'); await pg.click('#oAlt'); check(await pg.get_attribute('#oAlt', 'aria-checked') == 'true' and await pg.evaluate('__game.r.alt.value') == 1, 'clear slope colors switch on')
             if size == 'desk': await pg.click('[data-act=left]'); await pg.keyboard.press('j'); check('Turn left is now J' in await pg.inner_text('#keySay'), 'a key can be changed'); await pg.click('[data-act=right]'); await pg.keyboard.press('x'); check(await pg.inner_text('[data-act=skid] b') == 'Right', 'and two keys can trade')
-            await pg.evaluate("document.getElementById('settings').scrollTop=0"); await pg.wait_for_timeout(150); await pg.screenshot(path=f'{OUT}/walk_{size}_settings.png'); await pg.click('#oBig'); check(await pg.evaluate("document.body.classList.contains('big')&&document.documentElement.scrollWidth<=innerWidth"), 'larger text still fits'); await pg.click('#setBack'); check(await pg.evaluate('__game.state') == 'title', 'Done goes back')
+            await pg.evaluate("document.getElementById('settings').scrollTop=0"); await pg.wait_for_timeout(150); await pg.screenshot(path=f'{OUT}/walk_{size}_settings.png'); await pg.click('#oBig'); check(await pg.evaluate("document.body.classList.contains('big')&&document.documentElement.scrollWidth<=innerWidth"), 'larger text still fits'); await pg.click('#oReal'); check(await pg.get_attribute('#oReal', 'aria-checked') == 'true' and await pg.evaluate('__game.r.real'), 'realistic look switches on'); await pg.click('#oReal'); check(await pg.get_attribute('#oReal', 'aria-checked') == 'false' and await pg.evaluate('!__game.r.real'), 'realistic look switches back off'); await pg.click('#setBack'); check(await pg.evaluate('__game.state') == 'title', 'Done goes back')
+            if size == 'desk':
+                snap = """() => {
+                  window.__hold = true; __game.drop();
+                  const g = __game, f = g.r.gl.render, t = g.sim.t, hs = [0, 80, 160, 240].map(z => t.height(0, z));
+                  const trees = t.tile(0, 2).map(q => [q.x, q.z, q.h, !!q.rock]);
+                  g.r.gl.render = () => {};
+                  for (let i = 0; i < 180 && !g.sim.over; i++) g.tick(1 / 60, { steer: Math.sin(i * 0.05) * 0.6 });
+                  g.r.gl.render = f; g.tick(1 / 60, { steer: 0 });
+                  const s = g.sim; return { hs, trees, x: s.p.x, y: s.p.y, z: s.p.z, speed: s.speed, score: s.score, over: s.over };
+                }"""
+                a = await pg.evaluate(snap)
+                await pg.click('#bPause'); await pg.click('#pOpts'); await pg.click('#oReal'); await pg.click('#setBack'); await pg.click('#quit')
+                b = await pg.evaluate(snap)
+                check(a == b, 'default and realistic look have identical heights, trees, and scripted run')
+                await pg.click('#bPause'); await pg.click('#pOpts'); await pg.click('#oReal'); await pg.click('#setBack'); await pg.click('#quit')
             await pg.reload(); await pg.wait_for_function('window.__game'); check(await pg.evaluate("document.body.classList.contains('alt')&&document.body.classList.contains('big')"), 'settings are remembered'); await pg.screenshot(path=f'{OUT}/walk_{size}_big.png'); await pg.evaluate(f'window.__hold=true;window.__bot={BOT}'); await pg.click('#go')
             if size == 'desk': await pg.keyboard.down('j'); await pg.evaluate('for(let i=0;i<30;i++)__game.tick(1/60)'); await pg.keyboard.up('j'); check(await pg.evaluate('__game.sim.heading') > .2, 'the new key steers')
             await pg.evaluate(SKI, 6); await pg.evaluate('__game.setLens(true);for(let i=0;i<30;i++)__game.tick(1/60,__bot())'); await pg.wait_for_timeout(200); await pg.screenshot(path=f'{OUT}/walk_{size}_clearlens.png'); await pg.evaluate("localStorage.removeItem('sidecountry.settings')")

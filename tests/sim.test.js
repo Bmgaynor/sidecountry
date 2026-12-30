@@ -445,7 +445,7 @@ test('a controller steers smoothly, ignores drift, and odd devices are left alon
 });
 test('keys can be changed or traded, and settings survive bad data', () => {
   let k = bind(STOCK_KEYS, 'left', 'KeyJ'); assert.equal(translate(k, 'KeyJ'), 'ArrowLeft'); assert.equal(translate(k, 'KeyA'), 'KeyA'); k = bind(k, 'right', 'KeyX'); assert.equal(k.skid, 'ArrowRight'); assert.equal(translate(k, 'KeyX'), 'ArrowRight'); assert.equal(translate(k, 'ArrowRight'), 'KeyX');
-  assert.equal(bind(k, 'left', 'Escape'), k); assert.equal(bind(k, 'nope', 'KeyQ'), k); assert.deepEqual(parseSettings('{oops'), cleanSettings()); assert.deepEqual(cleanSettings({ keys: { left: 'KeyX' } }).keys, STOCK_KEYS, 'two actions on one key is not a setup'); assert.equal(cleanSettings({ keys: { left: '<b>' } }).keys.left, 'ArrowLeft'); assert.equal(keyName('ShiftLeft'), 'Left shift');
+  assert.equal(bind(k, 'left', 'Escape'), k); assert.equal(bind(k, 'nope', 'KeyQ'), k); assert.deepEqual(parseSettings('{oops'), cleanSettings()); assert.deepEqual(cleanSettings({ keys: { left: 'KeyX' } }).keys, STOCK_KEYS, 'two actions on one key is not a setup'); assert.equal(cleanSettings({ keys: { left: '<b>' } }).keys.left, 'ArrowLeft'); assert.equal(keyName('ShiftLeft'), 'Left shift'); assert.equal(parseSettings('{"real":true}').real, true); assert.equal(parseSettings('{"real":1}').real, false); assert.equal(cleanSettings().real, false);
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0), a = BANDS.alt.slice(1).map(lum); for (let i = 1; i < a.length; i++) assert.ok(a[i] < a[i - 1] - 35, 'each step is clearly darker than the last');
 });
 
@@ -1427,4 +1427,18 @@ test('one winter on one page: only what was on record each morning, and never ho
   const [a, b] = ids, short = list.filter(d => d < `${b + 1}-01-10`), over = W.beside(days, short, W.winter(days, short, a), a, b), at = over.findIndex(d => d.day === `${b}-12-26`); assert.equal(W.other(list, a), b); assert.equal(W.other(list, b), a); assert.equal(W.other(list.filter(d => W.winterOf(d) === a), a), null); assert.equal(over.length, w.length); assert.equal(over[at].deep, days[`${b}-12-26`].SNWD); assert.ok(over.every((d, i) => d.day.slice(5) === w[i].day.slice(5) || w[i].day.endsWith('02-29'))); assert.ok(over.filter(d => d.day > short.at(-1)).every(d => d.deep === null), 'no peeking');
   assert.match(W.chart(w, 340, over), /class="over"/); assert.doesNotMatch(W.chart(w, 340, over), /NaN|undefined|null/); w.forEach((d, i) => assert.doesNotMatch(W.besideSay(d, over[i]), /NaN|undefined|null|\bsafe/)); assert.match(W.besideSay({ deep: 40 }, { day: '2026-01-02', deep: 50 }), /2026: 50 in. deep, 10 more/);
   assert.deepEqual(W.winter(days, list, 1999), []); const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'); assert.doesNotMatch(main.slice(main.indexOf('let cold = null'), main.indexOf('// Turn around here?')), /reveal/, 'the page never touches how a day went');
+});
+
+test('realistic look setting keeps surveyed heights, trees, cover, and physics untouched', () => {
+  const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer;
+  const l = load('lines.json').find(q => q.id === 'licht-ne'), day = read(load('snotel-791.json').days, '2026-02-15');
+  const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), day, bin(l.id + '.trees'));
+  let timber = 0, alpine = 0, krummholz = 0;
+  for (let cx = -3; cx <= 3; cx++) for (let cz = 0; cz <= 8; cz++) for (const q of t.tile(cx, cz)) {
+    assert.ok(!q.rock && q.h >= 2.5, 'only surveyed trees >= 2.5 m, no invented rocks');
+    if (q.h >= 12) timber++; else if (q.h < 3.6) krummholz++; else alpine++;
+  }
+  assert.ok(timber > 0 && alpine > 0 && krummholz > 0, `all 3 conifer height tiers represented (${timber}/${alpine}/${krummholz})`);
+  const run = () => { const s = new Sim(t.seed, t); for (let i = 0; i < 600 && !s.over; i++) s.step({ steer: Math.sin(i * 0.04) * 0.65 }); return { x: s.p.x, y: s.p.y, z: s.p.z, speed: s.speed, score: s.score, over: s.over }; };
+  assert.deepEqual(run(), run(), 'scripted descent is deterministic');
 });
