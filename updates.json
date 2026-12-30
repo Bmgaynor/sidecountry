@@ -19,6 +19,15 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T05:44:00Z",
+      "version": "0.116",
+      "title": "Two winters side by side",
+      "done": [
+        "On the winter page, one button lays another winter over the one you're looking at, as a dotted line",
+        "See which one started late, and how deep it was on the same date"
+      ]
+    },
+    {
       "time": "2026-12-30T05:19:00Z",
       "version": "0.115",
       "title": "Sketch the profile",
