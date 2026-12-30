@@ -14,10 +14,34 @@
     }
   ],
   "next": [
+    "Trying live races on more phones and networks",
     "More polish and speed on phones",
     "New ideas are on the list for Bradley to sort"
   ],
   "updates": [
+    {
+      "time": "2026-12-30T06:46:00Z",
+      "version": "0.118",
+      "title": "Which day left the weak layer?",
+      "done": [
+        "New quick drill: the ten days before a real morning as a chart, with no words on it. Tap the day that most likely left something bad in the snow",
+        "Rain then a freeze, a long cold spell, warm wet days or a big dump. Some weeks nothing stands out, and saying so is right",
+        "Then the game's own reading lights up, with how much snow has landed on it since",
+        "It's in the mixed bag and the season log as well"
+      ]
+    },
+    {
+      "time": "2026-12-30T06:45:00Z",
+      "version": "0.117",
+      "title": "Race a friend live",
+      "done": [
+        "Two phones or computers, the same run at the same time. Send an invite or let your friend scan it, get a reply back, and you're both at the top",
+        "First to the bottom, or Down safely together, where you both have to make it",
+        "See each other ski, with your own colors, and how far ahead or behind they are",
+        "A slide one of you sets off runs down on the other too, so go one at a time",
+        "On the same wifi nothing goes through a server. Over the internet, the game tells you who sees your address before you start"
+      ]
+    },
     {
       "time": "2026-12-30T05:44:00Z",
       "version": "0.116",

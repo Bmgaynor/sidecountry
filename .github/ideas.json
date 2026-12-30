@@ -468,5 +468,15 @@
   "title": "Two winters side by side",
   "body": "On the winter page, lay one winter over the other: the second as a dotted line behind the first, on the same dates. See which one started late, which one had the big March storm, and how the depth compared on the morning you're looking at. Past winters only, the same readings as now, and nothing about how a day turned out. Builds on js/winter.js.",
   "label": "idea"
+ },
+ {
+  "title": "Arm signals in a live race",
+  "body": "In a live race the only way to talk is by skiing. Add three big buttons that show when you're stopped: Come down, Wait, and Stop here. Your skier makes the signal, and the friend sees it on the hill and as a short line of text. In Down safely together, the end page says how often you skied one at a time. The signals are the game's own and the page says so, with a link to a real class. No free text, so nothing rude can be sent. Builds on js/live.js and the signals in js/topcheck.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Watch a live race back from above",
+  "body": "After a live race, both lines drawn down the mountain together from out over the valley, at four times the speed: where you passed each other, where you stopped, and where a slide went if there was one. Each browser already hears where the other skier is ten times a second, so it can keep both tracks until you leave. Nothing saved and nothing sent. No jokes when someone was buried. Builds on js/live.js and the fly over.",
+  "label": "idea"
  }
 ]

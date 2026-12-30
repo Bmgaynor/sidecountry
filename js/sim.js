@@ -262,20 +262,25 @@ export class Sim {
     if (this.stress >= 1) this.release();
   }
 
-  release() {
-    const { p, t } = this;
+  release(at = this.p) {
+    const { ux, uz } = this.loose(at, this.rand);
+    this.slides++; this.cool = 14; this.stress = 0; this.warned = false;
+    this.emit('release', { x: at.x, z: at.z, ux, uz });
+  }
+  // The snow itself, starting just above one place
+  loose(p, rand) {
+    const { t } = this;
     const g = t.grad(p.x, p.z), m = Math.hypot(g.x, g.z) || 1, ux = g.x / m, uz = g.z / m;
     let made = 0;
     for (let i = 0; i < 700 && made < 110; i++) {
-      const up = 9 + this.rand() * 42, ac = (this.rand() * 2 - 1) * 34;
+      const up = 9 + rand() * 42, ac = (rand() * 2 - 1) * 34;
       const x = p.x + ux * up - uz * ac, z = p.z + uz * up + ux * ac;
-      if (t.load(x, z) < 0.1 && this.rand() > 0.12) continue;
-      const s = 5 + this.rand() * 5;
-      this.snow.push({ x, z, vx: -ux * s, vz: -uz * s, r: 0.8 + this.rand() * 1.5, k: 0.85 + this.rand() * 0.4, life: 1, seed: this.rand() });
+      if (t.load(x, z) < 0.1 && rand() > 0.12) continue;
+      const s = 5 + rand() * 5;
+      this.snow.push({ x, z, vx: -ux * s, vz: -uz * s, r: 0.8 + rand() * 1.5, k: 0.85 + rand() * 0.4, life: 1, seed: rand() });
       made++;
     }
-    this.slides++; this.cool = 14; this.stress = 0; this.warned = false;
-    this.emit('release', { x: p.x, z: p.z, ux, uz });
+    return { ux, uz };
   }
 
   debris(dt) {
