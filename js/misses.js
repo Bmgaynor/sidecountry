@@ -26,6 +26,7 @@ export const SKILLS = {
   point: { name: 'Leaving out what changes nothing', drill: 'briefing', tip: 'Your morning talk has true things in it that change nothing. Ask what anyone would do differently.' },
   sit: { name: 'Doing the next thing when someone is late', drill: 'heads', tip: 'You wait too long for a late partner. Agree on a time, and when it is up, call.' },
   rush: { name: 'Trying the quick thing first', drill: 'heads', tip: 'You leave the stop too soon. Give it its time, call, look, and only then climb.' },
+  climb: { name: 'Seeing the climb in the lines', drill: 'climbs', tip: 'The climb hides in the lines. Follow a track with a finger: many lines at once is steep, none at all is flat.' },
   height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
 };
 const extra = (v, k) => v.why[k] > v.all * 0.2;
@@ -45,6 +46,7 @@ export const DRILLS = {
   radio: { name: 'Say it over the radio', of: ['word', 'theirs'], missed: { word: v => v.points < 2 && !v.mirror, theirs: v => !!v.mirror } },
   heads: { name: 'Count heads', of: ['sit', 'rush'], missed: { sit: v => !!v.sit, rush: v => !!v.rush } },
   views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
+  climbs: { name: 'Which track is this profile?', of: ['climb'], missed: { climb: v => !v.good } },
   where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },
 };
 // What one answer missed, from what the drill's own judge said about it

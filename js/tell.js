@@ -4,6 +4,7 @@
 // Nothing before the end may say which lines matter. The end card keeps the wind's direction and any surprise to itself, because the field note asks for those. Null when someone was caught or buried.
 import { NAMES as TOLD, lines as morning } from './briefing.js';
 import { late } from './daylight.js';
+import { keep } from './leftout.js';
 import { FT, spot } from './plan.js';
 import { rng } from './terrain.js';
 import { clock } from './tour.js';
@@ -52,7 +53,7 @@ export function card(t, told, d, how, good = null) {
   const left = yes.filter(v => !said.includes(v.key)), miss = left.filter(v => got[v.key]).slice(0, 2); for (const v of miss) rows.push({ key: v.key, mark: 'missed', head: cap(NAMES[v.key]), text: `Nobody mentioned it. ${got[v.key]}` });
   if (!miss.length && left.length) rows.push({ key: left[0].key, mark: 'missed', head: cap(NAMES[left[0].key]), text: 'Nobody mentioned it, and it never came up. On a morning like this one, say it anyway.' });
   const hit = said.filter(k => got[k]).length, led = top && said.includes(top.key), title = led ? 'You said it at the car' : miss.length ? 'Nobody mentioned it' : hit ? 'Some of it came up' : 'It never came up', half = good === false && !miss.length ? ' Saying it is half the job. The plan has to use it too.' : '';
-  return { good: led && good !== false && !miss.length ? true : null, title, rows, text: `${led ? `${cap(NAMES[top.key])} mattered most out there, and ${NAME(said, top.key)}` : miss.length ? `${cap(NAMES[miss[0].key])} mattered out there, and it wasn't one of your three. Next time, ask what could change the plan.` : hit ? `You met ${hit === 1 ? 'one' : hit} of the things you talked about.` : 'What you talked about stayed away today. That is no reason to skip the talk.'}${half}` };
+  return { keep: keep(told.lines, said, Object.keys(got)), good: led && good !== false && !miss.length ? true : null, title, rows, text: `${led ? `${cap(NAMES[top.key])} mattered most out there, and ${NAME(said, top.key)}` : miss.length ? `${cap(NAMES[miss[0].key])} mattered out there, and it wasn't one of your three. Next time, ask what could change the plan.` : hit ? `You met ${hit === 1 ? 'one' : hit} of the things you talked about.` : 'What you talked about stayed away today. That is no reason to skip the talk.'}${half}` };
 }
 const NAME = (said, k) => (said[0] === k ? 'you said it first.' : 'Robin already knew about it.');
 export const NOTE = "Real readings from that morning, and what the map says about your plan. It doesn't say the plan was a good one.";

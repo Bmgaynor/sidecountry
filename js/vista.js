@@ -9,6 +9,7 @@ import { BANDS } from './settings.js';
 import { Scope, tree } from './scope.js';
 import { EYE, NAMES as SHAPES, SIZE, WIDE } from './whichview.js';
 import { NAMES as THINGS, SIZE as SPAN } from './radio.js';
+import { LETTERS, NAMES as BITS, SIZE as SQUARE } from './whichtrack.js';
 const NAMES = { ...SHAPES, ...THINGS }, CELL = 5, FAR = 25, OUT = 450, INK = '#14202e', ROPE = '#f4c430', SUN = [-0.62, 0.58, 0.53], TREES = 14000, R = 560, HIGH = 0.95, TURN = Math.PI * 2;
 // Grid lines: close together on the survey, wide apart past its edge
 const lines = (lo, hi) => { const a = []; for (let v = lo - OUT; v < lo; v += FAR) a.push(v); for (let v = lo; v < hi; v += CELL) a.push(v); for (let v = hi; v <= hi + OUT; v += FAR) a.push(v); return a; };
@@ -151,4 +152,26 @@ export function drawHeads(c, t, q, said) {
   const ring = (p, r, fill, line) => { g.beginPath(); g.arc(X(p.x), Z(p.z), r * s, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } g.strokeStyle = line; g.lineWidth = 3 * s; g.stroke(); }; ring(last, 14, null, '#fff'); ring(last, 11, null, '#d8432a'); ring(look, 9, '#1f6fd1', '#fff'); ring(me, 9, '#d8432a', '#fff');
   // Each name goes beside its mark, on the side with room and away from the line
   const side = p => { if (p === look && X(p.x) > 90 * s && X(p.x) < w - 90 * s) return p.x > me.x ? 1 : -1; if (p === look) return X(p.x) < w / 2 ? 1 : -1; const at = X(p.x), mean = dots.reduce((n, v) => n + (Math.abs(v.z - p.z) < 40 ? Math.sign(v.x - p.x) : 0), 0); return at < 100 * s ? 1 : at > w - 100 * s ? -1 : mean > 0 ? -1 : 1; }; for (const [n, p] of [['Last seen', last], ['Blue spot', look]]) { const e = side(p); word(g, n, X(p.x) + e * 21 * s, Z(p.z) + 6 * s, 18 * s, e > 0 ? 'left' : 'right'); } { const under = Math.abs(look.z - me.z) * k < 46 * s && look.z > me.z && Math.abs(look.x - me.x) * k < 130 * s, e = look.x > me.x ? -1 : 1; if (under && X(me.x) + e * 60 * s > 0 && X(me.x) + e * 60 * s < w) word(g, 'You', X(me.x) + e * 18 * s, Z(me.z) + 7 * s, 20 * s, e > 0 ? 'left' : 'right'); else word(g, 'You', clamp(X(me.x), 24, w - 24), clamp(Z(me.z) + (under ? -18 : 28) * s, 20, w - 6), 20 * s); }
+}
+// For "Which track is this profile?" (whichtrack.js): three ways up on one piece of map. Letters at the bottom of each, an arrow at the top. `pick` is null until the answer is in
+export const TINTS = ['#c8321f', '#1a57b8', '#6b2c91'];
+export function drawTracks(c, t, q, pick = null) {
+  const w = c.clientWidth || 340, d = Math.min(devicePixelRatio || 1, 2), k = w / SQUARE, g = c.getContext('2d'), o = q.patch, X = p => (p.x - o.x) * k, Z = p => (p.z - o.z) * k, said = pick != null, s = clamp(w / 420, 0.85, 1.15); c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0);
+  const dots = q.tracks.flatMap(a => a.S.filter((_, i) => i % 4 === 0)); heights(g, topo(g, t, o, SQUARE, w), w, w * 0.12, (u, y) => dots.every(p => Math.hypot(X(p) - u, Z(p) - y) > 27)); g.lineCap = g.lineJoin = 'round';
+  const line = (S, col, l) => { g.beginPath(); S.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p), Z(p))); g.strokeStyle = col; g.lineWidth = l * s; g.stroke(); }, order = q.tracks.map((_, i) => i).sort((a, b) => (a === q.right) - (b === q.right));
+  for (const i of order) {
+    const a = q.tracks[i], S = a.S, e = S.at(-1), b = S.at(-5), turn = Math.atan2(Z(e) - Z(b), X(e) - X(b)); g.globalAlpha = said && i !== q.right && i !== pick ? 0.35 : 1; if (said && i === q.right) { const cut = S.slice(a.tell.from, a.tell.to + 1); line(cut, INK, 20); line(cut, ROPE, 16); }
+    line(S, '#fff', 8); line(S, TINTS[i], 4.5); g.save(); g.translate(X(e), Z(e)); g.rotate(turn); g.beginPath(); g.moveTo(12 * s, 0); g.lineTo(-5 * s, -9 * s); g.lineTo(-5 * s, 9 * s); g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = 5 * s; g.stroke(); g.fillStyle = TINTS[i]; g.fill(); g.restore();
+    g.beginPath(); g.arc(X(S[0]), Z(S[0]), 14 * s, 0, 7); g.fillStyle = TINTS[i]; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3 * s; g.stroke(); g.font = `400 ${17 * s}px "Bagel Fat One",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(LETTERS[i], X(S[0]), Z(S[0]) + 6 * s); g.globalAlpha = 1;
+  }
+}
+// The climb from the side. A line across every 40 ft, like the lines on the map. After the answer, the stretch that gave it away, and your own pick in dashes when it was another one
+export function drawClimb(c, q, pick = null) {
+  const w = c.clientWidth || 340, h = c.clientHeight || 150, d = Math.min(devicePixelRatio || 1, 2), g = c.getContext('2d'), a = q.tracks[q.right], b = pick != null && pick !== q.right ? q.tracks[pick] : null, far = Math.max(a.len, b?.len || 0), high = Math.max(a.gain, b?.gain || 0) * 1.12, L = 46, B = 25, X = m => L + m / far * (w - L - 14), Y = m => h - B - m / high * (h - B - 10); c.width = Math.round(w * d); c.height = Math.round(h * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineJoin = g.lineCap = 'round'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.font = '600 15px "Barlow Condensed",sans-serif'; for (let n = 0; n * 40 / FT < high; n++) { const y = Y(n * 40 / FT), big = n % 5 === 0; g.beginPath(); g.moveTo(L, y); g.lineTo(w - 14, y); g.strokeStyle = '#4b3c33'; g.globalAlpha = big ? 0.55 : 0.2; g.lineWidth = big ? 1.4 : 1; g.stroke(); g.globalAlpha = 1; if (big || high * FT <= 200 && (n + 1) * 40 / FT >= high) { g.fillStyle = INK; g.textAlign = 'right'; g.fillText(n ? `+${n * 40} ft` : 'Start', L - 6, y + 5); } }
+  const gap = far * FT > 1400 ? 500 : 250; g.textAlign = 'center'; for (let f = gap; X(f / FT) < w - 34; f += gap) { g.fillStyle = INK; g.fillText(`${f.toLocaleString('en-US')} ft`, X(f / FT), h - 7); g.fillRect(X(f / FT) - 0.5, h - B, 1, 5); }
+  const path = (S, shut) => { g.beginPath(); S.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p.d), Y(p.h))); if (shut) { g.lineTo(X(S.at(-1).d), Y(0)); g.lineTo(X(S[0].d), Y(0)); g.closePath(); } }; if (pick != null) { g.fillStyle = '#f4c43066'; g.fillRect(X(a.S[a.tell.from].d), 0, X(a.S[a.tell.to].d) - X(a.S[a.tell.from].d), h - B); } path(a.S, true); g.fillStyle = '#c9d9f3'; g.fill();
+  if (pick != null) { path(a.S.slice(a.tell.from, a.tell.to + 1), true); g.fillStyle = ROPE; g.fill(); } path(a.S); g.strokeStyle = pick == null ? INK : TINTS[q.right]; g.lineWidth = 4; g.stroke();
+  if (b) { path(b.S); g.setLineDash([7, 7]); g.strokeStyle = TINTS[pick]; g.lineWidth = 3; g.stroke(); g.setLineDash([]); }
+  if (pick != null) { const p = a.S[Math.round((a.tell.from + a.tell.to) / 2)], s = BITS[a.tell.kind]; g.font = '800 19px "Barlow Condensed",sans-serif'; const half = g.measureText(s).width / 2 + 5; const x = clamp(X(p.d), L + half, w - 14 - half), roof = Math.min(...[a, b].flatMap(v => (v ? v.S.filter(e => Math.abs(X(e.d) - x) < half + 4).map(e => Y(e.h)) : []))); word(g, s, x, roof < 36 ? h - B - 9 : 24, 19); }
 }

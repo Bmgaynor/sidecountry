@@ -1363,3 +1363,35 @@ test('a morning talk of your own: true lines about the day and the plan, one tha
   }
   for (const k of ['up', 'clock', 'down']) assert.ok(came[k], `${k} comes back up`); assert.ok(Object.keys(heard).length >= 4, Object.keys(heard).join()); assert.deepEqual(T.tick(T.tick(['a', 'b', 'c'], 'd'), 'a'), ['b', 'c']); assert.equal(T.card(null, null, null, 'road'), null);
 });
+
+test('what you leave out of the talk: only what you really met counts, and it takes three talks to say anything', async () => {
+  const L = await import('../js/leftout.js'), M = await import('../js/misses.js'), T = await import('../js/tell.js'), day = (said, met) => ({ talk: { said, met } });
+  for (const k of Object.values(L.KINDS)) assert.ok(M.DRILLS[k.drill], k.drill);
+  const lines = [['wind', 'yes'], ['up', 'yes'], ['down', 'yes'], ['clock', 'maybe'], ['depth', 'no'], ['temp', 'no']].map(([key, say]) => ({ key, say }));
+  assert.deepEqual(L.keep(lines, ['depth', 'up'], ['wind', 'up', 'clock']), { said: ['small', 'line'], met: ['wind', 'line'] }, 'a maybe nobody said is no miss'); assert.deepEqual(L.keep(lines, ['clock', 'temp'], ['clock']), { said: ['clock', 'small'], met: ['clock'] });
+  assert.equal(L.leftOut([]), null); assert.equal(L.leftOut([{ day: '2025-01-01' }, { talk: 'x' }, { talk: { said: ['wind'] } }, { talk: { said: ['toString'], met: [] } }]), null);
+  const two = L.leftOut([day(['wind'], ['line']), day(['wind'], ['line'])]); assert.ok(two.early && !two.drill); assert.match(two.tip, /1 more talk /);
+  const h = L.leftOut([day(['wind', 'snow'], ['line', 'wind']), day(['wind'], ['line']), day(['wind', 'line'], ['line', 'clock'])]); assert.equal(h.worst, 'line'); assert.equal(h.drill, 'setskin'); assert.equal(h.kinds[0].met, 3); assert.equal(h.kinds[0].got, 1); assert.match(h.text, /^3 talks so far\. You mostly bring up the wind, 3 times\./);
+  const s = L.leftOut([day(['small', 'wind'], ['wind']), day(['small', 'line'], ['line']), day(['clock'], [])]); assert.equal(s.drill, 'briefing'); assert.match(s.text, /change nothing twice/); const ok = L.leftOut([day(['wind'], ['wind']), day(['line'], ['line']), day(['clock'], [])]); assert.equal(ok.drill, ''); assert.match(ok.tip, /everything that came up/);
+  for (const v of [two, h, s, ok]) assert.doesNotMatch(v.text + v.tip, /\bsafe|undefined|NaN/);
+  // The end card hands it over, and a day that ended badly has no card
+  const t = { corn: null, dayInfo: {}, load: () => 0 }; assert.equal(T.card(t, { lines, said: ['up'] }, {}, 'buried'), null);
+});
+
+test('which track is this profile: three ways up on one map, one that climbs like that, and what gives it away', async () => {
+  const W = await import('../js/whichtrack.js'), load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url))), bin = f => new Uint8Array(readFileSync(new URL('../data/lines/' + f, import.meta.url))).buffer, days = load('snotel-791.json').days, lines = load('lines.json'); let n = 5, runs = 0, slab = 0; const r = () => (n = n * 16807 % 2147483647) / 2147483647, seen = {}, spots = [0, 0, 0];
+  for (let i = 0; i < 20; i++) { const k = W.kinds(r); assert.equal(k.length, W.ROUNDS); assert.equal(new Set(k).size, 3); }
+  for (const l of lines) {
+    const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), { ...read(days, '2025-12-26'), k: 0 }, bin(l.id + '.trees')); t.load = () => { slab++; return 0; }; let got = 0;
+    for (const want of ['bench', 'traverse', 'step']) {
+      const q = W.find(t, want, r); if (!q) continue; got++; const a = q.tracks[q.right], { x, z } = q.patch; seen[a.tell.kind] = (seen[a.tell.kind] || 0) + 1; spots[q.right]++; assert.equal(q.tracks.length, 3);
+      assert.ok(x >= -t.half - 1e-6 && x + W.SIZE <= t.half + 1e-6 && z >= -1e-6 && z + W.SIZE <= t.length + 1e-6, 'the map stays on the survey'); assert.ok(q.tracks.some(b => b !== a && Math.abs(b.len / a.len - 1) < 0.25 && Math.abs(b.gain / a.gain - 1) < 0.25), 'the numbers alone never settle it');
+      for (const b of q.tracks) { assert.ok(b.S.every(p => p.x > x && p.x < x + W.SIZE && p.z > z && p.z < z + W.SIZE), 'every track is on the map'); assert.ok(b.gain >= 50 && b.dip <= 3); if (b !== a) assert.ok(W.gap(a, b) >= W.APART, 'and climbs differently'); for (let i = 1; i < b.S.length; i++) assert.ok(b.S[i].d > b.S[i - 1].d); }
+      const cut = a.S.slice(a.tell.from, a.tell.to + 1), grade = (cut.at(-1).h - cut[0].h) / (cut.at(-1).d - cut[0].d); assert.ok(a.tell.kind === 'step' ? grade > a.gain / a.len * 1.3 : grade < 0.09 && grade < a.gain / a.len * 0.7);
+      for (let i = 0; i < 3; i++) { const v = W.judge(q, i); assert.equal(v.good, i === q.right); assert.doesNotMatch(v.title + v.text, /\bsafe|undefined|NaN/); assert.ok(v.text.length < 260, v.text); }
+    } if (got) runs++;
+  }
+  assert.ok(runs >= 8, `${runs} runs`); assert.ok(['bench', 'traverse', 'step'].every(k => seen[k] >= 3), JSON.stringify(seen)); assert.ok(spots.every(v => v > 2)); assert.equal(slab, 0, 'it never asks where the slab is');
+  const flat = { height: () => 0 }, line = W.trace(flat, [{ x: 0, z: 0 }, { x: 0, z: -100 }, { x: 50, z: -100 }]); assert.ok(Math.abs(line.at(-1).d - 150) < 1e-6); assert.ok(line.slice(1, -1).every((p, i) => Math.abs(p.d - (i + 1) * W.STEP) < 1e-6));
+  const j = (good, near) => ({ good, near }); assert.match(W.endSay([j(true), j(true), j(true), j(true), j(true)]).text, /5 out of 5/); assert.match(W.endSay([j(false, true), j(false, true), j(true), j(true), j(true)]).text, /where along the track/); assert.equal(W.tallyText(W.add(W.parse('[3,9]'), 4)), 'Best of 2 sets: 4 out of 5.');
+});

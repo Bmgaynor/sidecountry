@@ -448,5 +448,15 @@
   "title": "Which track is this profile?",
   "body": "A quick drill in Practice under Read the map. You get one elevation profile from a real run and three skin tracks on the topo map. Which one climbs like that? Then the game marks the flat bench, the steep step or the long traverse that gave it away. From lidar height only, with no slab, and no track may read as a safe one. Reading a profile against a map is how people check a plan before they leave home. Builds on js/setskin.js, js/whichview.js and js/tour.js.",
   "label": "idea"
+ },
+ {
+  "title": "One winter on one page",
+  "body": "A picture of a whole past winter at Stevens Pass that you can tap to pick a day: snow depth as a line, new snow as bars, rain, thaws and corn days marked, and the days in your season log ringed. Now you step through days one at a time, or take a random one. Seeing a storm build or a long dry spell end helps you pick a morning on purpose. The days you haven't seen keep the game's estimate covered if you call the danger yourself, and nothing says how a day turned out. Builds on js/days.js and js/tendays.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Sketch the profile",
+  "body": "The other way round from Which track is this profile? One track on the topo map and an empty chart. Drag the line up and down to draw how the climb goes, then see the real one behind yours and the stretch you got most wrong. The end of the climb is given, so it is about where it is steep and where it is flat. From lidar height only, with no slab, and no words may call a track safe. Works with a finger, a mouse or arrow keys. Builds on js/whichtrack.js.",
+  "label": "idea"
  }
 ]

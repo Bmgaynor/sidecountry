@@ -19,6 +19,38 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T03:40:00Z",
+      "version": "0.113",
+      "title": "A shorter season log",
+      "done": [
+        "On a phone, each card in the season log keeps to its one line of advice. The bars and goals behind it open with a tap",
+        "Your days are half as far down the page",
+        "After ten days, the log shows your newest eight, and one button for all of them"
+      ]
+    },
+    {
+      "time": "2026-12-30T03:39:00Z",
+      "version": "0.112",
+      "title": "Which track is this profile?",
+      "done": [
+        "New quick drill: one climb seen from the side, and three ways up on a real piece of the topo map. Which one climbs like that?",
+        "Tap a letter, or the track itself on the map",
+        "Then the flat bench, the traverse or the steep step that gives it away lights up on both",
+        "Lines are 40 ft apart on the map and on the profile, so you can count them",
+        "It turns up in the mixed bag and the season log too"
+      ]
+    },
+    {
+      "time": "2026-12-30T03:38:00Z",
+      "version": "0.111",
+      "title": "What you leave out of the talk",
+      "done": [
+        "The season log now adds up what you tell Robin before a real day",
+        "After three talks it says what you keep leaving out: the wind, the weather, the clock or your own line",
+        "One line of advice, and one button to the drill that works on it"
+      ]
+    },
+    {
       "time": "2026-12-30T01:49:00Z",
       "version": "0.110",
       "title": "Ski a day, or practice",
