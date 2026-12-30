@@ -19,6 +19,19 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T19:10:00Z",
+      "version": "0.127",
+      "title": "Phones that wander off",
+      "done": [
+        "Live races survive a trip to another app. Before, a phone that was away for about 15 seconds lost the race for both of you. Now both sides keep trying for three minutes and pick up where they were",
+        "Sent your reply and still in your messages? Your friend's game now waits two minutes for you instead of 30 seconds, and says what to check",
+        "A race never starts while one of you is in another app. The screen says who is away",
+        "Lost touch part way down? Keep skiing: your friend shows up again when the connection does",
+        "If your friend never comes back, the wait at the road ends by itself after about a minute",
+        "On the smallest phones the title and the day arrows fit again, and the note on who sees your address now comes before the invite button. Fixed: Turn around here? and Count heads now and then said a run did not load when it had"
+      ]
+    },
+    {
       "time": "2026-12-30T15:49:00Z",
       "version": "0.126",
       "title": "Somewhere you haven't been",

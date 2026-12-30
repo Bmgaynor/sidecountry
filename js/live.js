@@ -78,6 +78,11 @@ export class Rival extends Sim {
   }
 }
 export const secs = s => { const n = Math.round(s * 10) / 10, m = Math.floor(n / 60); return m ? `${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}` : `${n.toFixed(1)} s`; };
+// A phone that opens its messages app stops answering, and comes back. off: they told us they left the page. quiet: nothing gets through right now
+export const PATIENT = 45, SLOW = 20;   // seconds to wait at the road for someone who can't be reached, and before saying that connecting is taking long
+export const absent = (q, who) => (q.quiet ? `Can't reach ${who} right now. Still trying.` : q.off ? `${who} went to another app or tab. The race won't start without them.` : '');
+// Some phones stop a page's clock while they sleep. How far it fell behind the clock on the wall, in milliseconds. Small steps are the phone setting its time
+export const slept = (before, now) => (now - before > 400 && now - before < 36e5 ? now - before : 0);
 const TIE = 0.1;
 // How it went, from the two results. Both screens work it out from the same numbers, so they always agree
 export function verdict(mode, me, you, name) {

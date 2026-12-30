@@ -498,5 +498,15 @@
   "title": "Somewhere you haven't been",
   "body": "The start screen offers one morning that fills a gap in your season log: a side of the hill, a kind of day or a mountain you haven't skied yet, with a line on why it's worth a look. It says only what was known that morning, never how the day turned out, and it stays covered if you call the danger yourself. Put it away with one tap. Builds on the season log, js/runs.js and js/weather.js.",
   "label": "idea"
+ },
+ {
+  "title": "When does the sun get there?",
+  "body": "A quick drill on spring mornings: a real run on the topo map, a real date, and four slopes to put in the order the sun reaches them. Ridges on the lidar map block the light, so the side a slope faces is only half the answer. Afterwards, slide the clock and watch the shadows move off each slope. Computed from the map, the date and the sun only, with no slab. It never says a slope is safe, and it ends on a real class. Builds on js/corn.js and js/relief.js.",
+  "label": "idea"
+ },
+ {
+  "title": "The forecast missed",
+  "body": "Real mornings when the snow on the ground did not match what the forecast had said the evening before. Before you leave the car you see both side by side, forecast and dawn readings, and pick what changes in your plan: another line, an earlier turnaround, home, or nothing. Marked on what was known before 7 AM only, never on how the day turned out. Some mornings match, so always changing the plan doesn't score. Builds on js/overnight.js and the forecasts already in the game.",
+  "label": "idea"
  }
 ]
