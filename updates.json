@@ -19,6 +19,18 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T12:40:00Z",
+      "version": "0.122",
+      "title": "Agree before you race",
+      "done": [
+        "In a live race set to Down together, tap Pick stops together before you start: you both look at the same map and agree on one or two places to stop",
+        "Tap a spot and your friend sees it. They say yes, or pick somewhere they like better",
+        "The map says what it thinks of each spot, from slope angle and wind side only",
+        "The stops you both said yes to are blue flags on the hill, and the end says who pulled up at them",
+        "Both players need this version, so refresh before you send an invite"
+      ]
+    },
+    {
       "time": "2026-12-30T11:02:00Z",
       "version": "0.121",
       "title": "Watch the race back",

@@ -66,6 +66,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/weakday.js` | The drill on which day left the weak layer |
 | `js/live.js`, `js/wire.js` | Racing a friend live, straight from one browser to the other |
 | `js/signals.js` | Arm signals in a live race, and how often you skied one at a time |
+| `js/pact.js` | Agreeing with a friend where to stop before a live race |
 | `js/raceback.js` | Watching a live race back from above, both lines at once |
 | `js/awake.js` | Keeping the screen on while you wait or watch |
 | `js/qr.js` | QR codes, drawn on the device |
