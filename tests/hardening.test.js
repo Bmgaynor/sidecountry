@@ -381,3 +381,7 @@ test('the page asks for every script the game needs up front, and for nothing it
   const html = readFileSync(at('index.html'), 'utf8'), asked = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]); assert.deepEqual([...asked].sort(), [...seen].sort(), 'add new scripts to the modulepreload list in index.html');
   const data = [...html.matchAll(/rel="preload" as="fetch" crossorigin href="([^"]+)"/g)].map(m => m[1]), main = readFileSync(at('js/main.js'), 'utf8'); assert.equal(data.length, 5); for (const f of data) assert.ok(existsSync(at(f)) && main.includes(`get('${f}')`), f);
 });
+test('every script parses, so a clash of names never waits for a browser to find it', async () => {
+  const { readdirSync } = await import('node:fs'), { spawnSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), dir = fileURLToPath(new URL('../js/', import.meta.url));
+  for (const f of readdirSync(dir).filter(n => n.endsWith('.js'))) { const p = spawnSync(process.execPath, ['--check', dir + f], { encoding: 'utf8' }); assert.equal(p.status, 0, `${f}: ${p.stderr.slice(0, 400)}`); }
+});

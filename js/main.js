@@ -27,6 +27,7 @@ import { drawBack, drawReport, drawSeason, drawTrip, reportText, tripText } from
 import { carryText, climbNotes, dayNow, grim as endedBadly, jot, judgeBoth, leftover, nextDay, note, noteText, over as tripOver, parse as parseTrip, quietText, start as startTrip, warns, weekday } from './weekend.js';
 import { parseBest } from './beacon.js';
 import * as firstSeason from './firstseason.js';
+import * as elsewhere from './fresh.js';
 import { DAY as FIRST, LITTLE, NEXT, OFFER, STEPS, callSay, drawSay, example, findSay, offered, sides, windSay } from './guide.js';
 import { dailySay, mark, parse as parseDaily, pick as pickDaily, shareSay } from './daily.js';
 import { FACE, PULLS, callText, logText, opinion, talkText } from './talk.js';
@@ -114,7 +115,7 @@ async function loadStevens() {
   const busy = {}; st.fetch = id => (st.grids[id] ? Promise.resolve() : busy[id] ||= Promise.all([get(`data/lines/${id}.u16`, 'arrayBuffer'), get(`data/lines/${id}.trees`, 'arrayBuffer')]).then(([g, t]) => { st.trees[id] = t; st.grids[id] = new Uint16Array(g); }).finally(() => { delete busy[id]; }));
   if (!code && /^[a-z-]{3,24}$/.test(st.line)) st.fetch(st.line).catch(() => { /* asked for again below, where a miss is handled */ });
   const [lines, runs, snow, nws, obs] = await Promise.all([get('data/lines.json'), get('data/map/runs.json'), get('data/snotel-791.json'), get('data/nws-stevens.json').catch(() => ({ days: {} })), get('data/obs-stevens.json').catch(() => ({ days: {} }))]);
-  st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.peaks = Object.fromEntries(runs.mountains.map(m => [m.id, m.name])); st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
+  st.nws = nws.days; st.obs = obs.days; st.runs = runs.runs; st.peaks = Object.fromEntries(runs.mountains.map(m => [m.id, m.name])); st.blurbs = Object.fromEntries(runs.mountains.map(m => [m.id, m.blurb])); st.home = id => runs.mountains.find(m => m.lines.includes(id))?.id || '';
   st.lines = lines; st.days = snow.days; st.list = playable(snow.days, iso());
   if (code) { dare = openDare(code, lines.map(l => l.id), st.list); if (dare) Object.assign(st, { on: true, line: dare.line, day: dare.day, hour: 0 }); }
   if (!lines.some(l => l.id === st.line)) st.line = lines[0].id;
@@ -171,7 +172,7 @@ function showTrek(b) {
   $('trekNotes').replaceChildren(...list.map(q => { const li = document.createElement('li'); li.dataset.bad = warns(q); li.textContent = (q.line !== st.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}: ` : '') + noteText(q); return li; }));
 }
 function sweep() { drill = waits = tints = sight = shape = plot = cold = lost = paper = weak = tale = eve = pep = overdue = lift = moment = onAir = trio = map.stop = null; map.endTint(); }
-function title() { duoStop(); liveStop(); bag = null; sweep(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); }
+function title() { duoStop(); liveStop(); bag = null; sweep(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); showFresh(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
   const c = b.forecast, seen = b.windBy === 'balloon' ? `The dawn balloon measured wind from the ${f.windFrom} up high.` : `The game assumes loading from the ${f.windFrom}.`, w = b.windBy === 'forecast' ? `Wind from the ${f.windFrom}${b.windMph > 5 ? `, up to ${b.windMph} mph` : ', light'}.` : `Light wind forecast. ${seen}`;
@@ -1656,8 +1657,9 @@ function tick(dt, forced) {
 }
 // One day for everyone. Picked from the date, so there is no server and nothing to look up
 const dailies = () => parseDaily(store.get('daily')), todays = () => pickDaily(iso(), st.list, st.lines.map(l => l.id)), onDaily = () => { const q = st.on && todays(); return !!q && q.line === st.line && q.day === st.day; };
-async function goDaily() {
-  const q = todays(); if (!q) return; try { await st.fetch(q.line); } catch { $('note').textContent = 'That day did not load. Try again.'; return; } if (state !== 'title') return;
+const goDaily = () => takeOn(todays());
+async function takeOn(q) {
+  if (!q) return; try { await st.fetch(q.line); } catch { $('note').textContent = 'That day did not load. Try again.'; return; } if (state !== 'title') return;
   st.on = true; st.line = q.line; st.day = q.day; st.hour = 0; rival = again = null; tab = 'day'; title(); $('title').scrollTop = 0; $('plan').focus({ preventScroll: true });
 }
 function showDaily() {
@@ -1674,7 +1676,16 @@ function showPath() {
   $('pathClass').hidden = !!c.step; $('pathGo').hidden = !c.step; $('pathGo').textContent = c.go || ''; $('pathGo').onclick = pathDo[c.step];
   $('pathList').replaceChildren(...firstSeason.STEPS.map(s => { const li = made('li'), b = made('button', s.name), on = have.includes(s.id); b.type = 'button'; b.onclick = pathDo[s.id]; li.toggleAttribute('data-done', on); if (on) b.setAttribute('aria-label', `${s.name}, done`); if (s.id === c.step) b.setAttribute('aria-current', 'step'); li.append(b); return li; }));
 }
-function pathShow(on) { tab = 'day'; store.set('path', on ? '' : 'no'); showPath(); const e = $(on ? 'pathGo' : 'plan'); if (on) $('title').scrollTop = 0; (e.hidden ? $('pathOff') : e).focus({ preventScroll: true }); }
+function pathShow(on) { tab = 'day'; store.set('path', on ? '' : 'no'); showPath(); showFresh(); const e = $(on ? 'pathGo' : 'plan'); if (on) $('title').scrollTop = 0; (e.hidden ? $('pathOff') : e).focus({ preventScroll: true }); }
+// Somewhere you haven't been: a morning that fills a gap in the log, once the first season is done or put away
+let sorts = null;
+function showFresh() {
+  const away = store.get('fresh') === 'no', days = log(), can = st.on && !guide && !onTrek() && !daring() && $('coach').hidden && days.length >= elsewhere.LEAST && (store.get('path') === 'no' || !firstSeason.next(pathTicks())); $('fresh').hidden = true; $('freshOn').hidden = !away || !can; if (away || !can) return;
+  sorts ||= Object.fromEntries(st.list.map(d => { const b = read(st.days, d, 0, st.nws[d], st.obs[d]), w = weather(b); return [d, dropTimes(b, w).corn ? 'corn' : w.kind]; }));
+  const q = elsewhere.pick(iso(), days, st.lines.map(l => ({ id: l.id, faces: st.runs[l.id].faces, mountain: st.home(l.id) })), sorts, [...Object.keys(calls()), todays()?.day, ...st.list.filter(d => +store.get('rating.' + d))]); if (!q || q.line === st.line && q.day === st.day) return;
+  const c = elsewhere.say(q, st.lines.find(l => l.id === q.line).name, nice(q.day), [st.peaks[q.gap], st.blurbs[q.gap]]); $('fresh').hidden = false; $('fresh').dataset.what = q.what; $('freshTitle').textContent = c.title; $('freshText').textContent = c.text; $('freshWhere').textContent = c.where; $('freshNote').textContent = c.note; $('freshGo').onclick = () => takeOn(q);
+}
+function freshShow(on) { tab = 'day'; store.set('fresh', on ? '' : 'no'); showTabs(); showFresh(); const e = $('fresh').hidden ? $('plan') : $('freshGo'); e.focus(); }
 function judgeDaily(how, v) {
   const all = dailies(), date = iso(), live = onDaily() && !rival && !guide && !onTrek() && !all[date]; $('dayDone').hidden = !live; if (!live) return;
   const now = mark(all, date, { how, good: v.good, title: v.title }); store.set('daily', JSON.stringify(now)); $('dayDoneText').textContent = `That was today's day, and this call counts. ${dailySay(now, date).replace(`${v.title}. `, '')}`; $('dayShare').hidden = !shareSay(now, date);
@@ -1791,7 +1802,7 @@ if (r) {
   $('kind').append(...Object.entries(KINDS).map(([k, v]) => new Option(v.name, k))); $('kind').onchange = e => { kind = e.target.value; store.set('kind', kind); map.seed = null; map.pits = null; title(); history.replaceState(null, '', link()); };
   $('hour').onchange = e => { st.hour = +e.target.value; title(); $('hour').focus({ preventScroll: true }); };
   $('mine').append(...RATINGS.map((n, i) => new Option(n, i + 1))); $('mine').onchange = e => { store.set('rating.' + st.day, e.target.value); title(); };
-  $('callOn').onclick = () => callMode(true); $('callOff').onclick = () => callMode(false); $('callGo').onclick = () => makeCall(false); $('callSkip').onclick = () => makeCall(true); $('callSend').onclick = () => sendDare($('callSend')); $('dailyGo').onclick = goDaily; $('pathOff').onclick = () => pathShow(false); $('pathOn').onclick = () => pathShow(true); $('dailyShare').onclick = () => shareDaily($('dailyShare')); $('dayShare').onclick = () => shareDaily($('dayShare')); $('days2').onclick = $('onward').onclick = setOut; $('trekEnd').onclick = () => { keepTrek(null); title(); }; map.dug = (t, p) => { if (t.real) takeNotes([note(t, 'pit', p.x, p.z, p.broke ? p.n : null)]); if (onTrek()) showTrek(sim.t.dayInfo); };
+  $('callOn').onclick = () => callMode(true); $('callOff').onclick = () => callMode(false); $('callGo').onclick = () => makeCall(false); $('callSkip').onclick = () => makeCall(true); $('callSend').onclick = () => sendDare($('callSend')); $('dailyGo').onclick = goDaily; $('pathOff').onclick = () => pathShow(false); $('pathOn').onclick = () => pathShow(true); $('freshOff').onclick = () => freshShow(false); $('freshOn').onclick = () => freshShow(true); $('dailyShare').onclick = () => shareDaily($('dailyShare')); $('dayShare').onclick = () => shareDaily($('dayShare')); $('days2').onclick = $('onward').onclick = setOut; $('trekEnd').onclick = () => { keepTrek(null); title(); }; map.dug = (t, p) => { if (t.real) takeNotes([note(t, 'pit', p.x, p.z, p.broke ? p.n : null)]); if (onTrek()) showTrek(sim.t.dayInfo); };
   $('noteGo').onclick = openNote; $('rideGo').onclick = openRide; $('rhGo').onclick = $('rhLeave').onclick = rideOut; $('lwOk').onclick = () => { shut.add(st.line); $('lastWord').hidden = true; $('mapEnd').focus({ preventScroll: true }); }; $('fnGo').onclick = sendNote; $('fnNo').onclick = () => { setState('over'); $('noteGo').focus({ preventScroll: true }); };
   $('weekGo').onclick = () => openWeek(st.line); $('weekYes').onclick = () => weekMove(true); $('weekNo').onclick = () => weekMove(false); $('weekNext').onclick = () => openWeek('', true); $('weekBack').onclick = title; $('weekSki').onclick = () => openMorning(wk.briefs[wk.went].day, wk.line, 'week', 'weekSum');
   $('pairGo').onclick = () => pairUp(st.line); $('pairNext').onclick = () => pairUp(); $('pairBack').onclick = title; $('pairA').onclick = () => pickMorning(0); $('pairB').onclick = () => pickMorning(1); $('pairNone').onclick = () => pickMorning('none');

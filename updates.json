@@ -19,7 +19,18 @@
   ],
   "updates": [
     {
-      "time": "2026-12-30T14:50:00Z",
+      "time": "2026-12-30T15:49:00Z",
+      "version": "0.126",
+      "title": "Somewhere you haven't been",
+      "done": [
+        "Three days into your season log, the start screen points at a gap: a side of the hill, a mountain or a kind of day you haven't been out on",
+        "It offers one real past morning that fills it, and a different one tomorrow",
+        "It's picked for what's new, never for how dangerous it is, so read the brief first. Staying home counts",
+        "It shows up once your first season is done or put away, and one tap puts it away too"
+      ]
+    },
+    {
+      "time": "2026-12-30T15:48:00Z",
       "version": "0.125",
       "title": "One line, two of you",
       "done": [
