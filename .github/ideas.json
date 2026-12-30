@@ -488,5 +488,15 @@
   "title": "Best of three with a friend",
   "body": "After a live race, both of you can keep going without swapping codes again. Race again already works on the same run. Add a small button to pick another run or morning for the next one, taking turns to choose, with the count so far on the end page. Nobody gets a point for a race where someone was buried, and nothing is saved. The other side checks the place it is sent the same way it checks an invite. Builds on js/live.js.",
   "label": "idea"
+ },
+ {
+  "title": "Draw the line together",
+  "body": "Before a live race set to Down together, the two of you draw one way down on the map you already share, taking turns to put down a point. The map says what it thinks of the line, from slope angle and wind side only. Both of you see the wands on the hill, and the end page says how close each of you kept to it. Either one can take back their own last point. Nothing saved, no free text, and no line may read as safe. Builds on js/pact.js and js/plan.js.",
+  "label": "idea"
+ },
+ {
+  "title": "Somewhere you haven't been",
+  "body": "The start screen offers one morning that fills a gap in your season log: a side of the hill, a kind of day or a mountain you haven't skied yet, with a line on why it's worth a look. It says only what was known that morning, never how the day turned out, and it stays covered if you call the danger yourself. Put it away with one tap. Builds on the season log, js/runs.js and js/weather.js.",
+  "label": "idea"
  }
 ]

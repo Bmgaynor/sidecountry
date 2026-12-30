@@ -19,6 +19,19 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T12:51:00Z",
+      "version": "0.123",
+      "title": "Best of three",
+      "done": [
+        "Keep racing the same friend without swapping codes again: after a live race, you take turns to pick the next run",
+        "Choose any run or practice mountain, and shuffle through past mornings until you like one",
+        "The end page keeps count, and says who took the best of three. In Down together, it counts how often you both made it",
+        "Nobody gets a point for a race where someone was buried, and nothing is saved",
+        "Fixed: the tip about skidding could cover your friend's arm signal",
+        "Both players need this version, so refresh before you send an invite"
+      ]
+    },
+    {
       "time": "2026-12-30T12:40:00Z",
       "version": "0.122",
       "title": "Agree before you race",

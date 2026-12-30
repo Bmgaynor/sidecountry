@@ -5,7 +5,7 @@ import { gear } from './gear.js';
 import { lookCode, lookFrom } from './replay.js';
 import { known } from './signals.js';
 import { read as plan, readMade } from './pact.js';
-export const V = 3, RATE = 12, LAG = 0.2, HOLD = 3.5, SIDE = 1.7, MODES = { first: 'First one down', both: 'Down together' }, MOST = 10, SNOW = 110;
+export const V = 4, RATE = 12, LAG = 0.2, HOLD = 3.5, SIDE = 1.7, MODES = { first: 'First one down', both: 'Down together' }, MOST = 10, SNOW = 110;
 const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''), un64 = s => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
 export const cleanName = s => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 16);
 // Addresses a browser may offer: its own on the wifi (often hidden behind a made-up .local name) and the one the internet sees
@@ -23,8 +23,8 @@ const tidy = w => ({ u: w.u, p: w.p, f: w.f, i: w.i, c: w.c });
 export const candidates = w => w.c.map((q, n) => ({ candidate: `candidate:${n + 1} 1 udp ${q[3]} ${q[1]} ${q[2]} typ ${TYPES[q[0]]}${q[0] ? ' raddr 0.0.0.0 rport 0' : ''}`, sdpMid: w.i, sdpMLineIndex: 0 }));
 export const build = (w, offer) => ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', `a=group:BUNDLE ${w.i}`, 'a=msid-semantic: WMS', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', `a=ice-ufrag:${w.u}`, `a=ice-pwd:${w.p}`, 'a=ice-options:trickle', `a=fingerprint:sha-256 ${w.f.toUpperCase().match(/../g).join(':')}`, `a=setup:${offer ? 'actpass' : 'active'}`, `a=mid:${w.i}`, 'a=sctp-port:5000', 'a=max-message-size:262144', ''].join('\r\n');
 // Where to race: a real run and day, or a practice mountain. `mine` is the host's own rating for the day, because it moves the odds for both
-const okPlace = q => !!q && typeof q === 'object' && (typeof q.line === 'string' && /^[a-z-]{3,24}$/.test(q.line) && /^\d{4}-\d\d-\d\d$/.test(q.day) && [0, 1, 2, 3, 4, 5].includes(q.mine) && (q.hour === 0 || q.hour >= 5 && q.hour <= 22) || Number.isInteger(q.seed) && q.seed >= 0 && q.seed < 1e9 && typeof q.kind === 'string' && /^[a-z]{1,16}$/.test(q.kind));
-const placeOf = q => (q.line ? { line: q.line, day: q.day, mine: q.mine, hour: q.hour } : { seed: q.seed, kind: q.kind });
+export const okPlace = q => !!q && typeof q === 'object' && (typeof q.line === 'string' && /^[a-z-]{3,24}$/.test(q.line) && /^\d{4}-\d\d-\d\d$/.test(q.day) && [0, 1, 2, 3, 4, 5].includes(q.mine) && (q.hour === 0 || q.hour >= 5 && q.hour <= 22) || Number.isInteger(q.seed) && q.seed >= 0 && q.seed < 1e9 && typeof q.kind === 'string' && /^[a-z]{1,16}$/.test(q.kind));
+export const placeOf = q => (q.line ? { line: q.line, day: q.day, mine: q.mine, hour: q.hour } : { seed: q.seed, kind: q.kind });
 // far: 1 when a public server helped, 0 for the same wifi only
 export const seal = v => `${v.reply ? 'R' : 'I'}${V}.${b64(JSON.stringify(v.reply ? { r: v.reply, n: cleanName(v.name), w: v.wire } : { q: v.place, m: v.mode, x: v.far ? 1 : 0, n: cleanName(v.name), w: v.wire }))}`;
 export function open(text) {
@@ -46,7 +46,7 @@ export function hear(text) {
   switch (j.k) {
     case 'hi': return { k: 'hi', name: cleanName(j.n), look: lookFrom(j.l) };
     case 'ready': return Number.isInteger(j.n) && num(j.n, 0, 9999) ? { k: 'ready', n: j.n } : null;
-    case 'plan': return plan(j);
+    case 'plan': { const p = plan(j); return p && okPlace(j.q) ? { ...p, place: placeOf(j.q) } : null; }
     case 'away': case 'back': case 'bye': return { k: j.k };
     case 'ping': case 'pong': return num(j.t, 0, 1e12) ? { k: j.k, t: j.t } : null;
     case 'sign': return known(j.s) ? { k: 'sign', s: j.s } : null;
@@ -84,8 +84,8 @@ export function verdict(mode, me, you, name) {
   const who = name || 'Your friend', slid = me.slides || you.slides, lost = [me, you].filter(e => e.how === 'buried').length, tell = (n, e) => (e.how === 'road' ? `${n}: ${secs(e.t)}, ${e.score.toLocaleString('en-US')} points.` : `${n}: buried.`), lines = [tell('You', me), tell(who, you)], gap = Math.abs(me.t - you.t);
   if (lost) return { good: false, grim: true, title: lost === 2 ? 'Neither of you made it down' : 'Only one of you made it down', text: 'The slope let go. Before the next one, look at the wind side together, and leave room between you on anything steep.', lines };
   const room = slid ? ' A slide came down on the way. More room between you gives it less to hit.' : '';
-  if (mode === 'both') return { good: slid ? null : true, title: slid ? 'You both got away with it' : 'Down together', text: `Both at the road, ${secs(Math.max(me.t, you.t))} for the pair.${room}`, lines };
-  return { good: slid ? null : true, title: gap < TIE ? 'A dead heat' : me.t < you.t ? 'You got there first' : `${who} got there first`, text: `${gap < TIE ? 'Nothing in it.' : `${secs(gap)} between you.`}${room}`, lines };
+  if (mode === 'both') return { won: 'both', good: slid ? null : true, title: slid ? 'You both got away with it' : 'Down together', text: `Both at the road, ${secs(Math.max(me.t, you.t))} for the pair.${room}`, lines };
+  return { won: gap < TIE ? '' : me.t < you.t ? 'me' : 'you', good: slid ? null : true, title: gap < TIE ? 'A dead heat' : me.t < you.t ? 'You got there first' : `${who} got there first`, text: `${gap < TIE ? 'Nothing in it.' : `${secs(gap)} between you.`}${room}`, lines };
 }
 export const PRIVATE = {
   wifi: "No outside server is involved. Your friend's device may see your address on this wifi.",

@@ -9,7 +9,7 @@ export const read = j => (Number.isInteger(j.n) && num(j.n, 1, 9999) && Array.is
 export const readMade = a => Array.isArray(a) && a.length <= MOST && a.every(v => v === 0 || v === 1);
 // Both screens hold the same few facts, and every change sends all of them. The higher count wins, and the host wins a tie, so the two can never end up apart
 export class Pact {
-  constructor(host) { this.host = host; this.n = 0; this.list = []; this.ask = null; }
+  constructor(host, place) { this.host = host; this.place = place; this.n = 0; this.list = []; this.ask = null; }
   get mine() { return !!this.ask && this.ask.me; }
   get yours() { return !!this.ask && !this.ask.me; }
   get full() { return this.list.length >= MOST; }
@@ -18,11 +18,17 @@ export class Pact {
   yes() { if (!this.yours) return false; this.n++; this.list = down([...this.list, { x: this.ask.x, z: this.ask.z }]); this.ask = null; return true; }
   no() { if (!this.yours) return false; this.n++; this.ask = null; return true; }
   over() { if (this.ask || !this.list.length) return false; this.n++; this.list = []; return true; }
-  get text() { return JSON.stringify({ k: 'plan', n: this.n, s: this.list.map(q => [q.x, q.z]), a: this.ask && [this.ask.x, this.ask.z] }); }
-  // Takes in the other side's news, and says what it was: ask, yes, no or over. Nothing when it is old, or crossed with yours and yours stands
+  // Somewhere else for the next race. The stops belonged to the old place
+  move(place) { if (this.ask) return false; this.n++; this.was = this.place; this.place = place; this.list = []; return true; }
+  get text() { return JSON.stringify({ k: 'plan', n: this.n, q: this.place, s: this.list.map(q => [q.x, q.z]), a: this.ask && [this.ask.x, this.ask.z] }); }
+  // Would this news take you somewhere else?
+  other(m) { return JSON.stringify(m.place) !== JSON.stringify(this.place); }
+  // Your move crossed with something from the host, whose news still names the old place
+  undone(m) { return JSON.stringify(m.place) === JSON.stringify(this.was); }
+  // Takes in the other side's news, and says what it was: place, ask, yes, no or over. Nothing when it is old, or crossed with yours and yours stands
   take(m) {
-    if (m.n < this.n || m.n === this.n && this.host) return ''; const had = this.list.length, asked = this.mine; this.n = m.n; this.list = down(m.list); this.ask = m.ask && { ...m.ask, me: false };
-    return this.ask ? 'ask' : this.list.length > had ? 'yes' : this.list.length < had ? 'over' : asked ? 'no' : 'same';
+    if (m.n < this.n || m.n === this.n && this.host) return ''; const had = this.list.length, asked = this.mine, moved = this.other(m); this.n = m.n; this.place = m.place; this.list = down(m.list); this.ask = m.ask && { ...m.ask, me: false };
+    return moved ? 'place' : this.ask ? 'ask' : this.list.length > had ? 'yes' : this.list.length < had ? 'over' : asked ? 'no' : 'same';
   }
 }
 // Straight from the top to each stop and on to the road, for want of a line of your own to measure from
