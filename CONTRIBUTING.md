@@ -79,6 +79,9 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/lookback.js` | Looking back up at your tracks from the bottom |
 | `js/stops.js` | The drill on picking a place to wait for your partner |
 | `js/setskin.js` | The drill on setting a skin track between two flags |
+| `js/runout.js` | The drill on how far a slide would run |
+| `js/keep.js` | Up to three lines for a run, side by side |
+| `js/sunmap.js` | The sun and shade on the plan map, hour by hour |
 | `js/bearing.js` | Skiing by compass and altimeter when cloud is down on the run |
 | `js/cursor.js` | The map cursor for arrow keys, controllers and screen readers |
 | `js/refix.js` | Stopping in the cloud to work out where you are |

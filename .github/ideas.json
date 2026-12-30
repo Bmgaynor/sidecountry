@@ -528,5 +528,15 @@
   "title": "How far would it run?",
   "label": "idea",
   "body": "A quick drill on where a slide stops: a real slope on the topo map with a start marked on it, and you put a flag at the edge of what it could reach. Marked with the angle back up to the start, a rule of thumb taught in avalanche classes, on the lidar ground. Then the reach is drawn over the map with a wide, uncertain edge. From the map only, never from where the slab really is. Never says a spot is safe, and ends on a real class. Builds on js/below.js and js/stops.js."
+ },
+ {
+  "title": "What your line sits under",
+  "label": "idea",
+  "body": "On the plan map, tap a stretch of your own line and see every steep slope above it whose slide could reach that spot, with the same fading edge as the drill How far would it run? Then the same for the skin track, where most of the time is spent. The angles are the game's own estimate and the card says so. From lidar height only, never from where the slab really is, and a stretch with nothing above it never reads as safe. Builds on js/runout.js, js/below.js and js/planmap.js."
+ },
+ {
+  "title": "Pick the hour for a corn day from the plan map",
+  "label": "idea",
+  "body": "On corn days, Slide the sun gets a second layer: which parts of your line are ice, corn or slush at that hour, from the same thaw the game skis on, and a button that sets the hour you drop in. The hours are labelled the game's own estimate, and no hour reads as safe. Off for anyone who wants to work it out alone. Builds on js/sunmap.js and js/corn.js."
  }
 ]

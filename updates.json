@@ -15,9 +15,22 @@
   ],
   "next": [
     "More polish and speed on phones",
+    "Live races on two real phones, once somebody can try it",
     "New ideas are on the list for Bradley to sort"
   ],
   "updates": [
+    {
+      "time": "2026-12-30T23:24:00Z",
+      "version": "0.131",
+      "title": "Three lines, a sun clock and how far a slide runs",
+      "done": [
+        "Keep up to three lines for each run. On the plan map, tap Compare lines to see them side by side for this morning: how steep, how much is suspect, how long the way up takes, and how many safe spots are near",
+        "Tap a number to swap lines. Each keeps its own way up, plan B and stops, and they go in your backup",
+        "On clear days, Slide the sun moves a clock over the plan map. The shade shifts across the run, your line lights up, and a table says when the sun first gets there",
+        "New drill: How far would it run? A real slope with a start marked on it. Put a flag where a slide would stop, then see its reach, with a fuzzy edge",
+        "The drill is under Practice, in the mixed bag and in the season log"
+      ]
+    },
     {
       "time": "2026-12-30T21:55:00Z",
       "version": "0.130",

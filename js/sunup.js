@@ -6,7 +6,7 @@ import { clock } from './tour.js';
 import { smooth } from './terrain.js';
 export { FULL, add, parse, tallyText } from './briefing.js';
 export const ROUNDS = 5, SPOTS = 4, SIDE = 381, CELL = 10, VIEW = 168, LETTERS = 'ABCD', GAP = 0.5, LAST = 14, MID = (SIDE - 1) / 2;   // VIEW: cells across the piece of map. GAP: hours between one slope and the next
-const RAD = Math.PI / 180, STEP = 1 / 12, SLANT = 0.07, STAY = 0.75;   // SLANT: how squarely the sun has to hit. STAY: it has to last, so a quick glint between two ridges is not it
+const RAD = Math.PI / 180, STEP = 1 / 12, STAY = 0.75; export const SLANT = 0.07;   // SLANT: how squarely the sun has to hit. STAY: it has to last, so a quick glint between two ridges is not it
 const mix = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'], way = b => WAYS[Math.round(((b % 360) + 360) % 360 / 45) % 8];
 export const read = buf => Float32Array.from(new Uint16Array(buf), v => v / 10);
@@ -14,7 +14,7 @@ const height = (h, x, y) => { const i = Math.max(0, Math.min(SIDE - 2, Math.floo
 // Which way a slope faces and how steep it is. The grid runs west to east, then north to south
 export function facing(h, i, j) { const g = lie(h, SIDE, CELL, i, j); return { ...g, faces: (Math.atan2(-g.x, g.z) / RAD + 360) % 360 }; }
 // How squarely the sun hits a slope: 1 head on, 0 or less when the slope turns its back on it
-const square = (g, s) => { const c = Math.cos(s.high * RAD); return (-g.x * Math.sin(s.bearing * RAD) * c + g.z * Math.cos(s.bearing * RAD) * c + Math.sin(s.high * RAD)) / Math.hypot(1, g.x, g.z); };
+export const square = (g, s) => { const c = Math.cos(s.high * RAD); return (-g.x * Math.sin(s.bearing * RAD) * c + g.z * Math.cos(s.bearing * RAD) * c + Math.sin(s.high * RAD)) / Math.hypot(1, g.x, g.z); };
 // The highest ground toward the sun, in degrees above a spot, and where it is
 function skyline(h, i, j, bearing) {
   const e = Math.sin(bearing * RAD), s = -Math.cos(bearing * RAD), base = h[j * SIDE + i] + 2; let best = -9, at = null;

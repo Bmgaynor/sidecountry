@@ -32,6 +32,7 @@ export const SKILLS = {
   rush: { name: 'Trying the quick thing first', drill: 'heads', tip: 'You leave the stop too soon. Give it its time, call, look, and only then climb.' },
   climb: { name: 'Seeing the climb in the lines', drill: 'climbs', tip: 'The climb hides in the lines. Follow a track with a finger: many lines at once is steep, none at all is flat.' },
   shade: { name: 'Knowing when a slope gets the sun', drill: 'sunup', tip: 'The sun gets to slopes when you do not expect it. Start with the side they face, then look toward the sun for a ridge in the way.' },
+  far: { name: 'Knowing how far a slide runs', drill: 'runout', tip: 'Slides run further, or less far, than you say. Count the drop first, then go a bit more than twice as far out.' },
   height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
 };
 const extra = (v, k) => v.why[k] > v.all * 0.2;
@@ -43,6 +44,7 @@ export const DRILLS = {
   turns: { name: 'Turn around here?', of: ['reach', 'clock', 'why'], missed: { reach: v => v.push && v.kind !== 'clock' || v.kind === 'stuck' && v.go === 'way', clock: v => v.push && v.kind === 'clock', why: v => !v.push && !v.reason } },
   stops: { name: 'Where would you stop?', of: ['reach', 'sight'], missed: { reach: v => v.hit || v.over, sight: v => v.sight === 'no' || v.close === 'no' } },
   setskin: { name: 'Set a good skin track', of: ['reach', 'track'], missed: { reach: v => v.flags.under, track: v => v.flags.steep || v.flags.many || v.flags.late } },
+  runout: { name: 'How far would it run?', of: ['far'], missed: { far: v => v.points < 2 } },
   marks: { name: 'Mark up the forecast', of: ['signal', 'noise'], missed: { signal: v => v.hit < v.of * 0.75, noise: v => v.over > 1 } },
   weak: { name: 'Which day left the weak layer?', of: ['layer'], missed: { layer: v => v.points < 2 } },
   ripe: { name: 'When does it turn to corn?', of: ['sun'], missed: { sun: v => v.points < 2 } },
