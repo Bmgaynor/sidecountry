@@ -518,5 +518,15 @@
   "title": "Keep three lines for a run",
   "body": "The plan map keeps one line for each run, so trying a new one means losing the old one. Keep up to three, with a tap to swap between them, and show them side by side: how steep, how long up, how much suspect slope under today's wind and how many safe spots. The map says which is calmer today, never which is safe. Saved on the device and in the backup, and old saved plans keep working. Builds on js/planmap.js and versus() in js/runs.js.",
   "label": "idea"
+ },
+ {
+  "title": "Slide the clock on the plan map",
+  "label": "idea",
+  "body": "On clear days, a clock on the plan map that moves the sun's shade over the run, so you can see when each part of your line gets the sun and when the skin track does. Off until you ask for it. Uses the same shade as the drill When does the sun get there?, with the note that trees and far-off ridges aren't counted. Never says a slope is safe. Builds on js/sunup.js and js/planmap.js."
+ },
+ {
+  "title": "How far would it run?",
+  "label": "idea",
+  "body": "A quick drill on where a slide stops: a real slope on the topo map with a start marked on it, and you put a flag at the edge of what it could reach. Marked with the angle back up to the start, a rule of thumb taught in avalanche classes, on the lidar ground. Then the reach is drawn over the map with a wide, uncertain edge. From the map only, never from where the slab really is. Never says a spot is safe, and ends on a real class. Builds on js/below.js and js/stops.js."
  }
 ]

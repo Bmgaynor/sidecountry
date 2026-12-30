@@ -11,6 +11,7 @@ import { EYE, NAMES as SHAPES, SIZE, WIDE } from './whichview.js';
 import { NAMES as THINGS, SIZE as SPAN } from './radio.js';
 import { LETTERS, NAMES as BITS, SIZE as SQUARE } from './whichtrack.js';
 import { PARTS } from './sketch.js';
+import { CELL as TEN, LETTERS as SPOTS, SIDE, VIEW, shade } from './sunup.js';
 const NAMES = { ...SHAPES, ...THINGS }, CELL = 5, FAR = 25, OUT = 450, INK = '#14202e', ROPE = '#f4c430', SUN = [-0.62, 0.58, 0.53], TREES = 14000, R = 560, HIGH = 0.95, TURN = Math.PI * 2;
 // Grid lines: close together on the survey, wide apart past its edge
 const lines = (lo, hi) => { const a = []; for (let v = lo - OUT; v < lo; v += FAR) a.push(v); for (let v = lo; v < hi; v += CELL) a.push(v); for (let v = hi; v <= hi + OUT; v += FAR) a.push(v); return a; };
@@ -69,15 +70,15 @@ function mark(g, x, y, kind, w, h, s) {
 // The picture on its button. `tell` rings what gives it away, and a number is how big to draw the ring
 export function drawView(c, shot, v, tell) { const w = c.width = shot.c.width, h = c.height = shot.c.height, g = c.getContext('2d'); g.drawImage(shot.c, 0, 0); if (tell) mark(g, shot.at.x * w, shot.at.y * h, v.tell.kind, w, h, typeof tell === 'number' ? tell : w / (w > 800 ? 640 : 370)); }
 // Trees and 40 ft lines for a square of ground, w pixels wide. Gives back where the thick lines run, by height
-function topo(g, t, o, size, w) {
-  const S = size > 500 ? 5 : 4, n = Math.round(size / S), k = w / size, D = datum(t), step = 40 / FT, H = [], small = size > 500, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, thin = new Path2D(), bold = new Path2D(), tags = new Map(), px = S * k; g.lineCap = g.lineJoin = 'round';
+function topo(g, t, o, size, w, S = size > 500 ? 5 : 4, every = 40) {
+  const n = Math.round(size / S), k = w / size, D = datum(t), step = every / FT, H = [], small = size > 500, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, thin = new Path2D(), bold = new Path2D(), tags = new Map(), px = S * k; g.lineCap = g.lineJoin = 'round';
   g.fillStyle = '#eef3fc'; g.fillRect(0, 0, w, w); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H.push(t.height(o.x + i * S, o.z + j * S)); g.fillStyle = small ? '#2f5a504d' : '#2f5a5066';
   for (let i = -1; i <= size / 48 + 1; i++) for (let j = -1; j <= size / 48 + 1; j++) for (const e of t.tile(Math.floor(o.x / 48) + i, Math.floor(o.z / 48) + j)) { g.beginPath(); g.arc(X(e.x), Z(e.z), (1 + e.h * 0.06) * k, 0, 7); g.fill(); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const at = j * (n + 1) + i, a = H[at], b = H[at + 1], e = H[at + n + 1], f = H[at + n + 2], lo = Math.ceil((Math.min(a, b, e, f) - D.h) / step), hi = Math.floor((Math.max(a, b, e, f) - D.h) / step);
     for (let m = lo; m <= hi; m++) {
       const y = D.h + m * step, P = [], cut = (u, s, x0, z0, x1, z1) => { if ((u < y) !== (s < y)) { const r = (y - u) / (s - u); P.push([(i + x0 + (x1 - x0) * r) * px, (j + z0 + (z1 - z0) * r) * px]); } }; cut(a, b, 0, 0, 1, 0); cut(b, f, 1, 0, 1, 1); cut(e, f, 0, 1, 1, 1); cut(a, e, 0, 0, 0, 1);
-      const path = m % 5 ? thin : bold; for (let s = 0; s + 1 < P.length; s += 2) { path.moveTo(...P[s]); path.lineTo(...P[s + 1]); } if (m % 5 === 0 && P.length) { const ft = Math.round(D.ft + m * 40); if (!tags.has(ft)) tags.set(ft, []); tags.get(ft).push(P[0]); }
+      const path = m % 5 ? thin : bold; for (let s = 0; s + 1 < P.length; s += 2) { path.moveTo(...P[s]); path.lineTo(...P[s + 1]); } if (m % 5 === 0 && P.length) { const ft = Math.round(D.ft + m * every); if (!tags.has(ft)) tags.set(ft, []); tags.get(ft).push(P[0]); }
     }
   }
   g.strokeStyle = '#4b3c33'; g.globalAlpha = 0.6; g.lineWidth = small ? 0.8 : 1; g.stroke(thin); g.globalAlpha = 0.9; g.lineWidth = small ? 1.7 : 2; g.stroke(bold); g.globalAlpha = 1; return tags;
@@ -205,4 +206,21 @@ export function drawPlot(c, q, mine, v = null) {
   for (let i = 1; i < PARTS; i++) { g.beginPath(); g.moveTo(X(i), Y(q.gain)); g.lineTo(X(i), Y(0)); g.strokeStyle = REAL; g.globalAlpha = 0.25; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1; pin(g, X(i), h - 11, 9, i, REAL); }
   g.beginPath(); mine.forEach((m, i) => g[i ? 'lineTo' : 'moveTo'](X(i), Y(m))); if (v) g.setLineDash([7, 7]); g.strokeStyle = MINE; g.lineWidth = v ? 3 : 4; g.stroke(); g.setLineDash([]);
   if (!v) mine.forEach((m, i) => { const fix = i === 0 || i === PARTS; g.beginPath(); g.arc(X(i), Y(m), fix ? 5 : 9, 0, 7); g.fillStyle = fix ? INK : MINE; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); });
+}
+
+// For "When does the sun get there?" (sunup.js): a wide piece of topo map with north at the top, drawn once a round, then the slopes and, after the answer, the shade at one hour
+export function drawHill(h, q, w) {
+  const d = Math.min(devicePixelRatio || 1, 2), c = document.createElement('canvas'), g = c.getContext('2d'), at = (x, z) => h[Math.min(SIDE - 1, Math.round(z / TEN)) * SIDE + Math.min(SIDE - 1, Math.round(x / TEN))]; c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0);
+  const k = w / VIEW, dots = q.spots.map(p => [(p.i - q.x) * k, (p.j - q.y) * k]); heights(g, topo(g, { real: true, height: at, tile: () => [] }, { x: q.x * TEN, z: q.y * TEN }, VIEW * TEN, w, TEN, 80), w, w * 0.2, (u, y) => dots.every(e => Math.hypot(e[0] - u, e[1] - y) > 40) && !(u > w - 50 && y < 56)); c.wide = w; return c;
+}
+// `mine` is the order tapped so far. `hour` is null until the answer is in, and `sun` is where it stands then
+export function drawSunup(c, h, q, base, mine, hour = null, sun = null) {
+  const w = base.wide, d = Math.min(devicePixelRatio || 1, 2), k = w / VIEW, g = c.getContext('2d'), s = clamp(w / 420, 0.9, 1.15); c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round'; const dark = hour == null ? null : shade(h, q, hour);
+  if (dark) {
+    g.fillStyle = '#ffe9a6'; g.fillRect(0, 0, w, w); g.globalCompositeOperation = 'multiply'; g.drawImage(base, 0, 0, w, w); const m = document.createElement('canvas'), e = m.getContext('2d'), I = e.createImageData(VIEW, VIEW); m.width = m.height = VIEW;
+    for (let i = 0; i < dark.length; i++) { I.data[i * 4] = 62; I.data[i * 4 + 1] = 92; I.data[i * 4 + 2] = 158; I.data[i * 4 + 3] = dark[i] * 175; } e.putImageData(I, 0, 0); g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'source-over'; g.drawImage(m, -k / 2, -k / 2, w, w);
+  } else g.drawImage(base, 0, 0, w, w);
+  q.spots.forEach((p, i) => { const x = (p.i - q.x) * k, y = (p.j - q.y) * k, n = mine.indexOf(i), lit = dark ? dark[(p.j - q.y) * VIEW + p.i - q.x] < 0.5 : n >= 0; g.beginPath(); g.arc(x, y, 15 * s, 0, 7); g.fillStyle = lit ? ROPE : INK; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3 * s; g.stroke(); g.font = `400 ${17 * s}px "Bagel Fat One",sans-serif`; g.textAlign = 'center'; g.fillStyle = lit ? INK : '#fff'; g.fillText(SPOTS[i], x, y + 6 * s); });
+  g.save(); g.translate(w - 24, 32); g.beginPath(); g.moveTo(0, -24); g.lineTo(8, -8); g.lineTo(-8, -8); g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(); g.fillStyle = INK; g.fill(); word(g, 'N', 0, 13, 21); g.restore();
+  if (sun && sun.high > 0) { const a = (sun.bearing - 90) * Math.PI / 180, R0 = w / 2 - 26, m = Math.min(R0 / Math.abs(Math.cos(a) || 1e-6), R0 / Math.abs(Math.sin(a) || 1e-6)); g.save(); g.translate(w / 2 + Math.cos(a) * m, w / 2 + Math.sin(a) * m); g.rotate(a); for (const [col, l] of [['#fff', 7], ['#b06f00', 3.5]]) { g.strokeStyle = col; g.lineWidth = l; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(Math.cos(i * Math.PI / 4) * 14, Math.sin(i * Math.PI / 4) * 14); g.lineTo(Math.cos(i * Math.PI / 4) * 19, Math.sin(i * Math.PI / 4) * 19); g.stroke(); } } g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fillStyle = '#ffb800'; g.fill(); g.strokeStyle = '#b06f00'; g.lineWidth = 2; g.stroke(); g.restore(); }
 }

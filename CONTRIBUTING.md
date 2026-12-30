@@ -62,6 +62,8 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/whichview.js`, `js/whereami.js` | The two drills on matching a map to a view, with pictures from `js/vista.js` |
 | `js/whichtrack.js` | The drill on matching a climb's profile to a track on the map |
 | `js/sketch.js` | The drill on drawing a climb's profile from the map |
+| `js/sunup.js` | The drill on when the sun reaches each slope |
+| `js/missed.js` | The drill on a forecast that did not match the morning |
 | `js/winter.js` | One winter on one page, to pick a morning from |
 | `js/weakday.js` | The drill on which day left the weak layer |
 | `js/ripe.js` | The drill on when a spring slope turns to corn |

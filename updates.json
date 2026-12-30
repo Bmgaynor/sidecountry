@@ -19,6 +19,19 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T21:55:00Z",
+      "version": "0.130",
+      "title": "The sun and the forecast",
+      "done": [
+        "New drill: When does the sun get there? Four slopes on a real mountain, one spring morning. Tap them in the order the sun reaches them",
+        "Then slide the clock and watch the shade move off each slope. A ridge can hold an east-facing slope in the dark for hours",
+        "New drill: The forecast missed. What a real forecast said, beside what the instruments read at dawn. Say what changes in your plan, and which row decides it",
+        "Some mornings the forecast got it right, and some misses don't touch your run, so changing the plan every time won't score",
+        "Both are under Practice, in the mixed bag and in the season log",
+        "Smaller phones: the day arrows are full size again, the date stays on one line, and Settings and Season log are easier to tap"
+      ]
+    },
+    {
       "time": "2026-12-30T20:35:00Z",
       "version": "0.129",
       "title": "When does it turn to corn?",

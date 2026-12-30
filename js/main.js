@@ -17,7 +17,7 @@ import { IDLE, fresh, readPad } from './pad.js';
 import { Audio } from './audio.js';
 import { weather, weatherText } from './weather.js';
 import { RIDES, RIDE_NOTE, gear, gearText } from './gear.js';
-import { dropTimes, nearestTime, sunOn } from './corn.js';
+import { cornDay, dropTimes, nearestTime, sun as sunAt, sunOn } from './corn.js';
 import * as meet from './meet.js';
 import { PlanMap, setBands } from './planmap.js';
 import { ACTIONS, BANDS, STOCK_KEYS, bind, keyName, parse as parseSettings, translate } from './settings.js';
@@ -59,6 +59,7 @@ import * as tinting from './paint.js';
 import * as which from './whichview.js';
 import * as profiles from './whichtrack.js';
 import * as sketch from './sketch.js';
+import * as sunup from './sunup.js';
 import * as race2 from './live.js';
 import * as signals from './signals.js';
 import * as raceback from './raceback.js';
@@ -68,7 +69,7 @@ import { Awake, wanted } from './awake.js';
 import * as qr from './qr.js';
 import { Wire, able } from './wire.js';
 import * as winters from './winter.js';
-import { Vista, drawAround, drawPatch, drawSelf, drawStretch, drawView, drawRadio, drawTurn, drawFacing, drawHeads, drawTracks, drawClimb, drawSketch, drawPlot, plotAt, plotPart, plotHeight, TINTS } from './vista.js';
+import { Vista, drawAround, drawPatch, drawSelf, drawStretch, drawView, drawRadio, drawTurn, drawFacing, drawHeads, drawTracks, drawClimb, drawSketch, drawHill, drawSunup, drawPlot, plotAt, plotPart, plotHeight, TINTS } from './vista.js';
 import * as me from './whereami.js';
 import { endCard as longCard, tend } from './howlong.js';
 import * as eyes from './glass.js';
@@ -84,6 +85,7 @@ import * as markup from './markup.js';
 import * as turnback from './turnback.js';
 import * as stranger from './stranger.js';
 import * as overnight from './overnight.js';
+import * as skyMiss from './missed.js';
 import * as carpark from './carpark.js';
 import * as radio from './radio.js';
 import * as heads from './heads.js';
@@ -172,7 +174,7 @@ function showTrek(b) {
   if (!done) { list.push(...trek.notes); if (n && !list.some(q => q.aspect)) $('trekText').textContent += ` ${quietText(trek)}`; } $('trekSaw').hidden = !(n && list.length) || done; $('trekSaw').textContent = `What you noticed on ${A}`;
   $('trekNotes').replaceChildren(...list.map(q => { const li = document.createElement('li'); li.dataset.bad = warns(q); li.textContent = (q.line !== st.line ? `${st.lines.find(l => l.id === q.line)?.name || q.line}: ` : '') + noteText(q); return li; }));
 }
-function sweep() { drill = waits = tints = sight = shape = plot = cold = lost = paper = weak = sunny = tale = eve = pep = overdue = lift = moment = onAir = trio = map.stop = null; map.endTint(); }
+function sweep() { drill = waits = tints = sight = shape = plot = rising = cold = lost = paper = weak = sunny = tale = eve = fault = pep = overdue = lift = moment = onAir = trio = map.stop = null; map.endTint(); }
 function title() { duoStop(); liveStop(); bag = null; sweep(); undress(); ghost = null; pal = null; r.setGhost(null); sim = build(); body.classList.toggle('real', st.on); r.load(sim); setState('title'); brief(); showDaily(); showPath(); showFresh(); }
 const span = a => (a[0] === a[1] ? `${a[0]}` : `${a[0]} to ${a[1]}`);
 function skyLine(b, f) {
@@ -239,7 +241,7 @@ function callMode(on, one = false) {
   tab = 'day'; title(); $('title').scrollTop = 0; if (one) $('day').closest('section').scrollIntoView({ block: 'start' }); $('levels').querySelector('button')?.focus({ preventScroll: true });
 }
 // Your best on each drill, on its button
-const drillKeys = [['blowGo', 'drill', way], ['eyeGo', 'steep', steep], ['tintsGo', 'paint', tinting], ['turnsGo', 'turns', turnback], ['stopsGo', 'stops', stops], ['laysGo', 'setskin', setskin], ['marksGo', 'marks', markup], ['weakGo', 'weak', weakday], ['ripeGo', 'ripe', ripe], ['talesGo', 'tales', stranger], ['nightGo', 'overnight', overnight], ['talkGo', 'briefing', briefing], ['liftGo', 'car', carpark], ['countGo', 'heads', heads], ['radioGo', 'radio', radio], ['viewsGo', 'views', which], ['climbsGo', 'climbs', profiles], ['plotGo', 'sketch', sketch], ['whereGo', 'where', me]];
+const drillKeys = [['blowGo', 'drill', way], ['eyeGo', 'steep', steep], ['tintsGo', 'paint', tinting], ['turnsGo', 'turns', turnback], ['stopsGo', 'stops', stops], ['laysGo', 'setskin', setskin], ['marksGo', 'marks', markup], ['weakGo', 'weak', weakday], ['ripeGo', 'ripe', ripe], ['talesGo', 'tales', stranger], ['nightGo', 'overnight', overnight], ['missGo', 'missed', skyMiss], ['talkGo', 'briefing', briefing], ['liftGo', 'car', carpark], ['countGo', 'heads', heads], ['radioGo', 'radio', radio], ['viewsGo', 'views', which], ['climbsGo', 'climbs', profiles], ['plotGo', 'sketch', sketch], ['sunGo', 'sunup', sunup], ['whereGo', 'where', me]];
 // Why each answer went wrong, for the season log. Best scores alone don't say what to work on
 const drillLog = () => misses.parse(store.get('misses')), learn = (k, v) => { store.set('misses', JSON.stringify(misses.add(drillLog(), k, v))); bag?.says.push(mixed.mark(k, v)); };
 // On a phone the drills fold up under their three headings, and the one worth doing next stays out. Open ones stay open until you leave the page
@@ -866,7 +868,7 @@ function pads(dt) {
     const on = document.activeElement === map.top; if (hit('map')) { if (on) $('mapEnd').getClientRects().length ? $('mapEnd').focus() : map.top.blur(); else { map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); } $('mapKeys').textContent = PADKEYS; padNap = 0.2; return; }
     if (on) { $('mapKeys').textContent = PADKEYS; if (hit('a')) { map.tapCursor(); padNap = 0.2; } else if (hit('back')) { map.backCursor(); padNap = 0.2; } else if (pad.steer || pad.tilt) map.aimCursor(pad.steer * cursor.SPEED * dt, -pad.tilt * cursor.SPEED * dt); return; }
   }
-  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', climbs: 'climbs', sketch: 'sketch', winter: 'winter', where: 'where', marks: 'marks', weak: 'weak', ripe: 'ripe', tales: 'tales', overnight: 'overnight', car: 'car', turns: 'turns', radio: 'radio', briefing: 'briefing', heads: 'heads', mixed: 'mixed', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', live: 'live', guest: 'guest', report: 'report', note: 'fieldnote', ride: 'ride', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : map.packing ? 'pack' : map.telling ? 'tell' : map.asking ? 'friend' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary,[role=checkbox]')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
+  const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', climbs: 'climbs', sketch: 'sketch', sunup: 'sunup', winter: 'winter', where: 'where', marks: 'marks', weak: 'weak', ripe: 'ripe', tales: 'tales', overnight: 'overnight', missed: 'missed', car: 'car', turns: 'turns', radio: 'radio', briefing: 'briefing', heads: 'heads', mixed: 'mixed', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', live: 'live', guest: 'guest', report: 'report', note: 'fieldnote', ride: 'ride', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : map.packing ? 'pack' : map.telling ? 'tell' : map.asking ? 'friend' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary,[role=checkbox]')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   if (document.activeElement?.dataset.dot && pad.steer && !hit('a')) { sketchNudge(+document.activeElement.dataset.dot, Math.sign(pad.steer) * 10); padNap = 0.09; return; }
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
   else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) leaveScreen();
@@ -1042,7 +1044,7 @@ function opened() {
   const m = sent; sent = null; if (!m) return; const run = unpack(m[1]), q = query ? { seed, kind } : { line: params.get('line'), day: params.get('day') };
   if (!run || !query && !(st.lines.some(l => l.id === q.line) && st.list.includes(q.day))) { $('note').textContent = 'That shared line did not come through whole. Ask for the link again.'; return; } guest(q, run, false);
 }
-const FILE = /^(week|weak|ripe|mixed|heads|briefing|misses|tales|overnight|car|turns|radio|setskin|views|climbs|sketch|where|marks|trio|drill|steep|stops|paint|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
+const FILE = /^(week|weak|ripe|mixed|heads|briefing|misses|tales|overnight|missed|car|turns|radio|setskin|views|climbs|sketch|sunup|where|marks|trio|drill|steep|stops|paint|call|calls|picks|runs|beacon|daily|log|goals|skier|kind|settings|who|mute|partner|best\..+|rating\..+|plan\..+)$/;
 const HOWS = ['road', 'home', 'turned', 'caught', 'buried'];
 const okDay = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
 const okWhen = w => typeof w === 'string' && w.length <= 40 && !Number.isNaN(Date.parse(w));
@@ -1358,6 +1360,35 @@ function showRipe() {
   $('rpNext').hidden = step === 'look' || step === 'wait'; $('rpNext').textContent = end ? 'Five more' : step === 'lost' ? 'Try again' : onward(q.says.length === q.set.length, 'Next slope'); $('rpLeave').textContent = end ? 'Done' : 'Leave';
   if (end) classNote($('rpNote'), `${ripe.tallyText(ripe.parse(store.get('ripe')))} The hours are the game's own estimate. On a real hill, push a pole in and see.`); else $('rpNote').textContent = said ? "The hours are the game's own estimate, and shade from ridges isn't counted. Corn is not the same as safe." : live ? 'Lines are 40 ft apart. N points north.' : '';
 }
+// Sketch the profile: one track on the map, and a chart to draw its climb on. Every dot on the map is a line on the chart// When does the sun get there? Four slopes on one real mountain, tapped in the order the sun reaches them. Then the clock slides and the shade moves
+let rising = null; const hills = {};
+const hillGrid = async id => hills[id] ||= sunup.read(await fetch(`data/map/${id}.u16`).then(f => { if (!f.ok) throw 0; return f.arrayBuffer(); })), springs = () => st.list.filter(d => /-0[3-6]-/.test(d) && (b => cornDay(b, weather(b)))(plainRead(d)));
+function openSun() { const set = sunup.deal(Object.keys(st.peaks), springs()); if (!set) return; audio.start(); rising = { set: one(set), kinds: sunup.kinds(), at: -1, says: [], mine: [], step: 'wait' }; setState('sunup'); sunNext(); $('suHead').focus({ preventScroll: true }); }
+async function sunNext() {
+  const q = rising, here = () => rising === q && state === 'sunup'; q.at++; q.step = 'wait'; q.q = q.base = null; q.mine = []; showSun(); $('sunup').scrollTop = 0; const s = q.set[q.at];
+  try { q.h = await hillGrid(s.hill); await new Promise(f => setTimeout(f, 40)); if (!here()) return; q.q = sunup.find(q.h, s.day, q.kinds[q.at]); if (!q.q) throw 0; q.step = 'look'; } catch { if (!here()) return; q.at--; q.step = 'lost'; } showSun();
+}
+function sunPick(i) { const q = rising; if (q?.step !== 'look') return; const n = q.mine.indexOf(i); n < 0 ? q.mine.push(i) : q.mine.splice(n, 1); if (n < 0 && q.mine.length === sunup.SPOTS - 1) q.mine.push([0, 1, 2, 3].find(k => !q.mine.includes(k))); audio.blip(440 + 50 * q.mine.length); sunMap(); sunPicks(); }
+function sunTap(e) { const q = rising; if (q?.step !== 'look') return; const b = $('suMap').getBoundingClientRect(), k = b.width / sunup.VIEW, far = q.q.spots.map(p => Math.hypot((p.i - q.q.x) * k - e.clientX + b.left, (p.j - q.q.y) * k - e.clientY + b.top)), i = far.indexOf(Math.min(...far)); if (far[i] < 34) sunPick(i); }
+function sunHour(t) { const q = rising; if (q?.step !== 'said') return; q.hour = t; $('suHour').value = t; $('suClock').textContent = sunup.quarter(t); $('suHour').setAttribute('aria-valuetext', sunup.quarter(t)); sunMap(); [...$('suRows').children].forEach(b => { b.dataset.lit = t >= +b.dataset.at - 0.01; }); }
+function sunMap() { const q = rising, w = $('suMap').clientWidth || 340; if (q.base?.wide !== w) q.base = drawHill(q.h, q.q, w); drawSunup($('suMap'), q.h, q.q, q.base, q.mine, q.step === 'said' ? q.hour : null, q.step === 'said' ? sunAt(q.q.day, q.hour) : null); }
+function sunPicks() { const q = rising; $('suGo').disabled = q.step === 'look' && q.mine.length < sunup.SPOTS; [...$('suPicks').children].forEach((b, i) => { const n = q.mine.indexOf(i); b.setAttribute('aria-pressed', n >= 0); b.lastChild.textContent = n < 0 ? '' : ['1st', '2nd', '3rd', '4th'][n]; }); }
+function sunOnward() {
+  if (rising.step !== 'look' && bagOn()) return; const q = rising; if (q.step === 'end') { openSun(); return; }
+  if (q.step === 'look') { if (q.mine.length < sunup.SPOTS) return; const v = sunup.judge(q.q, q.mine); q.says.push(v); learn('sunup', v); q.step = 'said'; q.hour = q.q.spots[q.q.real[1]].at + 0.1; audio.blip(v.points > 1 ? 660 : v.points ? 500 : 330); if (q.says.length === q.set.length) setDone('sunup', JSON.stringify(sunup.add(sunup.parse(store.get('sunup')), sunup.endSay(q.says).sum))); }
+  else if (q.step === 'said' && q.says.length === q.set.length) q.step = 'end'; else { sunNext(); $('suHead').focus({ preventScroll: true }); return; }
+  showSun(); $('sunup').scrollTop = 0; $('suGo').focus({ preventScroll: true });
+}
+function showSun() {
+  const q = rising, { step } = q, end = step === 'end', said = step === 'said', live = said || step === 'look', v = said ? q.says.at(-1) : end ? sunup.endSay(q.says) : null; $('sunup').dataset.step = step; verdictBox('su', v, end);
+  $('suRound').textContent = end ? 'Five mornings, done' : roundSay(`Morning ${Math.min(q.set.length, q.at + (step === 'lost' ? 2 : 1))} of ${q.set.length}`); $('suWhere').textContent = live ? st.peaks[q.set[q.at].hill] : ''; $('suAsk').hidden = !!v; $('suText').textContent = step === 'lost' ? 'That map did not load.' : step === 'wait' ? 'Off to the next mountain.' : `${nice(q.q.day)}, clear sky. ${sunup.intro(q.q)} Tap the slopes in the order they get it.`;
+  $('suMap').hidden = end || step === 'lost'; $('suMap').style.visibility = live ? '' : 'hidden'; $('suPicks').hidden = step !== 'look'; $('suTime').hidden = $('suRows').hidden = !said;
+  if (step === 'look') $('suPicks').replaceChildren(...[...sunup.LETTERS].map((l, i) => { const b = made('button', l); b.type = 'button'; b.setAttribute('aria-label', `Slope ${l}, faces ${sunup.way(q.q.spots[i].faces)}`); b.append(made('small')); b.onclick = () => sunPick(i); return b; }));
+  if (said) { const lo = Math.floor(q.q.rise * 4) / 4; $('suHour').min = lo; $('suHour').max = Math.max(12, Math.ceil(q.q.spots[q.q.real.at(-1)].at + 1)); $('suHour').value = q.hour; $('suRows').replaceChildren(...q.q.real.map((i, n) => { const p = q.q.spots[i], b = made('button'), at = q.mine.indexOf(i); b.type = 'button'; b.dataset.at = p.at; const t = made('span', sunup.why(p, q.q)); if (at !== n) t.append(' ', made('em', `You said ${['first', 'second', 'third', 'last'][at]}.`)); b.append(made('i', sunup.LETTERS[i]), made('b', sunup.quarter(p.at)), t); b.onclick = () => { sunHour(p.at + 0.1); audio.blip(560); }; return b; })); }
+  if (live) { sunPicks(); said ? sunHour(q.hour) : sunMap(); }
+  $('suGo').hidden = step === 'wait'; $('suGo').disabled = step === 'look' && q.mine.length < sunup.SPOTS; $('suGo').textContent = end ? 'Five more' : step === 'lost' ? 'Try again' : step === 'look' ? 'Check it' : onward(q.says.length === q.set.length, 'Next morning'); $('suLeave').textContent = end ? 'Done' : 'Leave';
+  if (end) classNote($('suNote'), `${sunup.tallyText(sunup.parse(store.get('sunup')))} Sun on a slope changes the snow, for better and for worse.`); else $('suNote').textContent = said ? 'Worked out from the map and the date. Trees and far-off ridges make it later. Sun is no promise of good snow: it softens it, then it can set it sliding.' : live ? 'North is at the top. Lines are 80 ft apart.' : '';
+}
 // Sketch the profile: one track on the map, and a chart to draw its climb on. Every dot on the map is a line on the chart
 let plot = null;
 function openSketch() { const set = sketch.deal(st.lines.map(l => l.id)); if (!set) return; audio.start(); plot = { set: one(set), kinds: sketch.kinds(), at: -1, says: [], step: 'wait', skip: [] }; setState('sketch'); sketchNext(); $('skHead').focus({ preventScroll: true }); }
@@ -1524,6 +1555,39 @@ function eveOn() {
   else if (q.at === q.set.length - 1) q.step = 'end'; else { q.at++; q.mine = new Set(); q.plan = ''; q.step = 'look'; }
   showEve(); $('overnight').scrollTop = 0; $(q.step === 'look' ? 'ovHead' : 'ovGo').focus({ preventScroll: true });
 }
+// The forecast missed: yesterday's forecast beside what you found at dawn. Pick what becomes of the plan, and the one row that decides it
+let fault = null;
+function openMiss() {
+  const now = notToday(), seen = calls(), had = new Set(log().map(e => e.day)), set = skyMiss.deal(hillRuns(), st.list, dayBriefs(), st.nws, Math.random, d => now(d) || d in seen || had.has(d)); if (!set) return;
+  audio.start(); fault = { set: one(set), at: 0, why: '', plan: '', says: [], step: 'look' }; setState('missed'); showMiss(); $('missed').scrollTop = 0; $('msHead').focus({ preventScroll: true });
+}
+function missMarks() {
+  const q = fault, need = q.plan && q.plan !== 'same'; for (const b of $('msRows').querySelectorAll('button')) b.setAttribute('aria-pressed', q.why === b.dataset.k); for (const b of $('msPlans').children) b.setAttribute('aria-pressed', q.plan === b.dataset.k);
+  $('msGo').disabled = !q.plan || need && !q.why; $('msTell').textContent = need && !q.why ? 'Because of what? Tap that row.' : '';
+}
+function showMiss() {
+  const q = fault, s = q.set[q.at], end = q.step === 'end', said = q.step === 'said', v = said ? q.says.at(-1) : end ? skyMiss.endSay(q.says) : null; $('missed').dataset.step = q.step; verdictBox('ms', v, end);
+  $('msRound').textContent = end ? 'Five mornings, done' : roundSay(`Morning ${q.at + 1} of ${q.set.length}`); $('msDay').textContent = end ? '' : nice(s.day); $('msAsk').hidden = $('msPick').hidden = !!v; $('msPlan').hidden = $('msRows').hidden = $('msText').hidden = end;
+  if (!end) {
+    $('msRun').textContent = `Your plan: ${s.run.name}.`; $('msFacts').textContent = said ? skyMiss.level(s) : `You made it from yesterday's forecast. ${skyMiss.facts(s)}`; $('msDial').innerHTML = `<span>${dial(s.run.faces, said && s.b.obs.air[1] >= 8 ? s.b.obs.air[0] : null, 84)}<i>${said ? 'Wind up high' : 'It faces'}</i></span>`;
+    const top = made('div', '', 'ovTop'); top.setAttribute('aria-hidden', 'true'); top.append(made('span'), made('b', 'Forecast'), made('b', 'Found at dawn'));
+    $('msRows').replaceChildren(top, ...s.rows.map(w => {
+      const e = made(said ? 'div' : 'button', '', 'ovRow'), on = q.plan !== 'same' && q.why === w.key, cell = (k, t) => { const c = made('span', '', k); c.append(made('i', k === 'was' ? 'Forecast: ' : 'Found: '), t); return c; }; e.dataset.k = w.key; e.append(made('b', w.name), cell('was', w.was), cell('now', w.now));
+      if (said) { const how = w.say === 'yes' ? on ? 'hit' : 'missed' : w.say === 'no' ? on ? 'over' : 'fine' : 'either', p = made('p'); e.dataset.how = how; p.append(made('b', { hit: 'It matters. You had it.', missed: 'It matters.', over: 'Not a reason here.', fine: 'Not much here.', either: 'Could go either way.' }[how]), ` ${w.why}`); e.append(p); }
+      else { e.type = 'button'; e.onclick = () => { q.why = q.why === w.key ? '' : w.key; missMarks(); audio.blip(q.why ? 560 : 420); }; } return e;
+    }));
+    $('msPlans').replaceChildren(...Object.entries(skyMiss.PLANS).map(([k, t]) => { const b = made('button', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => { q.plan = k; missMarks(); audio.blip(520); }; return b; })); if (!said) missMarks();
+    const when = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(s.issued + ':00Z')); $('msFull').replaceChildren(...s.texts.map(([n, t]) => { const p = made('p'); p.append(made('b', `${n} `), t); return p; }), made('small', `National Weather Service Seattle, issued ${nice(s.issued.slice(0, 10))}, ${when}`));
+  }
+  if (v) { $('msGo').disabled = false; $('msTell').textContent = ''; } $('msGo').textContent = end ? 'Five more' : !said ? 'Check it' : onward(q.at === q.set.length - 1, 'Next morning'); $('msLeave').textContent = end ? 'Done' : 'Leave';
+  if (end) classNote($('msNote'), skyMiss.tallyText(skyMiss.parse(store.get('missed')))); else $('msNote').textContent = said ? 'Marked on what was known before 7 AM and the map, never on how the day turned out. A plan that still stands is not a promise.' : 'A real forecast and real readings. New snow since midnight is worked out from the water in the gauge. The plan is made up.';
+}
+function missOn() {
+  if (bagOn()) return; const q = fault; if (q.step === 'end') { openMiss(); return; }
+  if (q.step === 'look') { if ($('msGo').disabled) return; const s = q.set[q.at], v = skyMiss.judge(s, q.plan, q.plan === 'same' ? '' : q.why); q.says.push(v); learn('missed', v); q.step = 'said'; audio.blip(v.points > 1 ? 660 : v.points ? 500 : 330); store.set('calls', JSON.stringify(addCall(calls(), s.day, 0))); if (q.says.length === q.set.length) setDone('missed', JSON.stringify(skyMiss.add(skyMiss.parse(store.get('missed')), skyMiss.endSay(q.says).sum))); }   // the estimate is out now, so the game never asks for your own call on this day
+  else if (q.at === q.set.length - 1) q.step = 'end'; else { q.at++; q.why = q.plan = ''; q.step = 'look'; $('msText').open = false; }
+  showMiss(); $('missed').scrollTop = 0; $(q.step === 'look' ? 'msHead' : 'msGo').focus({ preventScroll: true });
+}
 // Give the morning talk: seven true lines, three to say, and the one that decides the day first
 let pep = null;
 function openPep() {
@@ -1591,10 +1655,10 @@ function liftOn() {
 // A mixed bag: five questions, each from its own drill, asked and marked by that drill. Answers count for the season log, never for a drill's own best
 let bag = null;
 const one = set => (bag && set ? [set[Math.floor(Math.random() * set.length)]] : set), setDone = (k, v) => { if (!bag) store.set(k, v); }, roundSay = text => (bag ? `Question ${bag.at + 1} of ${bag.keys.length}` : text), onward = (last, next) => (bag ? bag.at < bag.keys.length - 1 ? 'Next question' : 'How did I do?' : last ? 'How did I do?' : next);
-const bagOpen = { drill: () => openDrill(), steep: () => openEye(), paint: () => openTint(), turns: () => openTurns(), stops: () => openStops(), setskin: () => openLays(), marks: () => openMarks(), weak: () => openWeak(), ripe: () => openRipe(), tales: () => openTales(), overnight: () => openEve(), car: () => openLift(), radio: () => openRadio(), heads: () => openHeads(), briefing: () => openPep(), views: () => openViews(), climbs: () => openClimbs(), sketch: () => openSketch(), where: () => openWhere() };
+const bagOpen = { drill: () => openDrill(), steep: () => openEye(), paint: () => openTint(), turns: () => openTurns(), stops: () => openStops(), setskin: () => openLays(), marks: () => openMarks(), weak: () => openWeak(), ripe: () => openRipe(), tales: () => openTales(), overnight: () => openEve(), missed: () => openMiss(), car: () => openLift(), radio: () => openRadio(), heads: () => openHeads(), briefing: () => openPep(), views: () => openViews(), climbs: () => openClimbs(), sketch: () => openSketch(), sunup: () => openSun(), where: () => openWhere() };
 function openBag() { bag = { keys: window.__bag || mixed.deal(drillLog()), at: 0, says: [] }; bagAsk(); }
 function bagAsk() {
-  const q = bag, asked = () => drill || waits || tints || sight || shape || plot || lost || paper || weak || sunny || tale || eve || pep || overdue || lift || moment || onAir; sweep(); for (let n = 0; n < 4; n++) { bagOpen[q.keys[q.at]](); if (asked()) return; q.keys[q.at] = mixed.swap(q.keys, drillLog()); } title();
+  const q = bag, asked = () => drill || waits || tints || sight || shape || plot || rising || lost || paper || weak || sunny || tale || eve || fault || pep || overdue || lift || moment || onAir; sweep(); for (let n = 0; n < 4; n++) { bagOpen[q.keys[q.at]](); if (asked()) return; q.keys[q.at] = mixed.swap(q.keys, drillLog()); } title();
 }
 // The button after an answer: on to the next drill, or to the score. False while the question is still open, so the drill's own button works as ever
 function bagOn() {
@@ -1686,8 +1750,8 @@ function loop(now) {
 }
 // Panels that all but hide the mountain. It still moves behind them, at a third of the frames
 // Screens with a page of their own: Escape or B goes back to the start
-const PAGE = /^(pair|week|winter|views|climbs|sketch|where|marks|tales|overnight|car|turns|radio|briefing|heads|weak|ripe|mixed)$/;
-const STILL = /^(pause|log|settings|week|pair|marks|tales|overnight|car|briefing|heads|turns|report|note|ride)$/; let nap = 0, rest = 0;
+const PAGE = /^(pair|week|winter|views|climbs|sketch|sunup|where|marks|tales|overnight|missed|car|turns|radio|briefing|heads|weak|ripe|mixed)$/;
+const STILL = /^(pause|log|settings|week|pair|marks|tales|overnight|missed|car|briefing|heads|turns|report|note|ride)$/; let nap = 0, rest = 0;
 function tick(dt, forced) {
   pads(dt); if (duo) { duoTick(dt, forced); return; }
   if (state === 'hike') { hikeTick(dt); audio.update(hiker, state === 'hike'); r.frame(dt, { calm, paused: state !== 'hike' }); return; }
@@ -1821,7 +1885,7 @@ if (r) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) viewEl.addEventListener(t, dropPinch);
   addEventListener('blur', () => { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); if (!live) pause(true); }); addEventListener('pagehide', liveStop); addEventListener('pageshow', e => { if (e.persisted && state === 'live' && !live) title(); });
   document.addEventListener('visibilitychange', () => { audio.suspend(document.hidden); if (!document.hidden) awake.sync(); liveAway(document.hidden); if (document.hidden) { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); pause(true); } });
-  addEventListener('resize', () => { r.resize(); if (state === 'glass') { glassMask(); glass.scope?.resize(); } if (duo) r2.resize(); if (state === 'views') showViews(); if (state === 'climbs') showClimbs(); if (state === 'sketch') showSketch(); if (state === 'winter') showWinter(); if (state === 'where') showWhere(); });
+  addEventListener('resize', () => { r.resize(); if (state === 'glass') { glassMask(); glass.scope?.resize(); } if (duo) r2.resize(); if (state === 'views') showViews(); if (state === 'climbs') showClimbs(); if (state === 'sketch') showSketch(); if (state === 'sunup') showSun(); if (state === 'winter') showWinter(); if (state === 'where') showWhere(); });
   const hold = (id, k) => {
     const el = $(id), ids = new Set(); let t = 0;
     const reset = () => { ids.clear(); clearTimeout(t); t = 0; touch[k] = false; el.classList.remove('on'); };
@@ -1838,7 +1902,7 @@ if (r) {
   lookPad($('hikeLook'), hikeTurn, snowRead, on => { if (hiker) hiker.drag = on; }); lookPad($('drLook'), drillTurn, drillRead); lookPad($('glLook'), glassTurn, glassAt);
   $('mGlass').onclick = $('glassGo').onclick = openGlass; $('glAsk').onclick = () => glassAt(); $('glZoom').onclick = glassZoom; $('glDone').onclick = glassDone; $('backGo').onclick = openBack; $('glPic').onclick = backPicture; $('glBack').onclick = glassLeave; $('glAgain').onclick = () => { $('glEnd').hidden = true; glassText('Take another look.'); $('glAsk').focus({ preventScroll: true }); };
   $('tintsGo').onclick = openTint; $('tintGo').onclick = tintOn; $('tintLeave').onclick = title;
-  $('tabDay').onclick = () => openTab('day'); $('tabDrills').onclick = () => openTab('practice'); $('mixGo').onclick = openBag; $('mxGo').onclick = openBag; $('mxLeave').onclick = title; $('viewsGo').onclick = openViews; $('vwNext').onclick = viewOn; $('vwLeave').onclick = title; $('climbsGo').onclick = openClimbs; $('ctNext').onclick = climbsOn; $('ctLeave').onclick = title; $('ctMap').onclick = climbTap; $('plotGo').onclick = openSketch; $('skGo').onclick = sketchOn; $('skLeave').onclick = title; sketchPad(); $('winterGo').onclick = openWinter; $('wiLeave').onclick = title; $('wiTake').onclick = winterTake; $('wiPrev').onclick = () => winterStep(-1); $('wiNext').onclick = () => winterStep(1); winterPad(); $('marksGo').onclick = openMarks; $('turnsGo').onclick = openTurns; $('tbNext').onclick = turnsOn; $('tbLeave').onclick = title; $('talesGo').onclick = openTales; $('tlGo').onclick = talesOn; $('tlLeave').onclick = title; $('nightGo').onclick = openEve; $('ovGo').onclick = eveOn; $('ovLeave').onclick = title; $('liftGo').onclick = openLift; $('crGo').onclick = liftOn; $('crLeave').onclick = title; $('radioGo').onclick = openRadio; $('countGo').onclick = openHeads; $('hdNext').onclick = headsOn; $('hdLeave').onclick = title; $('talkGo').onclick = openPep; $('bfGo').onclick = pepOn; $('bfLeave').onclick = title; $('rdNext').onclick = radioOn; $('rdLeave').onclick = title; $('ripeGo').onclick = openRipe; $('rpGo').onclick = () => ripeSay(+$('rpHour').value); $('rpNever').onclick = () => ripeSay(null); $('rpNext').onclick = ripeOn; $('rpLeave').onclick = title; $('rpHour').oninput = () => ripeHour(); $('rpLess').onclick = () => ripeHour(-1); $('rpMore').onclick = () => ripeHour(1); $('weakGo').onclick = openWeak; $('wlGo').onclick = weakOn; $('wlLeave').onclick = title; $('wlNone').onclick = () => weakPick(-1); $('mkGo').onclick = marksOn; $('mkLeave').onclick = title; whereSetup();
+  $('tabDay').onclick = () => openTab('day'); $('tabDrills').onclick = () => openTab('practice'); $('mixGo').onclick = openBag; $('mxGo').onclick = openBag; $('mxLeave').onclick = title; $('viewsGo').onclick = openViews; $('vwNext').onclick = viewOn; $('vwLeave').onclick = title; $('climbsGo').onclick = openClimbs; $('ctNext').onclick = climbsOn; $('ctLeave').onclick = title; $('ctMap').onclick = climbTap; $('plotGo').onclick = openSketch; $('skGo').onclick = sketchOn; $('skLeave').onclick = title; sketchPad(); $('sunGo').onclick = openSun; $('suGo').onclick = sunOnward; $('suLeave').onclick = title; $('suMap').onclick = sunTap; $('suHour').oninput = () => sunHour(+$('suHour').value); $('winterGo').onclick = openWinter; $('wiLeave').onclick = title; $('wiTake').onclick = winterTake; $('wiPrev').onclick = () => winterStep(-1); $('wiNext').onclick = () => winterStep(1); winterPad(); $('marksGo').onclick = openMarks; $('turnsGo').onclick = openTurns; $('tbNext').onclick = turnsOn; $('tbLeave').onclick = title; $('talesGo').onclick = openTales; $('tlGo').onclick = talesOn; $('tlLeave').onclick = title; $('nightGo').onclick = openEve; $('ovGo').onclick = eveOn; $('ovLeave').onclick = title; $('missGo').onclick = openMiss; $('msGo').onclick = missOn; $('msLeave').onclick = title; $('liftGo').onclick = openLift; $('crGo').onclick = liftOn; $('crLeave').onclick = title; $('radioGo').onclick = openRadio; $('countGo').onclick = openHeads; $('hdNext').onclick = headsOn; $('hdLeave').onclick = title; $('talkGo').onclick = openPep; $('bfGo').onclick = pepOn; $('bfLeave').onclick = title; $('rdNext').onclick = radioOn; $('rdLeave').onclick = title; $('ripeGo').onclick = openRipe; $('rpGo').onclick = () => ripeSay(+$('rpHour').value); $('rpNever').onclick = () => ripeSay(null); $('rpNext').onclick = ripeOn; $('rpLeave').onclick = title; $('rpHour').oninput = () => ripeHour(); $('rpLess').onclick = () => ripeHour(-1); $('rpMore').onclick = () => ripeHour(1); $('weakGo').onclick = openWeak; $('wlGo').onclick = weakOn; $('wlLeave').onclick = title; $('wlNone').onclick = () => weakPick(-1); $('mkGo').onclick = marksOn; $('mkLeave').onclick = title; whereSetup();
   $('stopsGo').onclick = openStops; $('laysGo').onclick = openLays; $('stopGo').onclick = () => (map.stop?.pact ? livePick('go') : trio ? trioOn() : stopOn()); $('lvPact').onclick = () => liveAgree(); $('lvDraw').onclick = () => liveAgree(true); $('lvPick').onclick = () => { liveDraft(); $('lvRun').focus({ preventScroll: true }); $('lvPicker').scrollIntoView({ block: 'nearest' }); }; $('lvRun').onchange = e => liveDraft(e.target.value); $('lvShuffle').onclick = () => liveDraft(); $('lvUse').onclick = liveUse; $('trioGo').onclick = () => openTrio(st.line); $('stopLeave').onclick = () => (map.stop?.pact ? liveHome() : title());
   $('eyeGo').onclick = openEye; $('eyDeg').oninput = () => eyeDeg(); $('eyLess').onclick = () => eyeDeg(-1); $('eyMore').onclick = () => eyeDeg(1); $('eyYes').onclick = () => eyeSay(true); $('eyNo').onclick = () => eyeSay(false);
   $('blowGo').onclick = openDrill; $('drGo').onclick = drillPoint; $('drRead').onclick = () => drillRead(); $('drNext').onclick = drillOn; $('drAgain').onclick = drillBack; $('drLeave').onclick = $('drQuit').onclick = title; $('drRose').replaceChildren(...SIDES.map((n, i) => { const e = made('button', n); e.type = 'button'; e.dataset.at = n; e.setAttribute('aria-label', `${COMPASS[i]}-facing`); e.onclick = () => drillSide(i); return e; }));
@@ -1867,5 +1931,5 @@ if (r) {
   showMute();
   $('bMute').onclick = () => { audio.mute(!audio.muted); store.set('mute', audio.muted ? '1' : '0'); showMute(); };
   const ready = loadStevens().catch(() => { st.on = false; });
-  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (able()) liveOpened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, title, get bag() { return bag; }, get ride() { return ride; }, get paper() { return paper; }, get weak() { return weak; }, get sunny() { return sunny; }, get onAir() { return onAir; }, get tale() { return tale; }, get eve() { return eve; }, get overdue() { return overdue; }, get pep() { return pep; }, get lift() { return lift; }, get moment() { return moment; }, get trio() { return trio; }, get lost() { return lost; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get shape() { return shape; }, get plot() { return plot; }, get live() { return live; }, get cold() { return cold; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
+  Promise.all([ready, document.fonts.load('800 82px "Barlow Condensed"').catch(() => {})]).finally(() => { const tour = params.get('guide') === '1'; if (params.get('steps') === '1') store.set('path', ''); if (params.get('call') === '1') store.set('call', '1'); if (params.get('guess') === '1' && !set.time) change({ time: true }); title(); map.changed = () => { if (state === 'map') coach(); }; opened(); if (able()) liveOpened(); if (tour && state === 'title' && st.lines.length) guideGo(); else if (params.get('daily') === '1' && state === 'title' && st.lines.length) goDaily(); window.__game = { watch, title, get bag() { return bag; }, get ride() { return ride; }, get paper() { return paper; }, get weak() { return weak; }, get sunny() { return sunny; }, get onAir() { return onAir; }, get tale() { return tale; }, get eve() { return eve; }, get fault() { return fault; }, get overdue() { return overdue; }, get pep() { return pep; }, get lift() { return lift; }, get moment() { return moment; }, get trio() { return trio; }, get lost() { return lost; }, get rising() { return rising; }, get last() { return look2; }, get chat() { return chat; }, get hiker() { return hiker; }, get drill() { return drill; }, get waits() { return waits; }, get tints() { return tints; }, get sight() { return sight; }, get shape() { return shape; }, get plot() { return plot; }, get live() { return live; }, get cold() { return cold; }, get glass() { return glass; }, runs, runLink, get ghost() { return ghost; }, get pal() { return pal; }, closet, get look() { return look; }, get sim() { return sim; }, get state() { return state; }, get duo() { return duo; }, get r2() { return r2; }, r, tick, drop, bump, map, openMap, setLens: v => { lensLock = v; } }; requestAnimationFrame(t => { last = t; loop(t); }); });
 }

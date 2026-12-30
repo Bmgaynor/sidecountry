@@ -22,6 +22,8 @@ export const SKILLS = {
   word: { name: 'Saying where, what and what to do', drill: 'radio', tip: 'Your radio calls leave something out. Say where it is, what it is, and what to do about it.' },
   theirs: { name: "Left and right from your partner's side", drill: 'radio', tip: 'Left and right get swapped on the radio. Your partner faces you, so say it from their side.' },
   change: { name: 'Noticing when a plan is out of date', drill: 'overnight', tip: "You hang on to yesterday's plan. Read each morning as if you had never seen the last one." },
+  plan: { name: 'Checking the forecast against the morning', drill: 'missed', tip: 'A forecast that missed slips past you. Put it beside what you find at dawn, one row at a time.' },
+  calm: { name: 'Leaving a good plan alone', drill: 'missed', tip: 'You change plans for things that do not touch your slope. Ask which way it loads and how much snow it had to move.' },
   ask: { name: 'Asking so people can answer', drill: 'car', tip: 'Worries in the car go unsaid. Ask the quiet one what is on their mind, then wait.' },
   hear: { name: 'Changing the plan when someone says no', drill: 'car', tip: 'You hear the worry and go anyway. One no is enough to change a plan.' },
   lead: { name: 'Saying the big thing first', drill: 'briefing', tip: 'The thing that decides the day comes out too late in your morning talk. Open with it.' },
@@ -29,6 +31,7 @@ export const SKILLS = {
   sit: { name: 'Doing the next thing when someone is late', drill: 'heads', tip: 'You wait too long for a late partner. Agree on a time, and when it is up, call.' },
   rush: { name: 'Trying the quick thing first', drill: 'heads', tip: 'You leave the stop too soon. Give it its time, call, look, and only then climb.' },
   climb: { name: 'Seeing the climb in the lines', drill: 'climbs', tip: 'The climb hides in the lines. Follow a track with a finger: many lines at once is steep, none at all is flat.' },
+  shade: { name: 'Knowing when a slope gets the sun', drill: 'sunup', tip: 'The sun gets to slopes when you do not expect it. Start with the side they face, then look toward the sun for a ridge in the way.' },
   height: { name: 'Using the altitude', drill: 'where', tip: 'You had the altitude and landed at another one. It puts you on one line of the map, so start there.' },
 };
 const extra = (v, k) => v.why[k] > v.all * 0.2;
@@ -45,6 +48,7 @@ export const DRILLS = {
   ripe: { name: 'When does it turn to corn?', of: ['sun'], missed: { sun: v => v.points < 2 } },
   tales: { name: "Read a stranger's trip report", of: ['proof', 'match', 'talk'], missed: { proof: v => v.hit < v.of, match: v => v.match > 0, talk: v => v.talk > 0 } },
   overnight: { name: 'What changed overnight?', of: ['change', 'wind'], missed: { change: v => !!v.change, wind: v => !!v.wind } },
+  missed: { name: 'The forecast missed', of: ['plan', 'calm', 'wind'], missed: { plan: v => !!v.less || !!v.blind, calm: v => !!v.more, wind: v => !!v.wind } },
   briefing: { name: 'Give the morning talk', of: ['lead', 'point', 'wind'], missed: { lead: v => !!v.lead, point: v => v.over > 0, wind: v => !!v.wind } },
   car: { name: 'Talk in the car', of: ['ask', 'hear'], missed: { ask: v => !!v.ask, hear: v => !!v.hear } },
   radio: { name: 'Say it over the radio', of: ['word', 'theirs'], missed: { word: v => v.points < 2 && !v.mirror, theirs: v => !!v.mirror } },
@@ -52,6 +56,7 @@ export const DRILLS = {
   views: { name: 'Which view is this map?', of: ['way', 'shape'], missed: { way: v => !!v.way, shape: v => !v.good && !v.way } },
   climbs: { name: 'Which track is this profile?', of: ['climb'], missed: { climb: v => !v.good } },
   sketch: { name: 'Sketch the profile', of: ['climb'], missed: { climb: v => v.points < 2 } },
+  sunup: { name: 'When does the sun get there?', of: ['shade'], missed: { shade: v => v.points < 2 } },
   where: { name: 'Where are you?', of: ['height', 'shape', 'way'], missed: { height: v => !v.spot && v.high, shape: v => !v.spot && !v.high, way: v => !v.way } },
 };
 // What one answer missed, from what the drill's own judge said about it
