@@ -19,6 +19,19 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T14:50:00Z",
+      "version": "0.125",
+      "title": "One line, two of you",
+      "done": [
+        "In a live race set to Down together, tap Draw a line together: you take turns to put down a point on the same map, all the way to the road",
+        "The map says what it thinks of each bit before you place it, from slope angle and wind side only",
+        "Take your last point back, or say Not there to your friend's",
+        "The finished line is yellow wands on the hill for both of you, and the end says how close each of you kept to it",
+        "Watch it back shows the line you drew, too",
+        "Both players need this version, so refresh before you send an invite"
+      ]
+    },
+    {
       "time": "2026-12-30T13:07:00Z",
       "version": "0.124",
       "title": "Tidier live races",

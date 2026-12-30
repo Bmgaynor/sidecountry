@@ -4,8 +4,8 @@ import { Sim, DT } from './sim.js';
 import { gear } from './gear.js';
 import { lookCode, lookFrom } from './replay.js';
 import { known } from './signals.js';
-import { read as plan, readMade } from './pact.js';
-export const V = 4, RATE = 12, LAG = 0.2, HOLD = 3.5, SIDE = 1.7, MODES = { first: 'First one down', both: 'Down together' }, MOST = 10, SNOW = 110;
+import { read as plan, readHeld, readMade } from './pact.js';
+export const V = 5, RATE = 12, LAG = 0.2, HOLD = 3.5, SIDE = 1.7, MODES = { first: 'First one down', both: 'Down together' }, MOST = 10, SNOW = 110;
 const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''), un64 = s => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
 export const cleanName = s => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 16);
 // Addresses a browser may offer: its own on the wifi (often hidden behind a made-up .local name) and the one the internet sees
@@ -52,7 +52,7 @@ export function hear(text) {
     case 'sign': return known(j.s) ? { k: 'sign', s: j.s } : null;
     case 'go': return num(j.in, 0, 10) ? { k: 'go', in: j.in } : null;
     case 'slide': return Array.isArray(j.s) && j.s.length <= SNOW && j.s.every(q => Array.isArray(q) && q.length === 6 && num(q[0], -9999, 9999) && num(q[1], -999, 99999) && num(q[2], -80, 80) && num(q[3], -80, 80) && num(q[4], 0.3, 4) && num(q[5], 0.5, 2)) ? { k: 'slide', snow: j.s.map(([x, z, vx, vz, r, k], i) => ({ x, z, vx, vz, r, k, life: 1, seed: (i * 0.618) % 1 })) } : null;
-    case 'end': return ['road', 'buried'].includes(j.how) && num(j.t, 0, 7200) && num(j.score, 0, 9999999) && readMade(j.m) ? { k: 'end', how: j.how, t: j.t, score: Math.round(j.score), made: j.m } : null;
+    case 'end': return ['road', 'buried'].includes(j.how) && num(j.t, 0, 7200) && num(j.score, 0, 9999999) && readMade(j.m) && readHeld(j.l) ? { k: 'end', how: j.how, t: j.t, score: Math.round(j.score), made: j.m, held: j.l } : null;
     default: return null;
   }
 }

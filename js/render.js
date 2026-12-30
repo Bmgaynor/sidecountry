@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.min.js';
 import { STOCK, SWATCH } from './skier.js';
 import { RADIUS } from './safe.js';
+import { walk } from './plan.js';
 import { CELL, LANE, smooth, lerp, clamp, rng } from './terrain.js';
 import { CLEAR } from './weather.js';
 import { Pace } from './pace.js';
@@ -503,6 +504,8 @@ export class Renderer {
     for (const e of sim.moments) { const k = shape[e.kind]; if (!k) continue; const m = new T.Mesh(new k[0](...k.slice(1)), new T.MeshBasicMaterial({ color: e.kind === 'pass' ? 0xf4c430 : e.kind === 'slide' ? 0x14202e : ink[e.side], fog: false })); m.position.set(e.x, this.t.height(e.x, e.z) + 2.2, e.z); m.userData.t = e.t; G.add(m); }
     // The stops you agreed on before the race (pact.js), big enough to see from out there
     if (sim.stops?.length) { const pole = new T.BoxGeometry(0.7, 17, 0.7), flag = new T.BoxGeometry(7, 4.2, 0.5); pole.translate(0, 8, 0); flag.translate(3.6, 14.4, 0); const g = T.mergeGeometries([pole, flag]); pole.dispose(); flag.dispose(); for (const q of sim.stops) { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x2f62b8, fog: false })); m.position.set(q.x, this.t.height(q.x, q.z), q.z); m.userData.t = 0; G.add(m); } }
+    // The line you drew together: yellow posts all the way down
+    if (sim.route) { const g = new T.BoxGeometry(0.9, 7, 0.9), list = walk(sim.route, 25), w = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color: 0xf4c430, fog: false }), list.length), m = new T.Matrix4(); w.frustumCulled = false; w.userData.t = 0; list.forEach((q, i) => w.setMatrixAt(i, m.makeTranslation(q.x, this.t.height(q.x, q.z) + 3, q.z))); G.add(w); }
     this.scene.add(G);
   }
   // Your whole line as a ribbon on the snow, for looking at from above. It is drawn as the skier gets there
@@ -809,7 +812,7 @@ export class Renderer {
     for (const q of this.lines || []) {
       const w = q.of || s; q.line.visible = q.pin.visible = !!o.fly; if (!o.fly) continue; let n = w.at < q.was ? 0 : q.n; while (n < q.at.length - 1 && q.at[n] < w.at) n++; q.n = n; q.was = w.at; q.line.geometry.setDrawRange(0, n * 6); const ps = 0.4 + 0.6 * this.flyZ; q.pin.scale.setScalar(ps); q.pin.position.set(w.p.x, w.p.y + 5 + 2 * ps + (o.calm || w.run.how === 'buried' || s.run.how === 'buried' ? 0 : Math.sin(this.clock.value * 4) * 0.8 * ps), w.p.z);
     }
-    if (this.notes) { this.notes.visible = !!o.fly; for (const q of this.notes.children) { q.visible = q.userData.t <= s.time; q.scale.setScalar(0.5 + 0.5 * this.flyZ); } }
+    if (this.notes) { this.notes.visible = !!o.fly; for (const q of this.notes.children) { q.visible = q.userData.t <= s.time; if (!q.isInstancedMesh) q.scale.setScalar(0.5 + 0.5 * this.flyZ); } }
     this.reach.value = o.fly || o.title || o.closet || s.first ? 2 : Math.max(7.6, Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) + 0.3);   // as far as the skier, even when the camera pulls back
     this.cam.updateProjectionMatrix();
     this.far.position.set(this.cam.position.x, this.cam.position.y - 60, this.cam.position.z);
