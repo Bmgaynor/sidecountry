@@ -352,8 +352,24 @@ export class PlanMap {
         for (let j = j0; j < j1; j++) for (let i = 0; i < nx; i++) {
           const a = t.node(i - o, j), b = t.node(i + 1 - o, j), c = t.node(i - o, j + 1), e = t.node(i + 1 - o, j + 1);
           const gx = (b + e - a - c) / (2 * CELL), gz = (c + e - a - b) / (2 * CELL), s = t.slopeOf({ x: gx, z: gz }), l = 1 / Math.hypot(1, gx, gz);
-          const lit = Math.max(0, Math.min(1, 0.62 + 0.55 * (gx * 0.55 + 0.5 + gz * 0.42) * l)); let R = 236 * lit + 10, G = 242 * lit + 8, B = 251 * lit + 4;
-          const q = shade ? BAND[band(s)] : ''; if (q) { const m = 0.62; R = R * (1 - m) + parseInt(q.slice(1, 3), 16) * m; G = G * (1 - m) + parseInt(q.slice(3, 5), 16) * m; B = B * (1 - m) + parseInt(q.slice(5, 7), 16) * m; }
+          // Multi-directional Swiss hillshade: warm sunlit ridges + cool alpine-blue shadows
+          const key = Math.max(0, Math.min(1, 0.54 + 0.68 * (gx * 0.56 + 0.50 + gz * 0.44) * l));
+          const fill = Math.max(0, Math.min(1, 0.52 + 0.48 * (-gx * 0.46 + 0.65 + gz * 0.32) * l));
+          const lit = key * 0.72 + fill * 0.28;
+          let R = 176 + 78 * lit, G = 194 + 58 * lit, B = 222 + 30 * lit;
+          // Canopy density shading so open alpine bowls, skiable glades, and thick timber read at a glance
+          const cov = t.cover ? Math.min(1, t.cover((i - o + 0.5) * CELL, (j + 0.5) * CELL)) : 0;
+          if (cov > 0.05 && !usePic) {
+            const cm = Math.min(1, cov * 1.15) * (shade ? 0.16 : 0.34);
+            R = R * (1 - cm) + 128 * cm; G = G * (1 - cm) + 174 * cm; B = B * (1 - cm) + 148 * cm;
+          }
+          // Exposed Cascade granite cliff shading on walls >47 deg
+          if (s > 47 && !usePic) {
+            const rm = Math.min(1, (s - 47) / 10) * (shade ? 0.32 : 0.58);
+            const rk = 62 + 44 * lit;
+            R = R * (1 - rm) + rk * rm; G = G * (1 - rm) + (rk + 5) * rm; B = B * (1 - rm) + (rk + 14) * rm;
+          }
+          const q = shade ? BAND[band(s)] : ''; if (q) { const m = 0.60; R = R * (1 - m) + parseInt(q.slice(1, 3), 16) * m; G = G * (1 - m) + parseInt(q.slice(3, 5), 16) * m; B = B * (1 - m) + parseInt(q.slice(5, 7), 16) * m; }
           if (usePic && q) { R = parseInt(q.slice(1, 3), 16); G = parseInt(q.slice(3, 5), 16); B = parseInt(q.slice(5, 7), 16); }
           img.data.set([R, G, B, usePic ? (q ? 105 : 0) : 255], ((j - j0) * nx + i) * 4);
           // Contours by marching squares
@@ -375,7 +391,12 @@ export class PlanMap {
       const tw = Math.ceil(t.half / 48); for (let x = -tw; x < tw; x++) for (let z = 0; z <= this.t.length / 48; z++) for (const q of t.tile(x, z)) {
         if (usePic) break;
         const X = (q.x + this.t.half) * k, Z = q.z * k;
-        if (t.real) { const r = Math.max(0.8, (1.1 + q.h * 0.06) * k); g.fillStyle = '#2f5a50'; g.globalAlpha = near ? 0.24 : 0.5; g.fillRect(X - r, Z - r, r * 2, r * 2); continue; }
+        if (t.real) {
+          const r = Math.max(0.9, (1.05 + q.h * 0.065) * k);
+          g.fillStyle = q.h >= 12 ? '#1c4438' : '#2d5c4e'; g.globalAlpha = near ? 0.24 : q.h >= 12 ? 0.56 : 0.44;
+          g.beginPath(); g.arc(X, Z, r, 0, 6.283); g.fill();
+          continue;
+        }
         g.fillStyle = q.rock ? INK : '#2f5a50'; g.globalAlpha = q.rock ? 0.9 : 0.62; g.beginPath();
         if (q.rock) { g.moveTo(X - 2.4, Z + 2); g.lineTo(X, Z - 2.4); g.lineTo(X + 2.4, Z + 2); } else g.arc(X, Z, Math.max(1.1, k * 2), 0, 7); g.fill();
       }
@@ -476,9 +497,19 @@ export class PlanMap {
     const box = !this.you && !busy && (this.mode === 'up' || this.mode === 'look' && !on) && this.skin; $('oldBox').hidden = !box; if (box) { const u = this.ups.length > 1 ? this.upSaid : null; $('oldText').textContent = oldtrack.mapText(this.skinUp, u, this.covered); $('oldNote').textContent = oldtrack.NOTE; $('oldGo').hidden = !!u?.done && oldtrack.share(u) > 0.95; }
     const climb = this.mode === 'up' && this.ups.length > 1; $('lineBox').hidden = !(on || climb) || !!this.you || !!this.idea || this.mode === 'stop'; if (!(on || climb) || this.you || this.idea || this.mode === 'stop') return;
     if (this.mode !== 'draw' && this.mode !== 'alt' && this.ups.length > 1 && (climb || !on)) { this.upPanel(); return; }
-    const a = analyse(this.t, this.mode === 'alt' && this.alt.length > 1 ? this.alt : this.pts), c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2); c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d);
-    const hi = a.samples[0].ft, lo = Math.min(...a.samples.map(s => s.ft)), y = s => 4 + (hi - s.ft) / Math.max(1, hi - lo) * (h - 16), bw = w / a.samples.length;
+    const a = analyse(this.t, this.mode === 'alt' && this.alt.length > 1 ? this.alt : this.pts), c = $('profile'), w = c.clientWidth || 300, h = 60, d = Math.min(devicePixelRatio || 1, 2); c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d);
+    const hi = a.samples[0].ft, lo = Math.min(...a.samples.map(s => s.ft)), y = s => 11 + (hi - s.ft) / Math.max(1, hi - lo) * (h - 21), bw = w / a.samples.length;
     a.samples.forEach((s, i) => { g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y(s), bw + 0.6, h - y(s)); if (s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
+    // Tiny evergreen silhouettes along the profile crest wherever the line passes through timber
+    g.fillStyle = '#1f4d3d'; let lastTx = -9;
+    a.samples.forEach((s, i) => {
+      if (!(s.cover > 0.14)) return;
+      const x = (i + 0.5) * bw, gap = Math.max(4.5, 10 - s.cover * 6);
+      if (x - lastTx < gap) return; lastTx = x;
+      const py = y(s), th = 5 + Math.min(1, s.cover) * 5, tw = 2.6 + Math.min(1, s.cover) * 1.4;
+      g.beginPath(); g.moveTo(x, py - th); g.lineTo(x - tw, py); g.lineTo(x + tw, py); g.closePath(); g.fill();
+    });
+    g.beginPath(); a.samples.forEach((s, i) => g[i ? 'lineTo' : 'moveTo']((i + 0.5) * bw, y(s))); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke();
     $('lineSum').textContent = `${this.mode === 'alt' && this.alt.length > 1 ? 'Plan B. ' : ''}Steepest ${Math.round(a.max)}°. ${n(a.steep * FT)} ft on 30° or more, ${n(a.suspect * FT)} ft of it suspect. Drops ${n(a.drop)} ft.${a.complete || this.mode === 'alt' ? '' : ' Carry it to the bottom for the plan bonus.'}`;
   }
   // The way up, worked out once for as long as nothing about it changes. A climb gets its own copy, because it writes on it
@@ -519,9 +550,19 @@ export class PlanMap {
   laySkin(steps = 1e9) { const m = this.skinMemo; for (; m?.work && steps > 0; steps--) { const s = m.work.next(); if (s.done) { m.pts = s.value; m.work = null; } } }
   get skinUp() { const m = this.skinMemo, key = `${this.legs}|${this.snowKey}`; if (m.key !== key) { m.key = key; m.up = analyseUp(this.t, m.pts, this.legs, this.snow); } return m.up; }
   upPanel() {
-    const n = v => Math.round(v).toLocaleString(), a = this.upSaid, c = $('profile'), w = c.clientWidth || 300, h = 54, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
+    const n = v => Math.round(v).toLocaleString(), a = this.upSaid, c = $('profile'), w = c.clientWidth || 300, h = 60, d = Math.min(devicePixelRatio || 1, 2), m = this.t.meta;
     c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const hs = a.samples.map(s => s.h), lo = Math.min(...hs), hi = Math.max(...hs), bw = w / hs.length;
-    a.samples.forEach((s, i) => { const y = 4 + (hi - s.h) / Math.max(1, hi - lo) * (h - 16); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
+    const py = s => 11 + (hi - s.h) / Math.max(1, hi - lo) * (h - 21);
+    a.samples.forEach((s, i) => { const y = py(s); g.fillStyle = BAND[band(s.slope)] || '#b9cae6'; g.fillRect(i * bw, y, bw + 0.6, h - y); if (s.exposed || s.suspect) { g.fillStyle = INK; g.fillRect(i * bw, h - 6, bw + 0.6, 6); } });
+    g.fillStyle = '#1f4d3d'; let lastTx = -9;
+    a.samples.forEach((s, i) => {
+      const cov = this.t.cover ? this.t.cover(s.x, s.z) : 0; if (!(cov > 0.14)) return;
+      const x = (i + 0.5) * bw, gap = Math.max(4.5, 10 - cov * 6);
+      if (x - lastTx < gap) return; lastTx = x;
+      const y = py(s), th = 5 + Math.min(1, cov) * 5, tw = 2.6 + Math.min(1, cov) * 1.4;
+      g.beginPath(); g.moveTo(x, y - th); g.lineTo(x - tw, y); g.lineTo(x + tw, y); g.closePath(); g.fill();
+    });
+    g.beginPath(); a.samples.forEach((s, i) => g[i ? 'lineTo' : 'moveTo']((i + 0.5) * bw, py(s))); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke();
     const all = Math.round(a.hours * 60) + USUAL.car + USUAL.top, H = Math.floor(all / 60), M = all % 60;
     $('lineSum').textContent = `From ${m.car}${m.walk ? `, ${m.walk} miles in` : ''}: climbs ${n(a.gain * FT)} ft${this.covered ? '. You guess how long' : ` in about ${H} h ${M} min, with the changeovers`}. ${n(a.exposed * FT)} ft on or under suspect slopes.${a.tooSteep > 30 ? ` ${n(a.tooSteep * FT)} ft is too steep to skin well.` : ''}${this.covered ? '' : trail.planText(a.trail, this.partner?.())}`;
   }
