@@ -121,11 +121,11 @@ const link = () => (st.on ? `?line=${st.line}&day=${st.day}${at()}` : `?seed=${s
 
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
-const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false;
+const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false, overT = 0;
 const keys = new Set(), touch = { l: false, r: false, pop: false, skid: false };
 audio.mute(store.get('mute') === '1');
 
-function setState(s) { state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.classList.toggle('whiteout', !!sim?.nav); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
+function setState(s) { clearTimeout(overT); overT = 0; state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.classList.toggle('whiteout', !!sim?.nav); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
 // The wardrobe
 let look = parse(store.get('skier'));
 function wear(o) { look = o; store.set('skier', JSON.stringify(o)); r.makeSkier(o); racks(); }
@@ -290,7 +290,7 @@ function bump() { audio.start(); undress(); ghost = rival = pal = rec = saved = 
 function bumped() { const s = sim, n = bumpBonus(s.time); climb = null; drop(); sim.score = sim.bank = n; toast(n ? `Up in ${s.time.toFixed(0)} s. +${n} to start` : 'Up you go. Quicker next time for a head start', n ? 'good' : 'info', 3200); }
 const map = new PlanMap(); let mapFrom = 'title', climb = null;
 function openMap() {
-  if (duo || sim.sled || !['title', 'play', 'pause', 'over'].includes(state) || state === 'title' && waiting()) return;
+  if (duo || sim?.sled || sim?.replay || !['title', 'play', 'pause', 'over'].includes(state) || state === 'title' && waiting()) return;
   mapFrom = state === 'play' ? 'pause' : state; if (mapFrom !== 'pause') unsettle(); setState('map'); map.flags = sim.t.old && trek ? trek.notes : []; const old = past()?.look || null; lastWord();
   map.open(sim.t, mapFrom === 'pause' ? { x: sim.p.x, z: sim.p.z, heading: sim.heading, trail: sim.trail, ...(sim.nav && { ft: sim.nav.ft, leg: sim.nav.at, legs: sim.nav.legs, ask: refix.canAsk(sim) ? { p: { x: sim.p.x, z: sim.p.z }, sure: sim.sure.at, ft: bearing.altitude(sim.t, sim.p) } : null }) } : null, old, !!sim.nav); $('mapEnd').focus({ preventScroll: true });
 }
@@ -352,7 +352,7 @@ function judgeChat(how, entry) {
 function closeMap(go) {
   if (state !== 'map' || map.climbing) return; if (map.stop || map.tint) { title(); return; } if (map.site) { map.closeSite(); return; } if (map.fix) { $('fixNo').click(); return; } if (map.what) { map.closeWhat(); return; } if (map.idea) { if (go) return; map.idea = null; unsettle(); map.draw(); return; } if (go && askRobin()) { quick = go === 'quick'; return; }
   if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); const done = (how, up) => { climb = up; up.day ||= outing(map.lastClimb); up.word = map.note; up.kit = map.lastClimb.kit; up.told = map.lastClimb.told; up.guess = map.guessing && map.guess?.seed === map.seed && map.guess.said ? map.guess : null; up.miles = sim.t.meta.walk || 0; up.friend = along(); up.leads = map.lastClimb.leads; if (how === 'top' && !guide && !rival && map.plan && map.backup) lastLook(up); else if (how === 'top') dropIn(); else endDay(how); }; if (go === 'quick') map.climb(done); else hikeUp(done); return; }
-  climb = null; if (mapFrom === 'pause') setState(go ? 'play' : 'pause'); else if (go) dropIn(); else setState(mapFrom); }
+  climb = null; if (mapFrom === 'pause') { if (go && sim?.over && !duo && !sim.replay && !sim.sled) ended(); else setState(go ? 'play' : 'pause'); } else if (go) dropIn(); else setState(mapFrom); }
 // The climb in 3D. The same climb the map walks, seen from behind the skier or through their eyes. You can hand it to the map at any point
 let quick = false, hiker = null, mate = null, hikeDone = null, day3 = null; const sunNow = c => sunOn(sim.t.dayInfo.day, c.hour, sim.t.azimuth);
 function hikeUp(done) {
@@ -898,7 +898,7 @@ async function restore(f) {
     store.set('calls', JSON.stringify(mergeCalls(calls(), parseCalls(o.data.calls)))); store.set('goals', JSON.stringify(merge(parseGoals(store.get('goals')), parseGoals(o.data.goals)))); store.set('runs', JSON.stringify([...mine, ...all.filter(q => !have.has(q.when))].sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 200))); store.set('log', JSON.stringify([...days, ...JSON.parse(o.data.log || '[]').filter(e => e?.day && !had.has(key(e)))].slice(-200))); look = parse(store.get('skier')); r.makeSkier(look); showLog(); $('runSum').textContent = 'Backup loaded.';
   } catch { $('runSum').textContent = 'That file is not a Sidecountry backup. Nothing was changed.'; }
 }
-function ended() { setState('over'); const on = !$('onward').hidden; $('again').classList.toggle('main', !on); $(on ? 'onward' : 'again').focus({ preventScroll: true }); $('over').scrollTop = 0; $('over').querySelector('.acts').scrollLeft = 0; }
+function ended() { overT = 0; setState('over'); const on = !$('onward').hidden; $('again').classList.toggle('main', !on); $(on ? 'onward' : 'again').focus({ preventScroll: true }); $('over').scrollTop = 0; $('over').querySelector('.acts').scrollLeft = 0; }
 // Days that end without skiing down
 function endDay(how) {
   if (state === 'title') { climb = null; sim = build(); }
@@ -998,7 +998,7 @@ function over(how) {
   if (climb?.gear) rows.push(['Dropped in', clock(climb.dropAt)], ['Changeovers', `${climb.gear.car + climb.gear.top} min`]);
   if (sim.marks) rows.push(['Held your line', `${Math.round(sim.held * 100)}%${sim.bonus?.plan ? ` +${sim.bonus.plan.toLocaleString()}` : ''}`]);
   $('stats').replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
-  setTimeout(ended, how === 'road' ? 500 : 1300);
+  clearTimeout(overT); overT = setTimeout(ended, how === 'road' ? 500 : 1300);
 }
 function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
@@ -1507,7 +1507,7 @@ function coach() {
   }
   const c = callSay(trip.how, trip.good); say(head, trip.good === false ? c.text : `${c.text} ${NEXT}`, '', [['Pick my own day', () => { title(); $('title').scrollTop = 0; }]], ''); place($('call'));
 }
-function pause(on) { if (on && state === 'hike' && hiker.going && $('hikeAsk').hidden) { hiker.going = false; hikeHud(); } if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') setState('play'); }
+function pause(on) { if (on && state === 'hike' && hiker.going && $('hikeAsk').hidden) { hiker.going = false; hikeHud(); } if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') { if (sim?.over && !duo && !sim.replay && !sim.sled) ended(); else setState('play'); } }
 
 if (r) {
   addEventListener('keydown', e => {
@@ -1533,7 +1533,7 @@ if (r) {
     if (state === 'drill') { if (code === 'KeyE') drillRead(); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (drill.step === 'look') drillPoint(); } return; }
     if (code === 'KeyF') askWait();
     if (code === 'KeyM' && !map.hole && !map.noting && !map.packing && !map.telling && !map.asking) state === 'map' ? closeMap(mapFrom === 'pause') : openMap();
-    if (code === 'KeyR' && (state === 'play' || state === 'over')) { state = 'over'; drop(); }
+    if (code === 'KeyR' && !sim?.replay && !sim?.sled && (state === 'play' || state === 'over')) { if (state === 'over' && $('final').hidden) title(); else { climb = null; drop(); } }
   });
   addEventListener('keyup', e => { held.delete(e.code); keys.delete(translate(set.keys, e.code)); keys.delete(e.code); });
   apply(); $('opts').onclick = $('pOpts').onclick = settings; $('setBack').onclick = () => setState(setFrom); $('oAlt').onclick = () => change({ alt: !set.alt }); $('oBig').onclick = () => change({ big: !set.big }); $('oTime').onclick = () => change({ time: !set.time }); $('keyStock').onclick = () => { asking = null; $('keySay').textContent = 'Keys are back to normal.'; change({ keys: { ...STOCK_KEYS } }); };
