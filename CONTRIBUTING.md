@@ -63,6 +63,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/whichtrack.js` | The drill on matching a climb's profile to a track on the map |
 | `js/sketch.js` | The drill on drawing a climb's profile from the map |
 | `js/winter.js` | One winter on one page, to pick a morning from |
+| `js/weakday.js` | The drill on which day left the weak layer |
 | `js/live.js`, `js/wire.js` | Racing a friend live, straight from one browser to the other |
 | `js/leftout.js` | What you keep leaving out of the talk with Robin, in the season log |
 | `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |

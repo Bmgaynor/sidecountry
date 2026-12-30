@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T08:36:00Z",
+      "version": "0.118",
+      "title": "Which day left the weak layer?",
+      "done": [
+        "New quick drill: the ten days before a real morning as a chart, with no words on it. Tap the day that most likely left something bad in the snow",
+        "Rain then a freeze, a long cold spell, warm wet days or a big dump. Some weeks nothing stands out, and saying so is right",
+        "Then the game's own reading lights up, with how much snow has landed on it since",
+        "It's in the mixed bag and the season log as well"
+      ]
+    },
+    {
       "time": "2026-12-30T07:26:00Z",
       "version": "0.117",
       "title": "Race a friend, live",
