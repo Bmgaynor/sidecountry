@@ -19,7 +19,19 @@
   ],
   "updates": [
     {
-      "time": "2026-12-30T19:42:00Z",
+      "time": "2026-12-30T20:35:00Z",
+      "version": "0.129",
+      "title": "When does it turn to corn?",
+      "done": [
+        "A new drill under Practice: five real slopes on real spring mornings after a freeze",
+        "Work out which way the slope faces from the map, then slide the clock to the hour you'd ski it, or say it stays ice",
+        "Then see that slope hour by hour, from ice to corn to slush",
+        "An hour early earns a point, because you can wait. Late costs more, because soaked snow slides",
+        "It joins the mixed bag, and the season log counts how often the timing got you"
+      ]
+    },
+    {
+      "time": "2026-12-30T20:34:00Z",
       "version": "0.128",
       "title": "Drills on a phone held sideways",
       "done": [

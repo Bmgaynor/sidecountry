@@ -64,6 +64,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/sketch.js` | The drill on drawing a climb's profile from the map |
 | `js/winter.js` | One winter on one page, to pick a morning from |
 | `js/weakday.js` | The drill on which day left the weak layer |
+| `js/ripe.js` | The drill on when a spring slope turns to corn |
 | `js/live.js`, `js/wire.js` | Racing a friend live, straight from one browser to the other |
 | `js/signals.js` | Arm signals in a live race, and how often you skied one at a time |
 | `js/pact.js` | Agreeing with a friend where to stop before a live race |

@@ -142,6 +142,13 @@ export function drawRadio(c, t, q, ways = []) {
   // Names go on the far side from the arrows, and off the edge of nothing
   for (const [n, p, up] of [['Robin', q.pal, -1], ['You', q.me, 1]]) word(g, n, clamp(X(p.x), 26, w - 26), clamp(Z(p.z) + (up < 0 ? -14 : 27) * s, 18, w - 6), 20 * s);
 }
+// When does it turn to corn? A ring on the slope and which way north is. `said` adds the way it faces
+export function drawFacing(c, t, q, said) {
+  const w = c.clientWidth || 300, d = Math.min(devicePixelRatio || 1, 2), k = w / SPAN, g = c.getContext('2d'), o = q.patch, x = (q.x - o.x) * k, z = (q.z - o.z) * k, s = clamp(w / 340, 0.75, 1.15), nx = w - 32 * s, nz = 32 * s; c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0);
+  heights(g, topo(g, t, o, SPAN, w), w, w * 0.14, (u, v) => Math.hypot(u - x, v - z) > (said ? 84 : 52) * s && Math.hypot(u - nx, v - nz) > 62 * s); g.lineCap = g.lineJoin = 'round';
+  if (said) stand(g, x, z, Math.atan2(q.down.z, q.down.x), ROPE, s); g.beginPath(); g.arc(x, z, 24 * s, 0, 7); for (const [col, l] of [[INK, 9], [ROPE, 5]]) { g.strokeStyle = col; g.lineWidth = l * s; g.stroke(); }
+  g.fillStyle = '#ffffffe8'; g.beginPath(); g.arc(nx, nz, 27 * s, 0, 7); g.fill(); g.save(); g.translate(nx, nz); g.rotate(Math.atan2(q.north.x, -q.north.z)); g.fillStyle = INK; g.beginPath(); g.moveTo(0, -23 * s); g.lineTo(8 * s, -5 * s); g.lineTo(-8 * s, -5 * s); g.fill(); g.font = `800 ${19 * s}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.fillText('N', 0, 14 * s); g.restore();
+}
 // Count heads: Robin's line down to you, dashed where you can't see it, the ring where you last did, and another place to look from. `said` adds the way that helps
 export function drawHeads(c, t, q, said) {
   const w = c.clientWidth || 340, d = Math.min(devicePixelRatio || 1, 2), k = w / q.size, g = c.getContext('2d'), o = q.patch, X = x => (x - o.x) * k, Z = z => (z - o.z) * k, s = clamp(w / 380, 0.8, 1.2); c.width = c.height = Math.round(w * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round';

@@ -4,7 +4,7 @@ import { DRILLS, SKILLS, reasons } from './misses.js';
 export const SIZE = 5, FULL = SIZE * 2, LATELY = 10;
 const KEEP = 30;
 // The three headings on the start screen. Every bag has something from each
-export const HEADS = { snow: ['drill', 'paint', 'marks', 'weak', 'tales', 'overnight'], map: ['steep', 'views', 'climbs', 'sketch', 'where', 'setskin'], group: ['briefing', 'car', 'turns', 'stops', 'radio', 'heads'] };
+export const HEADS = { snow: ['drill', 'paint', 'marks', 'weak', 'ripe', 'tales', 'overnight'], map: ['steep', 'views', 'climbs', 'sketch', 'where', 'setskin'], group: ['briefing', 'car', 'turns', 'stops', 'radio', 'heads'] };
 // How likely a drill is to come up: more when it has been going wrong lately, a little more when you have never tried it
 export function weight(all, k) { const a = (all[k] || []).slice(-LATELY); return a.length ? 1 + 4 * a.filter(m => m.length).length / a.length : 1.5; }
 function draw(from, all, r) { let at = r() * from.reduce((s, k) => s + weight(all, k), 0); for (const k of from) { at -= weight(all, k); if (at < 0) return k; } return from.at(-1); }
