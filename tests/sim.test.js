@@ -940,7 +940,7 @@ test('color in the wind side: judged from the map alone, and reading it beats gu
   for (const day of ['2025-12-26', '2025-02-24']) for (const l of lines) {
     const t = new RealTerrain(l, new Uint16Array(bin(l.id + '.u16')), read(days, day), bin(l.id + '.trees')), q = P.find(t, r); if (!q) continue; count++;
     // The stripes are the plan map's own, and the slab is never looked at
-    for (const p of P.spots(q.want)) assert.ok(P.inside(q, p.x, p.z) && spot(t, p.x, p.z).suspect); assert.ok(q.left >= -t.half && q.left + P.WIDE <= t.half && q.to <= t.length);
+    for (const p of P.spots(q.want)) assert.ok(P.inside(q, p.x, p.z) && spot(t, p.x, p.z).suspect); assert.ok(q.left >= -t.half && q.left + P.WIDE <= t.half && q.to <= t.length - 30, "clear of the panel over the foot of the map");
     const cells = []; for (let x = q.left + 5; x < q.left + P.WIDE; x += 10) for (let z = q.from + 5; z < q.to; z += 10) cells.push({ x, z }); const key = p => `${Math.round((p.x - 5) / 10)},${Math.round((p.z - 5) / 10)}`, some = f => new Set(cells.filter(f).map(key)), wide = p => ({ x: (t.height(p.x + 15, p.z) - t.height(p.x - 15, p.z)) / 30, z: (t.height(p.x, p.z + 15) - t.height(p.x, p.z - 15)) / 30 }), steep = p => Math.hypot(wide(p).x, wide(p).z) > 0.53;
     const blob = new Set(), a = { x: q.left + r() * P.WIDE, z: q.from + r() * P.TALL }; P.stroke(q, blob, a, { x: a.x + 120, z: a.z + 60 });
     const who = { reads: some(p => steep(p) && t.lee(wide(p)) > 0.3), steep: some(steep), side: some(p => t.lee(wide(p)) > 0.3), wrong: some(p => steep(p) && t.lee(wide(p)) < 0), all: some(() => true), blob, none: new Set() }, load0 = t.load; t.load = () => 1;
@@ -1477,4 +1477,26 @@ test('which day left the weak layer: fair mornings, no trick that beats reading,
   assert.equal(Math.round(got.read), 10); for (const k of ['never', 'any', 'snow', 'cold', 'rain']) assert.ok(got[k] < 5, `${k} earns ${got[k]}`);
   const seen = new Set(list.filter((_, i) => i % 2)); assert.ok(W.deal(list, sheet, r, d => seen.has(d)).filter(s => seen.has(s.day)).length <= 1, 'fresh mornings first'); assert.equal(W.deal(list, () => null, r), null);
   const v = (points, kind) => ({ points, kind }); assert.match(W.endSay(Array(5).fill(v(2, 'cold'))).text, /^10 points out of 10\. Rain, cold/); assert.match(W.endSay([v(0, 'crust'), ...Array(4).fill(v(2, 'cold'))]).text, /Rain and then a freeze got past you/); assert.equal(W.tallyText(W.add(W.parse('[4,"x",99]'), 8)), 'Best of 2 sets: 8 out of 10.');
+});
+// Reads a QR code back the way a camera app would: format, mask, blocks, check bytes, text
+test('QR codes: read back to the same text at every size, with check bytes that add up', async () => {
+  const Q = await import('../js/qr.js'), EXP = [], LOG = []; for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = x << 1 ^ (x > 127 ? 0x11d : 0); }
+  const blocks = { 1: [7, 1], 2: [10, 1], 4: [20, 1], 13: [26, 4], 18: [30, 6], 22: [28, 9], 32: [30, 17] };   // from the standard's table for level L
+  for (const [v, len] of [[1, 17], [2, 30], [4, 78], [13, 400], [18, 700], [22, 980], [32, 1900]]) {
+    const text = ('https://x.test/#race=I1.' + Array.from({ length: 2000 }, (_, i) => 'abcXYZ019_-'[(i * 7 + i * i) % 11]).join('')).slice(0, len), m = Q.code(text), n = m.length; assert.equal(n, v * 4 + 17, `version ${v}`);
+    let f = 0; for (const [x, y] of [[0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [7, 8], [8, 8], [8, 7], [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0]]) f = f << 1 | m[y][x]; f ^= 0x5412; assert.equal(f >> 13, 1, 'lowest correction'); const mask = f >> 10 & 7;
+    const flip = [(i, j) => (i + j) % 2 === 0, i => i % 2 === 0, (i, j) => j % 3 === 0, (i, j) => (i + j) % 3 === 0, (i, j) => (Math.floor(i / 2) + Math.floor(j / 3)) % 2 === 0, (i, j) => i * j % 2 + i * j % 3 === 0, (i, j) => (i * j % 2 + i * j % 3) % 2 === 0, (i, j) => ((i + j) % 2 + i * j % 3) % 2 === 0][mask];
+    const count = v === 1 ? 0 : Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (count * 2 - 2)) * 2, at = count ? [6, ...Array.from({ length: count - 1 }, (_, i) => n - 7 - (count - 2 - i) * step)] : [];
+    const own = (x, y) => x === 6 || y === 6 || x < 9 && y < 9 || x < 9 && y > n - 9 || x > n - 9 && y < 9 || v > 6 && (x < 6 && y > n - 12 || y < 6 && x > n - 12) || at.some((a, i) => at.some((b, j) => !(i === 0 && j === 0 || i === 0 && j === count - 1 || i === count - 1 && j === 0) && Math.abs(x - a) < 3 && Math.abs(y - b) < 3));
+    const bits = []; let up = true; for (let x = n - 1; x > 0; x -= 2) { if (x === 6) x--; for (let k = 0; k < n; k++) for (const c of [x, x - 1]) { const y = up ? n - 1 - k : k; if (!own(c, y)) bits.push(m[y][c] ^ flip(y, c)); } up = !up; }
+    const all = []; for (let i = 0; i + 8 <= bits.length; i += 8) all.push(parseInt(bits.slice(i, i + 8).join(''), 2)); const [ec, B] = blocks[v], short = Math.floor(all.length / B), first = B - all.length % B, sets = Array.from({ length: B }, () => []); let k = 0;
+    for (let i = 0; i <= short - ec; i++) for (let b = 0; b < B; b++) if (i < short - ec || b >= first) sets[b].push(all[k++]); const said = sets.map(s => [...s]); for (let i = 0; i < ec; i++) for (let b = 0; b < B; b++) sets[b].push(all[k++]);
+    for (const s of sets) for (let r = 0; r < ec; r++) { let sum = 0; for (const c of s) sum = (sum ? EXP[(LOG[sum] + r) % 255] : 0) ^ c; assert.equal(sum, 0, `version ${v}, check ${r}`); }
+    const flat = said.flat().map(b => b.toString(2).padStart(8, '0')).join(''), head = v < 10 ? 12 : 20; assert.equal(flat.slice(0, 4), '0100'); assert.equal(parseInt(flat.slice(4, head), 2), len); assert.equal(Array.from({ length: len }, (_, i) => String.fromCharCode(parseInt(flat.slice(head + i * 8, head + i * 8 + 8), 2))).join(''), text);
+  }
+  assert.ok(Q.code('x'.repeat(Q.MOST))); assert.equal(Q.code('x'.repeat(Q.MOST + 1)), null); assert.match(Q.picture('hi', 'A code'), /^<svg viewBox="0 0 29 29" role="img" aria-label="A code"/);
+});
+test('a reply left for the waiting page: only the right one, and only for a few minutes', async () => {
+  const L = await import('../js/live.js'), wire = { u: '5kwQ', p: 'a'.repeat(24), f: 'ab'.repeat(32), i: '0', c: [[0, '192.168.1.4', 5000, 99]] }, code = L.seal({ reply: 'mine', name: 'Sam', wire }), left = L.leave(code, 1000);
+  assert.equal(L.pickUp(left, 'mine', 2000), code); assert.equal(L.pickUp(left, 'other', 2000), null); assert.equal(L.pickUp(left, 'mine', 1000 + L.HELD), null); assert.equal(L.stale(left, 2000), false); assert.equal(L.stale(left, 1000 + L.HELD), true); for (const t of [null, '', '{', '[]', '5', '{"code":5,"at":1}', L.leave(L.seal({ place: { seed: 7, kind: 'bowl' }, mode: 'first', name: '', wire }), 1000)]) assert.equal(L.pickUp(t, 'mine', 2000), null); assert.equal(L.stale('null', 1), true);
 });

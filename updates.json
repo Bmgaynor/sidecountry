@@ -19,6 +19,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-30T09:38:00Z",
+      "version": "0.119",
+      "title": "Scan to race",
+      "done": [
+        "Racing a friend side by side? The invite and the reply now come as QR codes, so you can point your cameras at each other's phones",
+        "The reply is a link now. Open it on the device you sent the invite from, and the page that's waiting picks it up by itself",
+        "Copy and paste still works, on any device",
+        "Fixed: in Color in the wind side, the foot of a slope could hide behind the panel on a phone"
+      ]
+    },
+    {
       "time": "2026-12-30T08:36:00Z",
       "version": "0.118",
       "title": "Which day left the weak layer?",

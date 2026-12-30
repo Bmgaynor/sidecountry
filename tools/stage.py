@@ -18,6 +18,7 @@ async def stage(sizes=('phone', 'desk')):
                 phone = name == 'phone'; c = await b.new_context(viewport={'width': 390 if phone else 1200, 'height': 844 if phone else 760}, has_touch=phone, is_mobile=phone); c.set_default_navigation_timeout(90000); await c.add_init_script('window.__check??=false;window.__fold??=false'); pg = await c.new_page()   # a slow machine can take a while to leave a page full of 3D
                 pg.on('pageerror', lambda e: errs.append(f'{name}: {e}')); pg.on('response', lambda r: errs.append(f'{name}: {r.status} {r.url}') if r.status >= 400 and 'localhost' in r.url else None); return pg
             yield page; await b.close()
+    except BaseException: print('\n'.join(['stopped early, after:', *errs]) if errs else 'stopped early, no page errors', flush=True); raise
     finally: srv.kill()
 def finish(name):
     if errs: sys.exit(f'{name} FAILED\n' + '\n'.join(errs))

@@ -51,6 +51,11 @@ export function hear(text) {
     default: return null;
   }
 }
+// A reply opened as a link lands on a page of its own, in the same browser as the one waiting for it. It is left here for that page to pick up, for a few minutes at most
+export const HELD = 10 * 60e3;
+export const leave = (code, now) => JSON.stringify({ code, at: now });
+export function pickUp(text, mine, now) { let j; try { j = JSON.parse(text); } catch { return null; } if (!j || typeof j !== 'object' || !(now - j.at >= 0 && now - j.at < HELD)) return null; const v = open(j.code); return v?.reply && v.reply === mine ? j.code : null; }
+export const stale = (text, now) => { try { const j = JSON.parse(text); return !(now - j.at >= 0 && now - j.at < HELD); } catch { return true; } };
 export const hello = (name, look) => JSON.stringify({ k: 'hi', n: cleanName(name), l: lookCode(look) });
 // A cap on how much the other side may send, so a broken or unkind page can't swamp this one
 export class Meter { constructor(most = 60) { this.most = most; this.left = most; this.at = 0; } ok(now) { this.left = Math.min(this.most, this.left + (now - this.at) * this.most); this.at = now; if (this.left < 1) return false; this.left--; return true; } }

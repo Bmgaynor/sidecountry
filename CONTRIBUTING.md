@@ -65,6 +65,7 @@ New feature? Add a check to the walkthrough or the run-through. If a player can 
 | `js/winter.js` | One winter on one page, to pick a morning from |
 | `js/weakday.js` | The drill on which day left the weak layer |
 | `js/live.js`, `js/wire.js` | Racing a friend live, straight from one browser to the other |
+| `js/qr.js` | QR codes, drawn on the device |
 | `js/leftout.js` | What you keep leaving out of the talk with Robin, in the season log |
 | `js/glass.js`, `js/scope.js` | Binoculars: what there is to notice on the hill, and the view through them |
 | `js/lookback.js` | Looking back up at your tracks from the bottom |

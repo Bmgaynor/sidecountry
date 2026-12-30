@@ -10,9 +10,10 @@ function pieces(set) {
   const left = new Set(set), out = []; for (const k of set) { if (!left.has(k)) continue; left.delete(k); const todo = [k], got = []; while (todo.length) { const c = todo.pop(); got.push(c); for (const n of by(c)) if (left.delete(n)) todo.push(n); } out.push(got); } return out.sort((a, b) => b.length - a.length);
 }
 // One stretch of a run with enough suspect slope on it to find, plenty that isn't, and steep ground on the wrong side of the wind to tell it from. Null when no stretch is a fair one
+const FOOT = 30;   // on a phone the panel covers the last strip of the map, so no stretch may end there
 export function find(t, r = Math.random) {
   const all = [], fair = [], n = WIDE * TALL / GRID ** 2, west = Math.ceil(-t.half / GRID) * GRID; for (let z = GRID / 2; z < t.length; z += GRID) for (let x = west + GRID / 2; x < t.half; x += GRID) { const s = spot(t, x, z); if (s.slope >= 30 && s.slope <= 50 && s.cover < 0.55) all.push({ x, z, suspect: s.suspect }); } const lee = all.filter(p => p.suspect);
-  const spans = []; for (let from = 0; from + TALL <= t.length; from += GRID * 3) for (let left = west; left + WIDE <= t.half; left += GRID * 5) spans.push([from, left]);
+  const spans = []; for (let from = 0; from + TALL + FOOT <= t.length; from += GRID * 3) for (let left = west; left + WIDE <= t.half; left += GRID * 5) spans.push([from, left]);
   // In a random order, and a dozen fair ones are plenty to pick from: a phone shouldn't have to weigh them all
   for (let i = spans.length; i-- > 0 && fair.length < 12;) {
     const j = Math.floor(r() * (i + 1)), [from, left] = spans[j]; spans[j] = spans[i]; const o = { left, from, to: from + TALL }, here = p => inside(o, p.x, p.z), mine = lee.filter(here); if (mine.length < n * 0.08 || mine.length > n * 0.3) continue;
