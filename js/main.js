@@ -122,10 +122,11 @@ const link = () => (st.on ? `?line=${st.line}&day=${st.day}${at()}` : `?seed=${s
 let r;
 try { r = new Renderer($('view')); } catch { $('nogl').hidden = false; }
 const audio = new Audio(); let sim, state = 'title', acc = 0, last = 0, lensLock = false, overT = 0;
-const keys = new Set(), touch = { l: false, r: false, pop: false, skid: false };
+const keys = new Set(), touch = { l: false, r: false, pop: false, skid: false }, touchOff = [];
+function clearTouch() { for (const f of touchOff) f(); for (const k in touch) touch[k] = false; }
 audio.mute(store.get('mute') === '1');
 
-function setState(s) { clearTimeout(overT); overT = 0; state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.classList.toggle('whiteout', !!sim?.nav); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
+function setState(s) { clearTimeout(overT); overT = 0; if (s !== 'play') clearTouch(); state = s; if (guide?.step === 'call' && s !== 'over' && s !== 'report') guideEnd(); body.classList.toggle('watch', !!sim?.replay && (s === 'play' || s === 'pause')); body.classList.toggle('sled', !!sim?.sled); body.classList.toggle('whiteout', !!sim?.nav); body.dataset.state = s; coach(); for (const a of document.querySelectorAll('[data-bug]')) a.href = bugLink(st.on ? `Game, ${st.line}, ${st.day}` : `Practice mountain ${seed}`); }
 // The wardrobe
 let look = parse(store.get('skier'));
 function wear(o) { look = o; store.set('skier', JSON.stringify(o)); r.makeSkier(o); racks(); }
@@ -714,7 +715,7 @@ function pads(dt) {
   const box = { title: 'title', pause: 'paused', over: 'over', log: 'season', pair: 'pair', week: 'week', views: 'views', climbs: 'climbs', sketch: 'sketch', winter: 'winter', where: 'where', marks: 'marks', tales: 'tales', overnight: 'overnight', car: 'car', turns: 'turns', radio: 'radio', briefing: 'briefing', heads: 'heads', mixed: 'mixed', drill: 'drill', glass: 'glEnd', closet: 'closet', settings: 'settings', duo: 'duo', guest: 'guest', report: 'report', note: 'fieldnote', ride: 'ride', hike: over2 ? 'change' : $('hikeAsk').hidden ? 'hike' : 'hikeAsk', map: map.hole ? 'pit' : map.noting ? 'word' : map.packing ? 'pack' : map.telling ? 'tell' : map.asking ? 'friend' : 'mapSide' }[state], all = box ? [...$(box).querySelectorAll('button,a[href],select,summary,[role=checkbox]')].filter(e => !e.disabled && e.getClientRects().length) : []; if (!all.length) return;
   if (document.activeElement?.dataset.dot && pad.steer && !hit('a')) { sketchNudge(+document.activeElement.dataset.dot, Math.sign(pad.steer) * 10); padNap = 0.09; return; }
   const i = all.indexOf(document.activeElement); if (hit('up') || hit('down')) { const q = all[i < 0 ? Math.max(0, all.findIndex(e => e.classList.contains('main'))) : (i + (pad.down ? 1 : -1) + all.length) % all.length]; q.focus(); q.scrollIntoView({ block: 'nearest' }); padNap = 0.12; }
-  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) { if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else if (map.asking) map.closeFriend(); else if (map.packing) map.closePack(); else if (map.telling) map.closeTell(); else closeMap(false); } else if (state === 'pause') pause(false); else if (state === 'glass') glassLeave(); else if (state === 'log' || state === 'closet' || state === 'drill' || PAGE.test(state)) title(); else if (state === 'settings') setState(setFrom); else if (state === 'note') setState('over'); else if (state === 'ride') rideOut(); }
+  else if (hit('a')) { const q = all[i] || all.find(e => e.classList.contains('main')) || all[0]; if (q.tagName === 'SELECT') { q.selectedIndex = (q.selectedIndex + 1) % q.options.length; q.dispatchEvent(new Event('change')); } else q.click(); padNap = 0.25; } else if (hit('back')) leaveScreen();
 }
 function input() {
   const L = keys.has('ArrowLeft') || keys.has('KeyA') || touch.l, R = keys.has('ArrowRight') || keys.has('KeyD') || touch.r;
@@ -1004,7 +1005,7 @@ function hud() {
   $('score').textContent = Math.round(sim.score).toLocaleString(); $('mult').textContent = sim.mult > 1 ? `×${sim.mult}` : '';
   $('speed').textContent = Math.round(sim.speed * 2.237); if (sim.nav) needle();
   if (ghost && !ghost.over) { const d = Math.round((sim.p.z - ghost.p.z) * 3.28); $('gap').textContent = `${rival.name || 'Ghost'}: ${Math.abs(d)} ft ${d >= 0 ? 'back' : 'ahead'}`; } else $('gap').textContent = sim.sled ? `${sim.time.toFixed(1)} s` : '';
-  if (sim.speed > 15.5 && !sim.replay && !sim.sled && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : 'Too fast? Press X to skid.', 'info', 3000); }
+  if (sim.speed > 15.5 && !sim.replay && !sim.sled && !store.get('skidTip')) { store.set('skidTip', '1'); toast(coarse ? 'Too fast? Tap Skid.' : `Too fast? Press ${keyName(set.keys.skid)} to skid.`, 'info', 3000); }
   const gate = sim.t.rope && !sim.out && !sim.replay && sim.p.z > 40, q = gate ? { x: sim.sled ? sim.p.x : 0, z: sim.t.rope } : sim.spots.find(s => !s.done && s.z > sim.p.z - 14), own = !gate && sim.meets?.next, sight = sim.nav ? bearing.NEAR : 160, to = own && Math.hypot(own.x - sim.p.x, own.z - sim.p.z) < sight ? own : q, far = to ? Math.hypot(to.x - sim.p.x, to.z - sim.p.z) : 1e9; $('safe').classList.toggle('on', far < sight);
   if (far < sight) { $('safe').firstElementChild.style.transform = `rotate(${-(Math.atan2(to.x - sim.p.x, to.z - sim.p.z) - r.camYaw)}rad)`; $('safe').lastElementChild.textContent = to === own ? far < meet.RADIUS ? 'Stop here' : `Your stop ${Math.round(far * 3.28)} ft` : sim.sled ? `Top ${Math.round(far * 3.28)} ft` : gate ? `Gate ${Math.round(far * 3.28)} ft` : sim.inSpot ? 'Stop here to bank' : `Safe spot ${Math.round(far * 3.28)} ft`; }
   $('bWait').hidden = !pal?.canAsk || !!sim.meets?.holding; $('bLost').hidden = !(sim.nav && sim.speed < 2 && refix.canAsk(sim));
@@ -1508,11 +1509,25 @@ function coach() {
   const c = callSay(trip.how, trip.good); say(head, trip.good === false ? c.text : `${c.text} ${NEXT}`, '', [['Pick my own day', () => { title(); $('title').scrollTop = 0; }]], ''); place($('call'));
 }
 function pause(on) { if (on && state === 'hike' && hiker.going && $('hikeAsk').hidden) { hiker.going = false; hikeHud(); } if (on && state === 'play') { setState('pause'); $('resume').focus(); } else if (!on && state === 'pause') { if (sim?.over && !duo && !sim.replay && !sim.sled) ended(); else setState('play'); } }
+function leaveScreen() {
+  if (state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else if (map.asking) map.closeFriend(); else if (map.packing) map.closePack(); else if (map.telling) map.closeTell(); else closeMap(false); }
+  else if (state === 'pause') pause(false);
+  else if (state === 'settings') setState(setFrom);
+  else if (state === 'report') { tripJob++; setState(tripFrom); if (glass) glass.moved = true; }
+  else if (state === 'glass') { if ($('glEnd').hidden) glassDone(); else glassLeave(); }
+  else if (state === 'note') $('fnNo').click();
+  else if (state === 'ride') rideOut();
+  else if (state === 'guest') { rival = null; title(); }
+  else if (state === 'log' || state === 'closet' || state === 'duo' || state === 'drill' || PAGE.test(state)) title();
+}
 
 if (r) {
   addEventListener('keydown', e => {
     if (asking && state === 'settings') { e.preventDefault(); const a = asking, b = e.code === 'Escape' ? set.keys : bind(set.keys, a, e.code); asking = null; $('keySay').textContent = e.code === 'Escape' ? 'No change.' : b === set.keys ? 'That key cannot be used. Try another.' : `${ACTIONS[a][0]} is now ${keyName(b[a])}.`; change({ keys: b }); $('keyList').querySelector(`[data-act=${a}]`).focus(); return; }
-    if (e.metaKey || e.ctrlKey && !Object.values(set.keys).includes(e.code) || state === 'settings' && e.code !== 'Escape') return; const code = translate(set.keys, e.code);
+    const own = Object.values(set.keys).includes(e.code);
+    if (e.metaKey || e.ctrlKey && !(own && /^Control(Left|Right)$/.test(e.code)) || e.altKey && !(own && /^Alt(Left|Right)$/.test(e.code)) || state === 'settings' && e.code !== 'Escape') return;
+    if (state !== 'play' && e.code !== 'Escape' && e.target?.matches?.('input,select,textarea')) return;
+    const code = translate(set.keys, e.code);
     if (state === 'play' && sim?.replay && fly && !e.ctrlKey && !e.altKey) {
       if (e.code === 'Minus' || e.code === 'NumpadSubtract') { e.preventDefault(); zoomFly(r.flyZoom * 1.25); return; }
       if (e.code === 'Equal' || e.code === 'NumpadAdd') { e.preventDefault(); zoomFly(r.flyZoom / 1.25); return; }
@@ -1520,14 +1535,9 @@ if (r) {
     }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab', 'Slash', 'Quote', 'Backspace', 'Period'].includes(e.code) && state === 'play') e.preventDefault();
     if (e.repeat) return; keys.add(code); held.add(e.code); if (duo && e.code !== 'Escape' && code !== 'KeyP') return;
-    if (state === 'settings') { setState(setFrom); return; }
     if (state === 'map' && e.code.startsWith('Arrow')) { $('mapKeys').textContent = MAPKEYS; if (map.canCursor && !e.altKey && /^(BUTTON|BODY|A)$/.test(document.activeElement?.tagName)) { e.preventDefault(); map.top.focus({ preventScroll: true }); if (!map.cur) map.aimCursor(0, 0); return; } }
-    if (e.code === 'Escape' && state === 'map') { if (map.hole) map.closePit(); else if (map.noting) map.closeWord(); else if (map.asking) map.closeFriend(); else if (map.packing) map.closePack(); else if (map.telling) map.closeTell(); else closeMap(false); }
-    else if (e.code === 'Escape' && (PAGE.test(state) || state === 'drill')) title();
-    else if (e.code === 'Escape' && state === 'glass') { if ($('glEnd').hidden) glassDone(); else glassLeave(); }
-    else if (e.code === 'Escape' && state === 'note') $('fnNo').click();
-    else if (e.code === 'Escape' && state === 'ride') rideOut();
-    else if (e.code === 'Escape' || code === 'KeyP') pause(state === 'play');
+    if (e.code === 'Escape' && state !== 'hike') { if (state === 'play') pause(true); else leaveScreen(); return; }
+    if (code === 'KeyP') pause(state === 'play');
     if (state === 'hike') { if (over2) { const n = /^Digit([1-5])$/.exec(e.code); if (n) $('changeTiles').children[n[1] - 1]?.click(); return; } if (code === 'KeyV') $('hView').click(); if (code === 'KeyE') snowRead(); if (code === 'KeyF') hikeSwap(); if (code === 'KeyM') hikeMap(); if (e.code === 'Escape' && hiker.going && $('hikeAsk').hidden) hikeMain(); else if (e.code === 'Escape' && $('hikeAsk').dataset.kind === 'back') hikeAnswer(true); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); hikeMain(); } return; }
     if (state === 'glass') { if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); glassAt(); } return; }
     if (state === 'drill') { if (code === 'KeyE') drillRead(); if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (drill.step === 'look') drillPoint(); } return; }
@@ -1544,10 +1554,16 @@ if (r) {
   viewEl.addEventListener('pointermove', e => { if (!pinch.has(e.pointerId)) return; pinch.set(e.pointerId, [e.clientX, e.clientY]); if (pinch.size === 2) { const [a, b] = [...pinch.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinchGap > 0 && d > 0) zoomFly(r.flyZoom * pinchGap / d); pinchGap = d; } });
   const dropPinch = e => { pinch.delete(e.pointerId); if (pinch.size < 2) pinchGap = 0; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) viewEl.addEventListener(t, dropPinch);
-  addEventListener('blur', () => { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; pause(true); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  addEventListener('blur', () => { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); pause(true); });
+  document.addEventListener('visibilitychange', () => { audio.suspend(document.hidden); if (document.hidden) { keys.clear(); held.clear(); pinch.clear(); pinchGap = 0; clearTouch(); pause(true); } });
   addEventListener('resize', () => { r.resize(); if (state === 'glass') { glassMask(); glass.scope?.resize(); } if (duo) r2.resize(); if (state === 'views') showViews(); if (state === 'climbs') showClimbs(); if (state === 'sketch') showSketch(); if (state === 'winter') showWinter(); if (state === 'where') showWhere(); });
-  const hold = (id, k) => { const el = $(id), on = e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); touch[k] = true; el.classList.add('on'); }, off = () => { setTimeout(() => { if (!el.classList.contains('on')) touch[k] = false; }, k === 'skid' || k === 'pop' ? 50 : 0); el.classList.remove('on'); }; el.addEventListener('pointerdown', on); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off); el.addEventListener('contextmenu', e => e.preventDefault()); };
+  const hold = (id, k) => {
+    const el = $(id), ids = new Set(); let t = 0;
+    const reset = () => { ids.clear(); clearTimeout(t); t = 0; touch[k] = false; el.classList.remove('on'); };
+    const on = e => { e.preventDefault(); if (e.pointerId != null) try { el.setPointerCapture?.(e.pointerId); } catch {} clearTimeout(t); t = 0; ids.add(e.pointerId); touch[k] = true; el.classList.add('on'); };
+    const off = e => { ids.delete(e.pointerId); if (ids.size) return; el.classList.remove('on'); if (k === 'skid' || k === 'pop') { clearTimeout(t); t = setTimeout(() => { t = 0; if (!ids.size) touch[k] = false; }, 50); } else touch[k] = false; };
+    touchOff.push(reset); el.addEventListener('pointerdown', on); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, off); el.addEventListener('contextmenu', e => e.preventDefault());
+  };
   hold('tl', 'l'); hold('tr', 'r'); hold('bPop', 'pop'); hold('bSkid', 'skid'); // The lens stays on until you tap it again, so both thumbs are free to turn. On pointerdown, because a second finger never makes a click
   $('bLens').addEventListener('pointerdown', e => { e.preventDefault(); lensLock = !lensLock; }); $('bLens').addEventListener('click', e => { if (!e.detail) lensLock = !lensLock; }); $('bLens').addEventListener('contextmenu', e => e.preventDefault());
   for (const id of ['plan', 'bMap', 'pMap']) $(id).onclick = openMap; $('bLost').onclick = () => { openMap(); map.startFix(); }; $('fixGo').onclick = () => { if (map.fix) placed(); else map.startFix(); }; $('fixBack').onclick = goBackUp; $('fixNo').onclick = () => { map.fix = null; map.draw(); $('mapEnd').focus({ preventScroll: true }); }; $('trip').onclick = report; $('seasonPic').onclick = reportSeason; $('tripBoth').onclick = $('trekPic').onclick = reportBoth; $('tripBack').onclick = () => { tripJob++; setState(tripFrom); if (glass) glass.moved = true; }; $('tripSave').onclick = tripSave; $('tripSend').onclick = () => navigator.share({ files: [tripFile] }).catch(() => {}); $('oMap').onclick = () => { if (missed) secondLook(missed, 'over'); else openMap(); }; $('mapEnd').onclick = () => closeMap(true); $('mapBack').onclick = () => closeMap(false); $('mapQuick').onclick = () => closeMap('quick'); $('hGo').onclick = hikeMain; $('hSkip').onclick = hikeSkip; $('hSwap').onclick = hikeSwap; $('hOn').onclick = () => hikeAnswer(true); $('hBack').onclick = () => hikeAnswer(false); $('hMap').onclick = hikeMap; $('changeGo').onclick = () => changeDone(false); $('changeSkip').onclick = () => changeDone(true); $('hTurn').onclick = () => { hiker.going = false; hikeAsk(null, 'back'); };
