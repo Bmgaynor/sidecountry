@@ -211,7 +211,8 @@ function showRun(b, ask) {
 // When to drop in, on days with a choice
 function when() {
   const { times, hour } = sim.t; $('when').hidden = !times.length; if (!times.length) return;
-  $('hour').replaceChildren(...times.map(([v, n]) => new Option(n, v))); $('hour').value = nearestTime(times, hour);
+  // An hour set on the plan map, or by a link, that isn't one of the usual ones
+  const all = sim.t.corn && times.every(([v]) => Math.abs(v - hour) > 0.13) ? [...times, [hour, clock(hour)]].sort((a, b) => a[0] - b[0]) : times; $('hour').replaceChildren(...all.map(([v, n]) => new Option(n, v))); $('hour').value = nearestTime(all, hour);
 }
 // Call the danger yourself: the estimate stays covered until you've made your own call. Only on days you have not already seen through
 const calls = () => parseCalls(store.get('calls')); let guess = { day: '', level: 0, picks: [] };
@@ -368,7 +369,7 @@ function judgeChat(how, entry) {
   $('who2').dataset.good = w.good; $('who2Title').textContent = w.title; $('who2Text').textContent = w.text;
 }
 function closeMap(go) {
-  if (state !== 'map' || map.climbing) return; if (map.stop?.pact) { liveHome(); return; } if (map.stop || map.tint) { title(); return; } if (map.site) { map.closeSite(); return; } if (map.fix) { $('fixNo').click(); return; } if (map.what) { map.closeWhat(); return; } if (map.side) { map.closeKeep(); return; } if (map.sky) { map.closeSky(); return; } if (map.idea) { if (go) return; map.idea = null; unsettle(); map.draw(); return; } if (go && askRobin()) { quick = go === 'quick'; return; }
+  if (state !== 'map' || map.climbing) return; if (map.stop?.pact) { liveHome(); return; } if (map.stop || map.tint) { title(); return; } if (map.site) { map.closeSite(); return; } if (map.fix) { $('fixNo').click(); return; } if (map.what) { map.closeWhat(); return; } if (map.side) { map.closeKeep(); return; } if (map.sky) { map.closeSky(); return; } if (map.over) { map.closeAbove(); return; } if (map.idea) { if (go) return; map.idea = null; unsettle(); map.draw(); return; } if (go && askRobin()) { quick = go === 'quick'; return; }
   if (go && mapFrom !== 'pause' && map.upDone) { audio.start(); const done = (how, up) => { climb = up; up.day ||= outing(map.lastClimb); up.word = map.note; up.kit = map.lastClimb.kit; up.told = map.lastClimb.told; up.guess = map.guessing && map.guess?.seed === map.seed && map.guess.said ? map.guess : null; up.miles = sim.t.meta.walk || 0; up.friend = along(); up.leads = map.lastClimb.leads; if (how === 'top' && !guide && !rival && map.plan && map.backup) lastLook(up); else if (how === 'top') dropIn(); else endDay(how); }; if (go === 'quick') map.climb(done); else hikeUp(done); return; }
   climb = null; if (mapFrom === 'pause') { if (go && sim?.over && !duo && !sim.replay && !sim.sled) ended(); else setState(go ? 'play' : 'pause'); } else if (go) dropIn(); else setState(mapFrom); }
 // The climb in 3D. The same climb the map walks, seen from behind the skier or through their eyes. You can hand it to the map at any point
@@ -1933,7 +1934,7 @@ if (r) {
   map.save = (t, pts, ups, alt, stops) => { if (guide?.kept || chat?.kept || look2?.kept) return; if (st.on && t.real) store.set('plan.' + t.meta.id, JSON.stringify(keeping.pack({ pts, ups, alt, meets: stops }))); };
   map.recall = t => { if (!t.real || guide) return null; try { return keeping.open(JSON.parse(store.get('plan.' + t.meta.id)), t); } catch { return null; } };
   // The other lines for a run, beside the one in use. The hill the sun moves over is fetched the first time someone asks
-  map.saveKept = (t, k) => { if (st.on && t.real && !guide) store.set('spare.' + t.meta.id, k.all.length > 1 ? keeping.write(k) : ''); }; map.recallKept = t => (t.real && !guide ? keeping.parse(store.get('spare.' + t.meta.id), t) : null); map.hillOf = async t => ({ h: await hillGrid(st.home(t.meta.id)), top: st.runs[t.meta.id].path[0] });
+  map.saveKept = (t, k) => { if (st.on && t.real && !guide) store.set('spare.' + t.meta.id, k.all.length > 1 ? keeping.write(k) : ''); }; map.recallKept = t => (t.real && !guide ? keeping.parse(store.get('spare.' + t.meta.id), t) : null); map.toHour = (hour, snow) => { st.hour = hour; title(); openMap(); map.openSky(hour, snow); }; map.hillOf = async t => ({ h: await hillGrid(st.home(t.meta.id)), top: st.runs[t.meta.id].path[0] });
   try { map.track = checkTrack(JSON.parse(store.get('gpx'))); } catch { map.track = null; }
   $('topA').onclick = () => choose('a'); $('topB').onclick = () => choose('b'); $('topDown').onclick = () => choose('down'); $('checkGo').onclick = checkDone; $('talkOver').onclick = talkOver; $('talkYes').onclick = () => settle(true); $('talkNo').onclick = () => settle(false);
   $('mGpx').onclick = () => $('gpxFile').click(); $('gpxFile').onchange = e => { if (e.target.files[0]) openGpx(e.target.files[0]); e.target.value = ''; }; $('trkDrop').onclick = () => { store.set('gpx', ''); map.setTrack(null); map.draw(); };

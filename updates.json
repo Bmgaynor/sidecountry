@@ -20,6 +20,17 @@
   ],
   "updates": [
     {
+      "time": "2026-12-31T01:30:00Z",
+      "version": "0.132",
+      "title": "What's above you, and when to drop in",
+      "done": [
+        "New on the plan map: What's above. Slide along your way up or down, and every steep slope that could send snow to that spot turns red",
+        "Your line turns red where something is likely to reach it, and pale at the fading edge. Worst spot takes you to where the most is hanging over you",
+        "On corn days, Slide the sun can show the snow too: ice, corn or slush over the whole run, hour by hour, with a chart for your way down. It stays covered until you tap Show the snow",
+        "Set the hour you drop in from the plan map, to the half hour. Your line stays put"
+      ]
+    },
+    {
       "time": "2026-12-30T23:24:00Z",
       "version": "0.131",
       "title": "Three lines, a sun clock and how far a slide runs",

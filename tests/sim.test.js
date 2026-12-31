@@ -1680,3 +1680,28 @@ test('how far would it run: dropping twice and a bit reads it right, no fixed tr
   assert.ok(c >= 50, `${c} slopes`); const of10 = k => sum[k] / c * 5; for (const k of ['rule', 'rough', 'edge']) assert.ok(of10(k) >= 9.4, `${k} ${of10(k)}`); for (const k of Object.keys(sum)) if (!/rule|rough|edge/.test(k)) assert.ok(of10(k) <= 8.4, `${k} ${of10(k)}`); for (const w of [...words, R.RULE, R.NOTE]) assert.doesNotMatch(w, /undefined|NaN|\bsafe/);
   assert.match(R.NOTE, /own estimate/); const v = (points, short, long) => ({ points, short, long }); assert.match(R.endSay(Array(5).fill(v(2))).text, /^10 points out of 10/); assert.match(R.endSay(Array(5).fill(v(0, true))).text, /too soon/); assert.match(R.endSay(Array(5).fill(v(1, false, true))).text, /long way/); assert.equal(R.tallyText(R.add(R.parse('[4,"x",99]'), 8)), 'Best of 2 sets: 8 out of 10.');
 });
+test('what is above your line: only what is really above and in reach, whatever the wind, and nothing is called safe', async () => {
+  const A = await import('../js/above.js'), R = await import('../js/runout.js'), words = [A.NOTE]; let hit = 0, clear = 0;
+  for (const l of lines) {
+    const make = day => new RealTerrain(l, grid(l.id), read(days, day, 0, nws[day], obs[day]), trees(l.id)), t = make('2025-12-26'); t.load = () => { throw new Error('the slab is never asked'); };
+    const h = new A.Above(t).all(), up = h.line(suggest(t)), down = h.line([{ x: 0, z: 22 }, { x: 30, z: t.length / 2 }, { x: 0, z: t.length }]); assert.ok(h.starts.length > 50, l.id);
+    if (l.id === 'mcc-e') { const o = new A.Above(make('2025-02-24')).all(); assert.deepEqual(o.starts.map(s => [s.x, s.z]), h.starts.map(s => [s.x, s.z]), 'the same whatever the wind'); }
+    for (const [way, list] of [['up', up], ['down', down]]) {
+      words.push(A.sum(list, way)); const w = list[A.worst(list)]; for (const v of list) {
+        const s = A.say(t, v); words.push(s.title, s.text); assert.equal(s.level, A.likely(v) ? 2 : A.reached(v) ? 1 : 0); if (A.likely(v)) { hit++; assert.ok(A.likely(w) && w.up >= v.up); } else if (!v.hits.length) clear++;
+        for (const { q, deg, end } of v.hits) { const y = t.height(v.x, v.z), p = q.pts[end]; assert.ok(q.slope >= 30 && q.slope <= 50 && q.y - y >= A.UP && deg >= R.FAR && Math.hypot(p.x - v.x, p.z - v.z) < A.WIDE); }
+      }
+    }
+  }
+  assert.ok(hit > 200 && clear > 200, `${hit} under something, ${clear} not`); for (const s of new Set(words)) { assert.doesNotMatch(s, /\bsafe\b|undefined|NaN|\bfine\b/i, s); assert.ok(s.length < 260, s); }
+  console.log('above:', hit, 'spots under something,', clear, 'not');
+});
+test('the snow under the clock: the same thaw the game skis on, ice to corn to slush, and no hour is called safe', async () => {
+  const C = await import('../js/cornmap.js'), day = '2026-04-25', make = (id, hour) => new RealTerrain(lines.find(q => q.id === id), grid(id), read(days, day, 0, nws[day], obs[day]), trees(id), hour), order = { ice: 0, corn: 1, slush: 2 };
+  for (const id of ['licht-ne', 'yodelin']) for (const hour of [8, 10.5, 14]) {
+    const t = make(id, hour), m = new C.CornMap(make(id, 10)), list = m.line([{ x: 0, z: 22 }, { x: 20, z: t.length }]); assert.equal(t.hour, hour); for (const p of list) assert.equal(m.at(p, hour), { ice: 'ice', corn: 'corn', mush: 'slush' }[surface(t.soft(p.x, p.z, p.g))]);
+    for (const p of list) assert.ok(order[m.at(p, hour)] <= order[m.at(p, hour + 1)], 'it only gets softer'); const n = m.share(list, hour); assert.ok(Math.abs(n.ice + n.corn + n.slush - 1) < 1e-9); assert.equal(m.picture(hour).length, m.nx * m.nz); assert.match(C.strip(m, list, hour), /<rect/);
+    for (let h = 7; h < 18; h += 0.5) assert.doesNotMatch(C.say(m.share(list, h)), /safe|undefined|NaN|good/i);
+  }
+  const t = make('licht-ne', 10); assert.match(C.NOTE, /own estimate.*ridges.*No hour makes a slope safe/); assert.equal(C.nearest(t, 5), 6); assert.equal(C.nearest(t, 10.3), 10.5); assert.ok(C.nearest(t, 23) <= t.late); assert.equal(C.label(t, 10.1), 'You drop in at 10:00 AM'); assert.equal(C.label(t, 10.4), 'Drop in at 10:30 AM'); assert.equal(C.label(make('licht-ne', t.late), 23).slice(0, 11), 'You drop in');
+});

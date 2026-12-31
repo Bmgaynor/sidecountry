@@ -538,5 +538,15 @@
   "title": "Pick the hour for a corn day from the plan map",
   "label": "idea",
   "body": "On corn days, Slide the sun gets a second layer: which parts of your line are ice, corn or slush at that hour, from the same thaw the game skis on, and a button that sets the hour you drop in. The hours are labelled the game's own estimate, and no hour reads as safe. Off for anyone who wants to work it out alone. Builds on js/sunmap.js and js/corn.js."
+ },
+ {
+  "title": "What could reach the dot?",
+  "label": "idea",
+  "body": "A quick drill for What's above. A dot on a real piece of topo map with the slope color off, and you tap the slopes that could send a slide to it, near and far. Then the map shows its own answer, with the same fading edge as How far would it run? Ground that could go either way counts neither way, and marking everything must not pay. From lidar height and trees only, never from where the slab really is. No spot reads as safe, and it ends on a real class. Builds on js/above.js and js/stops.js."
+ },
+ {
+  "title": "Cross under it one at a time",
+  "label": "idea",
+  "body": "On the climb, the map already knows which stretches of your track sit under something steep. When you reach a long one, Robin asks how to cross: together, spread out, or one at a time from a spot with nothing lined up above it. It costs minutes, and the end card says how much of the exposed track you crossed with only one of you on it. From the map only, never from where the slab really is. It moves the clock and nothing else, and Robin is never hurt. Builds on js/above.js and js/climb.js."
  }
 ]
